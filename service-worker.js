@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lowxxy-ar-v283-selfie-native-save';
+const CACHE_NAME = 'lowxxy-ar-v284-playground';
 const APP_SHELL = [
   './',
   './index.html?v=278',
@@ -12,7 +12,12 @@ const APP_SHELL = [
   './icons/icon-512.png',
   './icons/lowxxy-character-192.png?v=278',
   './icons/lowxxy-character-512.png?v=278',
-  './icons/lowxxy-logo-white.png'
+  './icons/lowxxy-logo-white.png',
+  './icons/lowxxy-character-192.png',
+  './playground.html',
+  './playground/playground.js',
+  './playground/lowxxy-rig.json',
+  './playground/lowxxy.mesh'
 ];
 
 self.addEventListener('install', event => {
@@ -47,7 +52,7 @@ self.addEventListener('fetch', event => {
       })
       .catch(() =>
         caches.match(event.request)
-          .then(hit => hit || caches.match('./index.html?v=278') || caches.match('./index.html'))
+          .then(hit => hit || (url.pathname.includes('/playground/') || url.pathname.endsWith('/playground.html') ? Response.error() : caches.match('./index.html?v=278') || caches.match('./index.html')))
       )
   );
 });

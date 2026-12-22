@@ -1,0 +1,42 @@
+LOWXXY PLAYGROUND v1 — GitHub Pages add-on
+========================================
+Built from the Lowxxy-AR-main (1).zip and LowxxyRig.fbx supplied on December 22, 2026.
+
+SAFE INSTALL (recommended)
+1. Extract this ZIP. Open your existing Lowxxy AR GitHub repository.
+2. Upload playground.html plus the entire playground/ folder to the repository root.
+   Keep the folder structure exactly as shown below. Do NOT delete any existing files.
+3. Commit to your GitHub Pages branch. Wait for Pages to deploy.
+4. Visit your normal GitHub Pages URL, followed by /playground.html
+   (e.g. https://your-name.github.io/your-repo/playground.html).
+5. Test on an iPhone and Android phone. Use a finger to tap his head, grab either hand or foot,
+   lift him, swipe and release, and wait for him to get back up. Use WAVE and RESET.
+6. If satisfied, upload the included index.html and service-worker.js to replace ONLY
+   those two files. This adds the PLAY WITH LOWXXY home button and app cache entries.
+   These replacements are based on the supplied backup; compare first if your live
+   repository has been edited since that backup.
+7. Reopen the installed AR app while connected to the internet for the new service worker.
+
+If you need to roll back, restore the original index.html and service-worker.js from your
+uploaded backup. The added playground files may remain; they do not affect the scanner.
+
+REPOSITORY ROOT
+  index.html                 (optional updated entry)
+  service-worker.js          (optional updated cache)
+  playground.html            (new)
+  playground/
+    playground.js            (new)
+    lowxxy-rig.json           (new)
+    lowxxy.mesh               (new)
+  icons/                      (existing, keep)
+  assets/                     (existing, keep)
+
+TECHNICAL NOTES
+- Original FBX mesh + base colors exported to a compact, local GPU-skinning format.
+- 22 deform joints; finger weights grouped to each hand. Procedural wave and rest pose.
+- Position-based 3D ragdoll with screen bounds and ground constraints, not a full
+  collision/hinge physics engine. Recovery uses pose interpolation.
+- WebGL 2 required; current mobile Safari/Chrome should support it on compatible devices.
+- Rendering pauses when the app is hidden. No camera, no external CDN, no account.
+- Shader rendering verified with OpenGL ES 3.2; multi-limb input/physics simulations
+  passed in Node. End-to-end browser and physical iPhone/Android testing is still needed.

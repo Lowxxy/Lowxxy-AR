@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b0b0c">
+<title>LOWXXY Playground</title>
+<style>
+:root{color-scheme:dark;--gold:#d9b66d;--muted:#9c9890;--line:#38332b;--black:#0b0b0c}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:var(--black);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#f2efe8}
+body{overflow:hidden}.app{height:100vh;height:100dvh;min-height:340px;display:flex;flex-direction:column;max-width:980px;margin:auto;padding:calc(14px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));gap:12px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;flex:none}a,button{-webkit-tap-highlight-color:transparent}a{text-decoration:none;color:inherit}.back{display:grid;place-items:center;width:44px;height:44px;border:1px solid var(--line);border-radius:13px;font-size:24px;background:#161616}
+.brand{display:flex;flex-direction:column;align-items:center;gap:4px;flex:1}.brand img{width:96px;max-height:37px;object-fit:contain}.brand span{font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:var(--gold);font-weight:700}
+.state{width:72px;text-align:right;color:var(--gold);font-size:10px;text-transform:uppercase;letter-spacing:.08em;white-space:nowrap}
+.stage{position:relative;flex:1;min-height:0;overflow:hidden;border:1px solid var(--line);border-radius:22px;isolation:isolate;background:radial-gradient(ellipse at 50% 36%,#33302a 0%,#1c1b19 34%,#101011 73%);box-shadow:inset 0 0 0 1px #ffffff06}
+.stage:before{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 100%,#d9b66d18,transparent 45%),linear-gradient(180deg,transparent 70%,#0005 100%);z-index:0}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none;cursor:grab;z-index:2}canvas:active{cursor:grabbing}
+#shadow{position:absolute;width:32%;height:8%;border-radius:50%;background:radial-gradient(ellipse,#0009,transparent 70%);pointer-events:none;transform:translate(-50%,-50%);z-index:1}
+.stage-copy{position:absolute;left:16px;right:16px;top:14px;z-index:3;pointer-events:none;text-align:center}.stage-copy span{font-size:11px;color:var(--muted);letter-spacing:.06em}.stage-copy h1{margin:2px 0 0;font-size:clamp(18px,5vw,24px);letter-spacing:-.04em;font-weight:750}
+.floor{position:absolute;bottom:11%;left:4%;right:4%;height:1px;background:linear-gradient(90deg,transparent,#a8915b35,transparent);pointer-events:none}
+#message{position:absolute;z-index:4;inset:0;display:grid;place-content:center;text-align:center;background:#121212e8;padding:25px;gap:12px}#message[hidden]{display:none}#message img{max-width:90px;max-height:80px;object-fit:contain;margin:auto}#message p{margin:0;color:#d1cdc3;font-size:14px;max-width:300px}#message button{justify-self:center}
+footer{flex:none;display:flex;flex-direction:column;gap:10px}.hint{text-align:center;font-size:12px;color:#b3aea4;line-height:1.4;min-height:17px;margin:0}.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}button{min-height:46px;font-size:13px;font-weight:740;letter-spacing:.055em;border-radius:13px;padding:10px 14px;border:1px solid #54452b;background:#181714;color:#ddd5c5;touch-action:manipulation;cursor:pointer}button.primary{background:var(--gold);color:#1a140b;border-color:#f2cf88}button:disabled{opacity:.4;cursor:default}button:active:not(:disabled){transform:translateY(1px)}button:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+@media(min-width:650px){.app{padding:22px 28px;max-height:980px}.stage{border-radius:26px}.actions{max-width:420px;width:100%;margin:auto}}
+@media(max-height:500px){.app{gap:6px;padding:6px 12px}.stage-copy{top:6px}.stage-copy span{display:none}.stage-copy h1{font-size:14px}.hint{font-size:11px}.actions button{min-height:34px}header .back{width:34px;height:34px}}
+</style>
+</head>
+<body>
+<main class="app">
+<header><a class="back" href="./index.html" aria-label="Back to LOWXXY AR">‹</a><div class="brand"><img src="./icons/lowxxy-logo-white.png" alt="LOWXXY"><span>Playground</span></div><div id="state" class="state" aria-live="polite">Loading</div></header>
+<section class="stage" id="stage" aria-label="Interactive LOWXXY playground">
+<div class="stage-copy"><h1>Meet LOWXXY.</h1></div>
+<div class="floor"></div><div id="shadow"></div><canvas id="world" aria-label="LOWXXY character: drag a limb or tap the character" tabindex="0"></canvas>
+<div id="message"><img src="./icons/lowxxy-character-192.png" alt=""><p id="messageText">Getting LOWXXY ready…</p><button id="retry" hidden>Try again</button></div>
+</section>
+<footer><p class="hint" id="hint">Tap him, grab a limb, or swipe to toss him.</p><div class="actions"><button id="reset" disabled>RESET</button><button class="primary" id="wave" disabled>WAVE</button></div></footer>
+</main>
+<script type="module" src="./playground/playground.js"></script>
+</body>
+</html>
