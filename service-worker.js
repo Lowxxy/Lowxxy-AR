@@ -1,10 +1,10 @@
-const CACHE_NAME = 'lowxxy-ar-v302-playground-v37';
+const CACHE_NAME = 'lowxxy-ar-v303-playground-v38';
 const APP_SHELL = [
   './',
-  './index.html?v=297',
-  './manifest.webmanifest?v=297',
+  './index.html?v=298',
+  './manifest.webmanifest?v=298',
   './playground.html',
-  './playground.html?v=37',
+  './playground.html?v=38',
   './collection.html',
   './preview.html',
   './selfie.html',
@@ -57,7 +57,7 @@ self.addEventListener('fetch', event => {
       const cached = await cache.match(event.request) || await cache.match(key);
       if (cached) return cached;
       if (event.request.mode === 'navigate' && !isPlayground) {
-        const home = await cache.match('./index.html?v=297');
+        const home = await cache.match('./index.html?v=298');
         if (home) return home;
       }
       return new Response(isPlayground ? 'Playground is not cached yet. Connect to the internet and try once.' : 'Offline. Reconnect and try again.', {status:503, headers:{'Content-Type':'text/plain; charset=utf-8'}});
