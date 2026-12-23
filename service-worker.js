@@ -1,9 +1,12 @@
-const CACHE_NAME = 'lowxxy-ar-v284-playground-v19';
+const CACHE_NAME = 'lowxxy-ar-v285-playground-v20';
 const APP_SHELL = [
   './',
-  './index.html?v=279',
-  './manifest.webmanifest?v=279',
+  './index.html?v=280',
+  './manifest.webmanifest?v=280',
   './playground.html',
+  './collection.html',
+  './preview.html',
+  './selfie.html',
   './assets/targets.mind',
   './assets/chainmail.glb',
   './assets/grounded-gains.glb',
@@ -37,9 +40,10 @@ self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  const playgroundUrl = new URL('./playground.html', self.registration.scope).href;
-  const isPlayground = url.href.split('?')[0] === playgroundUrl;
-  const key = isPlayground ? playgroundUrl : event.request;
+  const pageNames = ['index.html','playground.html','collection.html','preview.html','selfie.html'];
+  const pageUrl = pageNames.map(p => new URL(p,self.registration.scope).href).find(p => p === url.href.split('?')[0]);
+  const isPlayground = pageUrl && pageUrl.endsWith('/playground.html');
+  const key = pageUrl && !pageUrl.endsWith('/index.html') ? pageUrl : event.request;
   event.respondWith((async () => {
     try {
       const response = await fetch(event.request);
@@ -51,7 +55,7 @@ self.addEventListener('fetch', event => {
       const cached = await caches.match(key);
       if (cached) return cached;
       if (event.request.mode === 'navigate' && !isPlayground) {
-        const home = await caches.match('./index.html?v=279');
+        const home = await caches.match('./index.html?v=280');
         if (home) return home;
       }
       return new Response(isPlayground ? 'Playground is not cached yet. Connect to the internet and try once.' : 'Offline. Reconnect and try again.', {status:503, headers:{'Content-Type':'text/plain; charset=utf-8'}});
