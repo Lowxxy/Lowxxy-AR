@@ -1,9 +1,10 @@
-const CACHE_NAME = 'lowxxy-ar-v286-playground-v21';
+const CACHE_NAME = 'lowxxy-ar-v287-playground-v22';
 const APP_SHELL = [
   './',
-  './index.html?v=281',
-  './manifest.webmanifest?v=281',
+  './index.html?v=282',
+  './manifest.webmanifest?v=282',
   './playground.html',
+  './playground.html?v=22',
   './collection.html',
   './preview.html',
   './selfie.html',
@@ -46,16 +47,17 @@ self.addEventListener('fetch', event => {
   const key = pageUrl && !pageUrl.endsWith('/index.html') ? pageUrl : event.request;
   event.respondWith((async () => {
     try {
-      const response = await fetch(event.request);
+      const response = await fetch(event.request, pageUrl ? {cache:'no-store'} : {});
       if (response && response.ok) {
-        try { const cache = await caches.open(CACHE_NAME); await cache.put(key, response.clone()); } catch (err) {}
+        try { const cache = await caches.open(CACHE_NAME); await cache.put(key, response.clone()); if (pageUrl && url.search) await cache.put(event.request,response.clone()); } catch (err) {}
       }
       return response;
     } catch (err) {
-      const cached = await caches.match(key);
+      const cache = await caches.open(CACHE_NAME);
+      const cached = await cache.match(event.request) || await cache.match(key);
       if (cached) return cached;
       if (event.request.mode === 'navigate' && !isPlayground) {
-        const home = await caches.match('./index.html?v=281');
+        const home = await cache.match('./index.html?v=282');
         if (home) return home;
       }
       return new Response(isPlayground ? 'Playground is not cached yet. Connect to the internet and try once.' : 'Offline. Reconnect and try again.', {status:503, headers:{'Content-Type':'text/plain; charset=utf-8'}});
