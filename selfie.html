@@ -152,10 +152,12 @@
 
 
 </style><style>
-#bottomDock{bottom:env(safe-area-inset-bottom,0px)!important;padding:5px 12px 5px;gap:3px}
-#bottomDock .dockItem{width:58px;gap:4px}
-#bottomDock .dockBtn{width:53px;height:53px}
-#shoulderHintBubble{bottom:calc(env(safe-area-inset-bottom,0px) + 79px)!important}
+/* V27: reserve a clear text row below the camera button, including its shadow and bounce. */
+#bottomDock{bottom:calc(env(safe-area-inset-bottom,0px) + 3px)!important;padding:6px 11px 8px;gap:3px;max-width:calc(100vw - 16px)}
+#bottomDock .dockItem{width:60px;display:grid;grid-template-rows:53px 14px;justify-items:center;align-items:center;row-gap:13px;animation:none}
+#bottomDock .dockBtn{width:53px;height:53px;position:relative;z-index:1;margin:0}
+#bottomDock .dockLabel{display:block;position:relative;z-index:2;font:900 10px/14px Arial,sans-serif;letter-spacing:.08em;white-space:nowrap;text-align:center;color:#f2f0e8;pointer-events:none}
+#shoulderHintBubble{bottom:calc(env(safe-area-inset-bottom,0px) + 116px)!important}
 #cameraLoader.retry-camera .cameraLoaderDots{display:none}
 #cameraLoader.retry-camera{pointer-events:auto}
 #retrySelfie{margin-top:10px;color:#17120b;background:#e5c681;border:1px solid #efd693;border-radius:9px;min-height:42px;padding:5px 14px;font-weight:850;cursor:pointer}
@@ -254,7 +256,7 @@ async function savePhoto(){
 }
 
 function navigateTo(url){location.assign(url)}
-back.onclick=()=>{sessionStorage.setItem('lowxxy-session-started','1');sessionStorage.setItem('lowxxy-resume-ar','1');void 0;navigateTo('./index.html?v=286','left')};shoot.onclick=savePhoto;shoot.disabled=true;startCamera();addEventListener('pagehide',()=>{stream?.getTracks().forEach(track=>track.stop());try{window.LowxxyShoulderAR?.destroy?.()}catch(e){}});
+back.onclick=()=>{sessionStorage.setItem('lowxxy-session-started','1');sessionStorage.setItem('lowxxy-resume-ar','1');void 0;navigateTo('./index.html?v=287','left')};shoot.onclick=savePhoto;shoot.disabled=true;startCamera();addEventListener('pagehide',()=>{stream?.getTracks().forEach(track=>track.stop());try{window.LowxxyShoulderAR?.destroy?.()}catch(e){}});
 </script>
 <script type="module">
 import * as THREE from "https://esm.sh/three@0.180.0";
