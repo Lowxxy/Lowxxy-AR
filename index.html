@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Lowxxy AR" />
   <title>Lowxxy AR</title>
-  <link rel="manifest" href="./manifest.webmanifest?v=278" />
+  <link rel="manifest" href="./manifest.webmanifest?v=279" />
   <link rel="apple-touch-icon" href="./icons/lowxxy-character-192.png?v=273" />
   <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
@@ -971,12 +971,22 @@ html,body{
 #arRecordingTimer.show{display:block}
 #arRecordingTimer:before{content:'';display:inline-block;width:9px;height:9px;background:#ff414e;border-radius:100%;margin-right:8px}
 </style>
+
 <style>
-/* Playground entry: intentionally independent from the AR camera. */
-.lowxxy-playground-link{display:flex;align-items:center;justify-content:center;min-height:43px;border:2px solid #a78b54;border-radius:999px;background:#161411;color:#e7c780;text-decoration:none;font:900 13px/1 "Arial Rounded MT Bold","Trebuchet MS",Arial,sans-serif;letter-spacing:.075em;touch-action:manipulation;position:relative;z-index:25}
-.lowxxy-playground-link:active{transform:translateY(2px);background:#2f2516}
-.lowxxy-playground-link:focus-visible{outline:2px solid #f0d18d;outline-offset:3px}
-@media(max-height:730px){#startOverlay{overflow-y:auto;align-items:safe center}.lowxxy-playground-link{min-height:39px}}
+/* LOWXXY Playground is accessible even when the camera is not running. */
+#playgroundHome{box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:9px;padding:10px 14px;min-height:46px;width:100%;background:#191713;border:1px solid #b79b60;color:#ebd29a;text-decoration:none;font-family:inherit;font-weight:850;font-size:13px;letter-spacing:.10em;border-radius:11px;line-height:1.1;text-align:center;touch-action:manipulation}
+#playgroundHome img{width:24px;height:24px;object-fit:contain}
+#playgroundHome:active{transform:scale(.985);background:#30271a}
+#openPlayground{box-sizing:border-box;display:grid;place-items:center;text-decoration:none}
+#openPlayground img{display:block;width:60%;height:60%;object-fit:contain}
+#startOverlay{overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box;min-height:0;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));}
+#startOverlay .panel{flex-shrink:0;box-sizing:border-box;max-width:100%;max-height:100%;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#cameraTools{width:max-content;box-sizing:border-box;max-width:calc(100vw - 20px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px));gap:clamp(6px,2vw,14px);padding:8px 10px 9px;flex-wrap:nowrap}
+#cameraTools .tool-wrap{flex:0 1 auto;min-width:0;width:clamp(48px,16vw,68px)}
+#cameraTools #collectionButton,#cameraTools .round-tool{box-sizing:border-box;width:clamp(44px,14vw,60px)!important;height:clamp(44px,14vw,60px)!important;min-height:clamp(44px,14vw,60px)!important}
+#cameraTools .tool-label{font-size:clamp(8px,2.2vw,10px);letter-spacing:.04em;white-space:nowrap}
+@media(max-height:740px){#startOverlay .button-stack{gap:7px}#playgroundHome{min-height:42px;font-size:12px;padding:7px 9px}#playgroundHome img{width:21px;height:21px}}
+@media(max-height:500px) and (orientation:landscape){#startOverlay .panel{max-height:100%;overflow-y:auto}#cameraTools{bottom:max(6px,env(safe-area-inset-bottom));padding:5px 8px}}
 </style>
 </head>
 <body>
@@ -1000,7 +1010,7 @@ html,body{
     </div>
     <div class="show-title-rubber true-bubble-title" aria-label="The Lowxxy Picture Show"><span class="bubble-char" style="--d:0ms">T</span><span class="bubble-char" style="--d:38ms">H</span><span class="bubble-char" style="--d:76ms">E</span><span class="title-space" aria-hidden="true"></span><span class="bubble-char" style="--d:114ms">L</span><span class="bubble-char" style="--d:152ms">O</span><span class="bubble-char" style="--d:190ms">W</span><span class="bubble-char" style="--d:228ms">X</span><span class="bubble-char" style="--d:266ms">X</span><span class="bubble-char" style="--d:304ms">Y</span><span class="title-space" aria-hidden="true"></span><span class="bubble-char" style="--d:342ms">P</span><span class="bubble-char" style="--d:380ms">I</span><span class="bubble-char" style="--d:418ms">C</span><span class="bubble-char" style="--d:456ms">T</span><span class="bubble-char" style="--d:494ms">U</span><span class="bubble-char" style="--d:532ms">R</span><span class="bubble-char" style="--d:570ms">E</span><span class="title-space" aria-hidden="true"></span><span class="bubble-char" style="--d:608ms">S</span><span class="bubble-char" style="--d:646ms">H</span><span class="bubble-char" style="--d:684ms">O</span><span class="bubble-char" style="--d:722ms">W</span></div><div class="flourish"><span>✦</span></div>
     <p class="subtitle">Present the design to the camera and let the picture begin.</p>
-    <div class="button-stack"><button id="installButton" class="secondary">DOWNLOAD APP</button><button id="startButton">START THE SHOW</button><a class="lowxxy-playground-link" href="./playground.html">PLAY WITH LOWXXY</a></div>
+    <div class="button-stack"><button id="installButton" class="secondary">DOWNLOAD APP</button><button id="startButton">START THE SHOW</button><a id="playgroundHome" class="playground-entry" href="./playground.html?v=19&amp;entry=home"><img src="./icons/lowxxy-character-192.png?v=278" alt="" aria-hidden="true"><span>LOWXXY PLAYGROUND</span></a></div>
     <p id="installHelp"></p><p id="errorText"></p>
   </div></div>
   <div id="installGuide" role="dialog" aria-modal="true" aria-labelledby="installGuideTitle">
@@ -1019,6 +1029,7 @@ html,body{
     <div class="tool-wrap collect"><button id="collectionButton" aria-label="Open shirt collection" title="Collection"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4 10 6h4l2-2 4 3-2 4-2-1v10H8V10l-2 1-2-4 4-3Z"/></svg></button><span class="tool-label">COLLECT</span></div>
     <div class="tool-wrap"><button id="takeScannerPhoto" class="round-tool" aria-label="Start AR video recording" title="Record AR video"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 7 9 4.8h6L16.5 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h3.5Z"/><circle cx="12" cy="13" r="4"/></svg></button><span class="tool-label" id="arCaptureLabel">RECORD</span></div>
     <div class="tool-wrap"><button id="openSelfie" class="round-tool" aria-label="Switch to selfie camera" title="Selfie camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 8a8 8 0 0 0-13.7-3.7L4 6.5"/><path d="M4 3v3.5h3.5"/><path d="M4 16a8 8 0 0 0 13.7 3.7l2.3-2.2"/><path d="M20 21v-3.5h-3.5"/><rect x="7" y="8" width="10" height="8" rx="2"/><circle cx="12" cy="12" r="2.2"/></svg></button><span class="tool-label">SELFIE</span></div>
+    <div class="tool-wrap"><a id="openPlayground" class="round-tool" href="./playground.html?v=19&amp;entry=scanner" aria-label="Open LOWXXY Playground" title="Playground"><img src="./icons/lowxxy-character-192.png?v=278" alt=""></a><span class="tool-label">PLAY</span></div>
   </div>
   <div id="captureToast">VIDEO READY!</div><div id="arRecordingTimer" role="status" aria-live="off">REC 00:00</div><img id="arRecordCrown" src="./assets/lowxxy-crown.png?v=239" alt="" hidden><div id="unlockBurst"><div class="unlock-card"><img class="unlock-crown" src="./assets/lowxxy-crown.png?v=239" alt=""><div class="unlock-small">ANIMATION FOUND</div><div class="unlock-name" id="unlockName">LOWXXY</div></div></div><div id="crownRain"></div><div id="crownEasterToast"><span>STAND OUT.</span><span>STAY HUMBLE.</span></div>
   <a-scene mindar-image="imageTargetSrc: ./assets/targets.mind?v=239; maxTrack: 1; autoStart: false; uiLoading: no; uiError: no; uiScanning: no; filterMinCF: 0.00001; filterBeta: 0.0001; warmupTolerance: 15; missTolerance: 18;" embedded color-space="sRGB" renderer="colorManagement: true; alpha: true; antialias: true; logarithmicDepthBuffer: true; preserveDrawingBuffer: true;" vr-mode-ui="enabled:false" device-orientation-permission-ui="enabled:false">
@@ -1296,6 +1307,11 @@ window.addEventListener('DOMContentLoaded', () => {
     try{if(arSystem?.stop)await arSystem.stop()}catch(e){console.warn('MindAR stop failed',e)}
     document.querySelectorAll('video').forEach(video=>{try{video.srcObject?.getTracks?.().forEach(track=>track.stop())}catch(e){}});
   };
+  document.getElementById('openPlayground').addEventListener('click',async event=>{
+    event.preventDefault();const url=event.currentTarget.href;
+    try{document.querySelectorAll('video').forEach(v=>v.srcObject?.getTracks?.().forEach(t=>t.stop()));await Promise.race([stopMindARCamera(),new Promise(resolve=>setTimeout(resolve,500))]);}catch(e){}
+    location.assign(url);
+  });
   const cameraErrorMessage=error=>{
     const name=error?.name||'';
     const ua=navigator.userAgent||'';

@@ -1,8 +1,9 @@
-const CACHE_NAME = 'lowxxy-ar-v284-playground';
+const CACHE_NAME = 'lowxxy-ar-v284-playground-v19';
 const APP_SHELL = [
   './',
-  './index.html?v=278',
-  './manifest.webmanifest?v=278',
+  './index.html?v=279',
+  './manifest.webmanifest?v=279',
+  './playground.html',
   './assets/targets.mind',
   './assets/chainmail.glb',
   './assets/grounded-gains.glb',
@@ -12,12 +13,7 @@ const APP_SHELL = [
   './icons/icon-512.png',
   './icons/lowxxy-character-192.png?v=278',
   './icons/lowxxy-character-512.png?v=278',
-  './icons/lowxxy-logo-white.png',
-  './icons/lowxxy-character-192.png',
-  './playground.html',
-  './playground/playground.js',
-  './playground/lowxxy-rig.json',
-  './playground/lowxxy.mesh'
+  './icons/lowxxy-logo-white.png'
 ];
 
 self.addEventListener('install', event => {
@@ -31,7 +27,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key))))
+      .then(keys => Promise.all(keys.filter(key => key.startsWith('lowxxy-ar-') && key !== CACHE_NAME).map(key => caches.delete(key))))
       .then(() => self.clients.claim())
   );
 });
@@ -41,18 +37,24 @@ self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  event.respondWith(
-    fetch(event.request)
-      .then(response => {
-        if (response && response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
-        }
-        return response;
-      })
-      .catch(() =>
-        caches.match(event.request)
-          .then(hit => hit || (url.pathname.includes('/playground/') || url.pathname.endsWith('/playground.html') ? Response.error() : caches.match('./index.html?v=278') || caches.match('./index.html')))
-      )
-  );
+  const playgroundUrl = new URL('./playground.html', self.registration.scope).href;
+  const isPlayground = url.href.split('?')[0] === playgroundUrl;
+  const key = isPlayground ? playgroundUrl : event.request;
+  event.respondWith((async () => {
+    try {
+      const response = await fetch(event.request);
+      if (response && response.ok) {
+        try { const cache = await caches.open(CACHE_NAME); await cache.put(key, response.clone()); } catch (err) {}
+      }
+      return response;
+    } catch (err) {
+      const cached = await caches.match(key);
+      if (cached) return cached;
+      if (event.request.mode === 'navigate' && !isPlayground) {
+        const home = await caches.match('./index.html?v=279');
+        if (home) return home;
+      }
+      return new Response(isPlayground ? 'Playground is not cached yet. Connect to the internet and try once.' : 'Offline. Reconnect and try again.', {status:503, headers:{'Content-Type':'text/plain; charset=utf-8'}});
+    }
+  })());
 });
