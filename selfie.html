@@ -256,7 +256,7 @@ async function savePhoto(){
 }
 
 function navigateTo(url){location.assign(url)}
-back.onclick=()=>{sessionStorage.setItem('lowxxy-session-started','1');sessionStorage.setItem('lowxxy-resume-ar','1');void 0;navigateTo('./index.html?v=291','left')};shoot.onclick=savePhoto;shoot.disabled=true;startCamera();addEventListener('pagehide',()=>{stream?.getTracks().forEach(track=>track.stop());try{window.LowxxyShoulderAR?.destroy?.()}catch(e){}});
+back.onclick=()=>{sessionStorage.setItem('lowxxy-session-started','1');sessionStorage.setItem('lowxxy-resume-ar','1');void 0;navigateTo('./index.html?v=294','left')};shoot.onclick=savePhoto;shoot.disabled=true;startCamera();addEventListener('pagehide',()=>{stream?.getTracks().forEach(track=>track.stop());try{window.LowxxyShoulderAR?.destroy?.()}catch(e){}});
 </script>
 <script type="module">
 import * as THREE from "https://esm.sh/three@0.180.0";
