@@ -2614,7 +2614,7 @@ function articulateFingers(p){
    // the finger hinges. In this FBX +Z is the thumb side of BOTH gloves
    // and -Y is the palm surface. Follow a curved path across the palm.
    const handQ=p.rot[side+'Hand'];
-   const fist=smooth((profile.curl-.28)/.62),opening=mode==='getup'&&getup?curve([[0,0],[.12,1],[.86,1],[1,0]],clamp(((clock-getup.start)/getup.duration-getup.delay)/(1-getup.delay),0,1)):gestureType==='wave'&&side===idleAction?.side?gestureAmount:0;
+   const fist=smooth((profile.curl-.28)/.62),opening=mode==='getup'&&getup?curve([[0,0],[.12,1],[.86,1],[1,0]],clamp(((clock-getup.start)/getup.duration-getup.delay)/(1-getup.delay),0,1)):gestureType==='highfive'&&side===idleAction?.side?curve([[0,0],[.09,1],[.91,1],[1,0]],clamp((clock-idleAction.start)/idleAction.duration,0,1)):gestureType==='wave'&&side===idleAction?.side?gestureAmount:0;
    if(digit<4){
     const next=name.slice(0,-1)+(digit+1),restDir=norm(sub(rest[next],rest[name]));
     const closed=[[k*.30,-.57,-.77],[k*.48,-.30,-.83],[k*.55,.13,-.82]][digit-1];
