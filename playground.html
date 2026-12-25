@@ -5582,7 +5582,7 @@ function lobbyStationHit(x,y){
   const inv=qinv(q),origin=rot(inv,sub(cam.eye,at)),dir=rot(inv,ray),extra=f?.extra,margin=f?.bill?.035:0,min=[-d[0]/2-margin,extra?-d[1]/2-margin:-.025,-d[2]/2-margin],max=[d[0]/2+margin,extra?d[1]/2+margin:Math.max(.18,d[1]),d[2]/2+margin];
   let a=0,b=99;
   for(let i=0;i<3;i++){if(Math.abs(dir[i])<.000001){if(origin[i]<min[i]||origin[i]>max[i]){b=-1;break}continue}let t1=(min[i]-origin[i])/dir[i],t2=(max[i]-origin[i])/dir[i];a=Math.max(a,Math.min(t1,t2));b=Math.min(b,Math.max(t1,t2))}
-  if(b>=a&&b>=0){const sc=extra?f.scale:stations[id].size,origin=extra?sub(at,rot(q,mul(f.center,sc))):at;let hit=meshTapDepth(extra?f.key:id,origin,q,[sc,sc,sc],x,y);if(!Number.isFinite(hit))continue;const p=add(cam.eye,mul(ray,hit)),depth=project(p)[2];if(!best||depth<best.depth)best={id,depth,p}}
+  if(b>=a&&b>=0){const sc=extra?f.scale:stations[id].size,origin=extra?sub(at,rot(q,mul(f.center,sc))):at;let hit=meshTapDepth(extra?f.key:id,origin,q,[sc,sc,sc],x,y);if(!Number.isFinite(hit)){if(f?.bill)hit=a;else continue}const p=add(cam.eye,mul(ray,hit)),depth=project(p)[2];if(!best||depth<best.depth)best={id,depth,p}}
 
  }
  return best;
@@ -5599,7 +5599,7 @@ function lobbyGo(id){
  if(!lobbyActive())return false;ensureLobbyProps();
  if(lobby.insideBox)return true;
  if(id==='hidden-clock')return clockTap();
- if(id.startsWith('bill-'))return startMoneyWalk(id,true)||true;
+ if(id.startsWith('bill-')){if(!startMoneyWalk(id,true)&&lobby.props[id])lobby.props[id].manualPickup=true;return true}
  if(id==='easel'||id==='easel-shirt'||id.startsWith('bucket-')){if(id==='easel'&&lobby.props.easel.loose)return true;id='design'}
  if(id==='sign'||id==='rope')return true;
  if(!stations[id])return false;
@@ -5708,7 +5708,8 @@ function moveLobbyProp(e){
 }
 function endLobbyProp(e,cancel=false){
  const g=lobby.drag;if(!g||g.id!==e.pointerId)return false;lobby.drag=null;releasePointer(g.id);
- const f=lobby.props[g.key];if(g.key==='booth'&&g.moved){f.air=false;f.v=V();return true}if(!g.moved&&!cancel){if(g.wasAir){f.air=true;f.v=g.oldV;if(g.key==='hidden-clock')lobby.clockTapPending=true;return true}if(Math.hypot(e.clientX-g.start[0],e.clientY-g.start[1])<=5&&(g.key==='hidden-clock'||lobbyStationHit(e.clientX,e.clientY)?.id===g.key))lobbyGo(g.key);return true}
+ const f=lobby.props[g.key];if(g.key==='booth'&&g.moved){f.air=false;f.v=V();return true}if(!g.moved&&!cancel){if(f.bill){f.air=g.wasAir;f.v=g.wasAir?g.oldV:V();f.manualPickup=true;return true}if(g.wasAir){f.air=true;f.v=g.oldV;if(g.key==='hidden-clock')lobby.clockTapPending=true;return true}if(Math.hypot(e.clientX-g.start[0],e.clientY-g.start[1])<=5&&(g.key==='hidden-clock'||lobbyStationHit(e.clientX,e.clientY)?.id===g.key))lobbyGo(g.key);return true}
+ if(f.bill&&!cancel&&g.moved&&current&&!grab&&!grab2){const chest=current.v.Spine2||current.v.Hips,cp=project(chest),pp=project(f.p),r=gameRect(canvas);if(Math.hypot(e.clientX-r.left-cp[0],e.clientY-r.top-cp[1])<Math.max(38,Math.abs(project(add(chest,[.48,0,0]))[0]-cp[0]))||Math.hypot(pp[0]-cp[0],pp[1]-cp[1])<38){f.air=false;f.v=V();f.settleAt=null;f.manualPickup=true;f.handoff=true;return true}}
  if(g.key==='hidden-clock'&&!cancel&&g.moved&&current&&!grab&&!grab2&&['idle','walk'].includes(mode)){const chest=current.v.Spine2||current.v.Hips,rr=gameRect(canvas),cp=project(chest),pp=project(f.p);if(Math.hypot(pp[0]-cp[0],pp[1]-cp[1])<Math.max(32,Math.abs(project(add(chest,[.38,0,0]))[0]-cp[0]))&&len(sub(f.p,chest))<.85){dropCarriedShirt();interruptMoneyToss();stopPersonality(true);f.air=false;f.settleAt=null;f.v=V();lobby.clockAction={phase:'pickup',at:clock,base:root.slice(),heading:yaw,floor:f.p.slice(),q:f.q.slice(),feet:Object.fromEntries(sides.map(s=>[s,current.v[s+'Foot'].slice()])),handoff:true};mode='clockPickup';homeRequested=false;lastInteraction=clock;return true}}
  const v=cancel||performance.now()-g.t>170?V():g.v,speed=len(v);f.v=mul(v,Math.min(1,4.5/Math.max(.01,speed)));f.spin=[1.8+f.v[2],.75,-f.v[0]*.6];f.air=true;f.hit=false;f.at=clock;if(f.extra){f.loose=true;if(f.color){emitMotionFX('paint',f.p,f.color,4);f.paintAt=clock}if(f.bill)f.auto=false}
  if(g.key==='box'&&lobby.insideBox&&g.moved){lobby.insideBox=false;lobby.boxImpact=clock;for(let i=0;i<3;i++){const sh=spawnPlayShirt(add(f.p,[(i-1)*.13,-.18,0]),[(i-1)*.65,-.45,.35],currentShirtTexture(),false,1.05);if(sh){sh.hit=true;sh.inspected=true}}spillLobbyBox([0,-.5,.2]);const at=add(f.p,[0,-.30,0]),heading=cameraHeading(at),front=rot(qaxis(Y,heading),Z);lobby.stunt={kind:'boxExit',at:clock,duration:.55,heading,initial:poseCopy(current),base:at,front};mode='lobbyStunt';f.hit=true;}else if(g.key==='box'&&speed>.7)spillLobbyBox(f.v,true);return true
@@ -5797,6 +5798,7 @@ function updateLobby(){
  ensureLobbyProps();lobbyBeltTick();lobbyPropTick();lobbyCollisions();if(lobby.clockTapPending&&!lobby.props['hidden-clock']?.air&&mode==='idle'&&!grab){lobby.clockTapPending=false;clockTap();}
  for(const [id,f] of Object.entries(lobby.props)){
   if(f.settleAt!=null&&!f.air&&!f.worn&&lobby.drag?.key!==id&&lobby.moneyAction?.id!==id&&!(id==='hidden-clock'&&lobby.clockAction)){const t=smooth(clamp((clock-f.settleAt)/.25,0,1));f.q=qblend(f.settleFrom,f.settleQ,t);f.p[1]=propFloor(f);if(t>=1)f.settleAt=null}
+  if(f.bill&&f.manualPickup&&!f.air&&!lobby.drag&&!grab&&!grab2&&['idle','walk'].includes(mode)){if(f.handoff&&!crownOff()&&!carriedShirt&&!inspection){interruptMoneyToss();stopPersonality(true);const heading=yaw,front=rot(qaxis(Y,heading),Z);lobby.moneyAction={id,heading,front,base:root.slice(),phase:'walk'};startMoneyToss();if(lobby.moneyAction){lobby.moneyAction.handoff=true;f.manualPickup=false;f.handoff=false}}else if(startMoneyWalk(id,true)){f.manualPickup=false;f.handoff=false}}
   if(f.bill&&f.auto&&!f.air&&clock>f.autoAt&&!lobby.moneyAction&&clock-lastInteraction>.8)startMoneyWalk(id);
  }
  if(lobby.moneyAction){const j=lobby.moneyAction;if(j.phase==='walk'&&!(mode==='walk'&&walk?.kind==='lobby-money')||j.phase==='toss'&&mode!=='moneyToss')interruptMoneyToss()}
@@ -5938,7 +5940,7 @@ function startMoneyToss(){
 }
 function updateMoneyToss(){
  const j=lobby.moneyAction,f=lobby.props[j?.id];if(!f||!j||!lobbyActive()){mode='idle';lobby.moneyAction=null;return}
- const t=clamp((clock-j.at)/2.45,0,1),crouch=curve([[0,0],[.22,1],[.39,1],[.62,0],[1,0]],t),reach=curve([[0,0],[.22,1],[.77,1],[1,0]],t);
+ const t=clamp((clock-j.at)/2.45,0,1),crouch=j.handoff?0:curve([[0,0],[.22,1],[.39,1],[.62,0],[1,0]],t),reach=curve([[0,0],[.22,1],[.77,1],[1,0]],t);
  const p=groundPose(add(j.base,[0,-.18*crouch,0]),localBodyQ(j.heading,0,.68*crouch),j.feet,null,I,j.heading),face=qaxis(Y,j.heading),out=rot(face,X);
  const target=mix(j.floorEdge,add(p.v.RightArm,add(mul(out,-.13),add(mul(j.front,.19),[0,.21,0]))),smooth((t-.25)/.38));
  const swing=curve([[0,0],[.66,0],[.78,1],[.92,0],[1,0]],t),wrist=add(target,add(mul(out,-.04),mul(j.front,-.125-.11*swing)));
@@ -5947,7 +5949,7 @@ function updateMoneyToss(){
  const shrug=curve([[0,0],[.42,0],[.52,1],[.66,1],[.77,0],[1,0]],t);
  poseHand(p,'Left',add(p.root,rot(face,[.27,.06,.17])),rot(face,[.70,.30,.65]),rot(face,[0,1,.1]),shrug,{roll:.55,lift:-.11,pole:rot(face,[.9,-.8,.15])});
  crownNeckPose(p,qmul(qaxis(X,.42*crouch+.18*shrug),qaxis(Z,.10*shrug)));setCurrent(steadyArms(p));
- if(t>=.24&&t<.78){j.held=true;attachBillAtPinch(current,f)}
+ if(t>=(j.handoff?.08:.24)&&t<.78){j.held=true;attachBillAtPinch(current,f)}
  if(t>=.78&&j.held){j.held=false;f.air=true;f.at=clock;f.v=add(mul(j.front,-1.65),add(mul(out,-.55),[0,1.48,0]));f.spin=[3.2,2,4];f.hit=true;emitMotionFX('star',f.p,'#e4d4aa',2);lobbyMessage('Money? He’d rather make shirts!')}
  if(t>=1){mode='idle';lobby.moneyAction=null;lastInteraction=clock;nextIdleAt=clock+2}
 }
