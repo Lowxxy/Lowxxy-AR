@@ -2102,7 +2102,7 @@ function updateGetup(){
   else{status('Ready',hintText);playReaction()}
  }
 }
-const gestureDurations={look:2.5,stretch:3.0,wave:2.5,brush:3.1,exhausted:3.4,impatient:4.1,bored:3.5,curious:3.65,sleepy:4.7,whistle:3.8,dance:4.6,crown:3.15,cover:2.35,belly:1.9,pet:2.6,sulk:4.2,knock:3.2,investigate:2.7,dizzy:3.15,sneak:1};
+const gestureDurations={look:2.5,stretch:3.0,wave:2.5,brush:3.1,exhausted:3.4,impatient:4.1,bored:3.5,curious:3.65,sleepy:9.5,whistle:3.8,dance:4.6,crown:3.15,cover:2.35,belly:1.9,pet:2.6,sulk:4.2,knock:3.2,investigate:2.7,dizzy:3.15,sneak:1};
 const idleGestures=['look','stretch','wave','brush','exhausted','impatient','bored','curious','sleepy','whistle','dance','crown','sneak','knock'];
 const moodPools={
  playful:['dance','wave','curious','sneak','crown','look','knock','impatient'],
@@ -2192,7 +2192,24 @@ function curve(keys,t){
  let i=keys.findIndex(x=>x[0]>=t);if(i===0)return keys[0][1];if(i<0)return keys[keys.length-1][1];
  const [a,b]=[keys[i-1],keys[i]],u=smooth((t-a[0])/(b[0]-a[0]));return a[1]+(b[1]-a[1])*u;
 }
-function lobbyPersonalityBusy(){return lobbyActive()&&!!(lobby.frogAction||lobby.clockAction||lobby.moneyAction||lobby.stunt||lobby.drag||lobby.pending||inspection||shirtDrag||floorShirtGrab||lobby.insideBox);}
+function lobbyPersonalityBusy(){return lobbyActive()&&!!(lobby.frogAction||lobby.paintCarry||lobby.clockAction||lobby.moneyAction||lobby.stunt||lobby.drag||lobby.pending||inspection||shirtDrag||floorShirtGrab||lobby.insideBox);}
+let polishPointer=null,polishLook=I,polishZ=null;
+function polishGaze(q,p,fallback){
+ let target=null;
+ const moving=Object.values(lobby.props).filter(f=>f.air&&f.p&&len(sub(f.p,p))<1.7).sort((a,b)=>len(sub(a.p,p))-len(sub(b.p,p)));
+ if(moving.length)target=moving[0].p;
+ let goal=fallback;
+ if(target){const d=rot(qaxis(Y,-yaw),sub(target,add(p,[0,.35,0])));goal=qmul(qaxis(Y,clamp(Math.atan2(d[0],d[2]),-.85,.85)),qaxis(X,clamp(-Math.atan2(d[1],Math.hypot(d[0],d[2])), -.32,.38)));}
+ else if(polishPointer&&clock-polishPointer.at<2.5){goal=qmul(fallback,qmul(qaxis(Y,clamp(polishPointer.x*.35,-.35,.35)),qaxis(X,clamp(polishPointer.y*.20,-.20,.20))));}
+ polishLook=qblend(polishLook,goal,.075);return polishLook;
+}
+function drawPolishSleep(){
+ const active=lobbyActive()&&mode==='idle'&&idleAction?.type==='sleepy'&&!grab&&!lobbyPersonalityBusy()&&!worldPortal&&!playgroundIntro;
+ if(!active){if(polishZ)polishZ.hidden=true;return;}
+ if(!polishZ){polishZ=document.createElement('div');polishZ.style.cssText='position:absolute;inset:0;pointer-events:none;z-index:9;overflow:hidden;color:#bde5ff;font-weight:900;text-shadow:0 2px 5px #172c4b';for(let i=0;i<3;i++){const z=document.createElement('span');z.textContent='Z';z.style.position='absolute';polishZ.appendChild(z)}stage.appendChild(polishZ);}
+ const t=(clock-idleAction.start)/idleAction.duration;polishZ.hidden=t<.27||t>.81;if(polishZ.hidden)return;
+ const pt=project(add(current.v.HeadTop,[0,.15,0]));for(let i=0;i<3;i++){const z=polishZ.children[i],a=.5+.5*Math.sin(clock*2-i*.8);z.style.left=(pt[0]+12+i*17+3*Math.sin(clock*1.5+i))+'px';z.style.top=(pt[1]-i*19-a*7)+'px';z.style.fontSize=(15+i*5)+'px';z.style.opacity=String(.55+.45*a);}
+}
 function idlePose(){
  // Prioritize a prompt walk back from outside the glass over new idle
  // gestures. Let an intentional reaction finish for a brief beat first.
@@ -2206,7 +2223,7 @@ function idlePose(){
  if(!lobbyPersonalityBusy()&&!carriedShirt&&!scoredCarryActive()&&!crownOff()&&!idleAction&&!grab&&(!workshopActive()||!work.panel)&&clock>nextIdleAt&&clock-lastInteraction>2.0){choosePersonality();if(mode==='walk')return current;}
  const p0=[root[0],baseY+.004*Math.sin(clock*2.1),root[2]],dirs=localDirs('idle');
  let q=bodyQ(Math.sin(clock*1.7)*.022,.009*Math.sin(clock*1.25),yaw),head=I;
- if(!idleAction){gestureAmount=0;gestureType=null;if(crownOff())return crownAimPose(groundPose(p0,q,null,dirs,I,yaw),looseCrown.p,.78);if(atHome(p0)||(lobbyActive()&&!lobbyPersonalityBusy()))head=gazeToCamera(q,p0);return groundPose(p0,q,null,dirs,head,yaw)}
+ if(!idleAction){gestureAmount=0;gestureType=null;if(crownOff())return crownAimPose(groundPose(p0,q,null,dirs,I,yaw),looseCrown.p,.78);if(atHome(p0)||(lobbyActive()&&!lobbyPersonalityBusy()))head=gazeToCamera(q,p0);if(lobbyActive()&&!lobbyPersonalityBusy()&&!grab&&!orbit)head=polishGaze(q,p0,head);return groundPose(p0,q,null,dirs,head,yaw)}
  const g=idleAction,elapsed=clock-g.start;
  let t=clamp(elapsed/g.duration,0,1);
  if(g.type==='pet'){
@@ -2278,9 +2295,9 @@ function idlePose(){
   const glance=curve([[0,0],[.20,-.32],[.39,.28],[.59,.28],[.77,-.21],[1,0]],t);
   q=localBodyQ(yaw,k*.095*look,.08*look);head=qmul(qaxis(Y,glance*look),qmul(qaxis(Z,-k*.27*look),qaxis(X,(g.type==='investigate'?.12:-.085)*look)));p0[1]-=.018*look;
  }else if(g.type==='sleepy'){
-  const nod=curve([[0,0],[.19,.64],[.30,.28],[.53,1],[.63,1],[.72,-.65],[.80,.16],[1,0]],t);
+  const nod=curve([[0,0],[.12,.64],[.20,.28],[.32,1],[.79,1],[.86,-.45],[.94,.16],[1,0]],t);
   q=bodyQ(k*.15*nod,.40*nod,yaw);head=qmul(qaxis(X,.60*nod),qaxis(Z,.13*nod));p0[1]-=.060*Math.max(0,nod);
-  const catchW=curve([[0,0],[.63,0],[.72,1],[.83,.35],[1,0]],t);
+  const catchW=curve([[0,0],[.79,0],[.86,1],[.94,.35],[1,0]],t);
   for(const s of sides){const k=sideSign(s);gestureArms(dirs,s,[k*.97,.12,.14],[k*.93,.22,.22],[k*.80,.12,.47],catchW)}
  }else if(g.type==='dance'){
   // Disco: alternating diagonal pointing poses, rhythm in the pelvis,
@@ -2547,6 +2564,7 @@ function handProfile(side,digitName){
   const point={Index:-.06,Middle:1.04,Pinky:1.13,Thumb:.63};
   curl=.29*(1-w)+point[digitName]*w;spread=.035+.045*w;thumb=.86;
  }
+ if(type==='sleepy'){const d=curve([[0,0],[.30,1],[.79,1],[.9,0],[1,0]],t);curl=.29-.13*d;spread=.035+.045*d;thumb=.48;}
  if(type==='stretch'){curl=base*(digitName==='Index'?.94:digitName==='Pinky'?1.05:1);thumb=1}
  if(type==='pet'){const snuggle=(.5+.5*Math.sin((clock-idleAction.start)*3.5+sideSign(side)*.6));curl=.29*(1-w)+(.14+.25*snuggle)*w*(digitName==='Pinky'?1.17:1);spread=.035+.09*w;thumb=.60}
  if(type==='dizzy'){curl=.29*(1-w)+(.025+.08*Math.sin(clock*4+sideSign(side)))*w;spread=.035+.19*w;thumb=.62}
@@ -2888,7 +2906,7 @@ function drawInkMesh(p,count,active){
  gl.uniform1f(p.inkOutline,0);gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_SHORT,0);
 }
 function draw(){
- if(!current)return;updateSkin(current);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);drawWorkshopBase();
+ if(!current)return;drawPolishSleep();updateSkin(current);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);drawWorkshopBase();
  gl.useProgram(groundProgram);bindRenderMesh(groundVAO);gl.enable(gl.BLEND);if(worldCameraActive&&!workshopActive())gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);else gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.uniformMatrix4fv(groundProgram.camera,false,camMatrix);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,groundProgram.logoTexture);gl.uniform1i(groundProgram.floorLogo,0);const bx=workshopActive()?boxPosition():[0,0,0];gl.uniform2f(groundProgram.boxXZ,bx[0],bx[2]);gl.uniform1f(groundProgram.boxGlow,fullBoxGlowRadius());gl.uniform1f(groundProgram.workshop,workshopActive()?1:0);gl.uniform1f(groundProgram.liveWorld,worldCameraActive&&!workshopActive()?1:0);let shadowVisibility=1;if(worldPortal){const a=performance.now()-worldPortal.at;if(worldPortal.phase==='dive')shadowVisibility=1-smooth(clamp(a/220,0,1));else if(worldPortal.phase==='leave')shadowVisibility=1-smooth(clamp(a/250,0,1));else if(worldPortal.phase==='loading')shadowVisibility=0;else if(worldPortal.phase==='drop')shadowVisibility=smooth(clamp((a-400)/250,0,1));}else if(playgroundIntro)shadowVisibility=smooth(clamp((introPhase(performance.now()-playgroundIntro.at)-.32)/.32,0,1));gl.uniform1f(groundProgram.shadowVisibility,shadowVisibility);gl.uniform3f(groundProgram.shadow,root[0],Math.max(0,root[1]-baseY),root[2]);gl.drawArrays(gl.TRIANGLES,0,6);gl.disable(gl.BLEND);
  drawWorkshop();if(!painting)drawFreeShirts();
  if(worldPortal?.phase==='loading'||(playgroundIntro&&introPhase(performance.now()-playgroundIntro.at)<.075)||(lobbyActive()&&lobby.insideBox)){updateWorkshopFX();return}
@@ -5875,7 +5893,7 @@ function updateFrog(){const f=lobby?.props?.['frog-plush'];if(!f)return;let j=lo
  const p=poseCopy(current);const near=clamp(1-len(sub(f.p,target))/1.3,0,1);frogGrip(p,f,mix(target,f.p,near*.65),q,.65+.35*near);setCurrent(p);
  if(segmentNear(old,f.p,target)<.16){j.phase='receive';j.at=clock;j.from=f.p.slice();j.repeat=true;f.q=q;f.air=false;}
  else if(clock-j.at>2.2||f.p[1]<propFloor(f)){lobby.frogAction=null;f.air=true;f.noCatch=true;f.at=clock;}
- }return}if(j.phase==='receive'){const t=clamp((clock-j.at)/.32,0,1),q=qaxis(Y,yaw),absorb=Math.sin(Math.PI*t),p=groundPose(add(bounds(j.base||(j.base=root.slice())),[0,-.065*absorb,0]),localBodyQ(yaw,0,-.10*absorb));const center=add(p.root,rot(q,[0,.045,.42+.06*(1-t)]));f.p=mix(j.from,center,smooth(t));f.q=q;f.air=false;frogGrip(p,f,f.p,q);setCurrent(p);if(t>=1){j.phase='hold';j.at=clock;j.warned=false;j.hopBase=null;j.wait=1.5+Math.random()*2.5;}return}if(lobby.drag||carriedShirt||lobby.clockAction){lobby.frogAction=null;f.air=true;f.at=clock;return}const q=qaxis(Y,yaw),age=clock-j.at;let p=poseCopy(current),center=add(p.root,rot(q,[0,.045,.42]));if(j.phase==='pickup'){const t=clamp(age/1.25,0,1),c=j.handoff?0:curve([[0,0],[.35,1],[.55,1],[1,0]],t);p=groundPose(add(j.base,[0,-.18*c,0]),localBodyQ(yaw,0,.48*c));center=mix(j.from,add(p.root,rot(q,[0,.045,.42])),smooth((t-.38)/.62));frogGrip(p,f,center,q,smooth(t/.35));if(t>=1){j.phase='hold';j.at=clock;j.wait=2.5+Math.random()*5;}}else if(j.phase==='putDown'){const t=clamp(age/1.1,0,1),bend=Math.sin(Math.PI*t);p=groundPose(add(j.base,[0,-.14*bend,0]),localBodyQ(yaw,0,.38*bend));const dest=add(j.base,rot(q,[0,0,.48]));dest[1]=f.size[1]/2+.004;center=mix(j.from,dest,smooth(t));frogGrip(p,f,center,q,1-smooth((t-.82)/.18));if(t>=1){f.p=dest;f.q=q;f.air=false;f.frogChase=false;lobby.frogAction=null;return}}else if(j.phase==='hatLift'){const t=smooth(age/.8);center=mix(center,frogHatSeat(p,f),t);frogGrip(p,f,center,q,1-smooth((t-.78)/.22));if(t>=1){j.phase='hat';j.at=clock;startWalkTo(bounds(add(root,rot(q,[.45,0,.65]))),'floor');}}else if(j.phase==='hatRemove'){const t=clamp(age/1.15,0,1),seat=frogHatSeat(p,f),hold=add(p.root,rot(q,[0,.045,.42]));center=t<.32?seat:mix(seat,hold,smooth((t-.32)/.68));frogGrip(p,f,center,q,smooth(t/.32));if(t>=1){j.phase='hold';j.at=clock;j.wait=3+Math.random()*4;}}else if(j.phase==='hat'){center=frogHatSeat(p,f);if(age>14&&mode==='idle'){lobby.frogAction=null;f.air=true;f.v=[0,.1,.2];f.at=clock;f.frogChase=false;f.noCatch=true;return}}else{const hug=Math.sin(Math.PI*clamp(age/2,0,1));center=add(p.root,rot(q,[0,.045+.035*hug,.42-.035*hug]));frogGrip(p,f,center,q);if(j.warned){const elapsed=age-(j.wait-1.35),u=clamp(elapsed/1.35,0,1),cycle=Math.min(.99999,u)*2%1,arc=Math.sin(Math.PI*cycle),hop=.23*arc,crouch=.055*Math.pow(Math.cos(Math.PI*cycle),8);const base=j.hopBase||root,body=add(base,[0,hop-crouch,0]),feet={};for(const side of sides){const k=sideSign(side),foot=footAt(side,base,yaw);feet[side]=add(foot,rot(q,[k*.095*arc,hop+.045*arc,k*.045*arc]));}p=groundPose(body,localBodyQ(yaw,.07*Math.sin(2*Math.PI*u),-.10*arc),feet);center=add(p.root,rot(q,[0,.045+.045*arc,.42]));frogGrip(p,f,center,q);}crownNeckPose(p,qaxis(X,.12*hug));if(age>(j.wait??4)&&mode==='idle'){if(!j.warned){const choice=j.throws>0?(j.throws<5?.40:.95):Math.random();if(choice<.15){j.phase='hatLift';j.at=clock;}else if(choice<.75){j.warned=true;j.hopBase=[root[0],baseY,root[2]];j.wait=age+1.35;}else if(choice<.90){j.wait=age+4+Math.random()*6;}else{j.phase='putDown';j.at=clock;j.from=center.slice();j.base=[root[0],baseY,root[2]];}}else{f.p=center;f.air=false;f.v=V();j.phase='outbound';j.throws=(j.throws||0)+1;j.at=clock;j.from=center.slice();yaw=Math.atan2(cam.eye[0]-root[0],cam.eye[2]-root[2]);j.target=add(cam.eye,mul(cam.forward,Math.max(.48,f.size[0]/(2*cam.tan*cam.aspect*.85))));f.v=mul(sub(j.target,center),1/.68);f.v[1]+=3*.68;j.hit=false;return}}}f.p=center;f.q=q;f.air=false;f.settleAt=null;setCurrent(p);lastInteraction=clock;}
+ }return}if(j.phase==='receive'){const t=clamp((clock-j.at)/.32,0,1),q=qaxis(Y,yaw),absorb=Math.sin(Math.PI*t),p=groundPose(add(bounds(j.base||(j.base=root.slice())),[0,-.065*absorb,0]),localBodyQ(yaw,0,-.10*absorb));const center=add(p.root,rot(q,[0,.045,.42+.06*(1-t)]));f.p=mix(j.from,center,smooth(t));f.q=q;f.air=false;frogGrip(p,f,f.p,q);setCurrent(p);if(t>=1){j.phase='hold';j.at=clock;j.warned=false;j.hopBase=null;j.wait=1.5+Math.random()*2.5;}return}if(lobby.drag||carriedShirt||lobby.clockAction){lobby.frogAction=null;f.air=true;f.at=clock;return}const q=qaxis(Y,yaw),age=clock-j.at;let p=poseCopy(current),center=add(p.root,rot(q,[0,.045,.42]));if(j.phase==='pickup'){const t=clamp(age/1.25,0,1),c=j.handoff?0:curve([[0,0],[.35,1],[.55,1],[1,0]],t);p=groundPose(add(j.base,[0,-.18*c,0]),localBodyQ(yaw,0,.48*c));center=mix(j.from,add(p.root,rot(q,[0,.045,.42])),smooth((t-.38)/.62));frogGrip(p,f,center,q,smooth(t/.35));if(t>=1){j.phase='hold';j.at=clock;j.wait=2.5+Math.random()*5;}}else if(j.phase==='putDown'){const t=clamp(age/1.1,0,1),bend=Math.sin(Math.PI*t);p=groundPose(add(j.base,[0,-.14*bend,0]),localBodyQ(yaw,0,.38*bend));const dest=add(j.base,rot(q,[0,0,.48]));dest[1]=f.size[1]/2+.004;center=mix(j.from,dest,smooth(t));frogGrip(p,f,center,q,1-smooth((t-.82)/.18));if(t>=1){f.p=dest;f.q=q;f.air=false;f.frogChase=false;lobby.frogAction=null;return}}else if(j.phase==='hatLift'){const t=smooth(age/.8);center=mix(center,frogHatSeat(p,f),t);frogGrip(p,f,center,q,1-smooth((t-.78)/.22));if(t>=1){j.phase='hat';j.at=clock;}}else if(j.phase==='hatRemove'){const t=clamp(age/1.15,0,1),seat=frogHatSeat(p,f),hold=add(p.root,rot(q,[0,.045,.42]));center=t<.32?seat:mix(seat,hold,smooth((t-.32)/.68));frogGrip(p,f,center,q,smooth(t/.32));if(t>=1){j.phase='hold';j.at=clock;j.wait=3+Math.random()*4;}}else if(j.phase==='hat'){center=frogHatSeat(p,f);if(age>14&&mode==='idle'){lobby.frogAction=null;f.air=true;f.v=[0,.1,.2];f.at=clock;f.frogChase=false;f.noCatch=true;return}}else{const hug=Math.sin(Math.PI*clamp(age/2,0,1));center=add(p.root,rot(q,[0,.045+.035*hug,.42-.035*hug]));frogGrip(p,f,center,q);if(j.warned){const elapsed=age-(j.wait-1.35),u=clamp(elapsed/1.35,0,1),cycle=Math.min(.99999,u)*2%1,arc=Math.sin(Math.PI*cycle),hop=.23*arc,crouch=.055*Math.pow(Math.cos(Math.PI*cycle),8);const base=j.hopBase||root,body=add(base,[0,hop-crouch,0]),feet={};for(const side of sides){const k=sideSign(side),foot=footAt(side,base,yaw);feet[side]=add(foot,rot(q,[k*.095*arc,hop+.045*arc,k*.045*arc]));}p=groundPose(body,localBodyQ(yaw,.07*Math.sin(2*Math.PI*u),-.10*arc),feet);center=add(p.root,rot(q,[0,.045+.045*arc,.42]));frogGrip(p,f,center,q);}crownNeckPose(p,qaxis(X,.12*hug));if(age>(j.wait??4)&&mode==='idle'){if(!j.warned){const choice=j.throws>0?(j.throws<5?.40:.95):Math.random();if(choice<.15){j.phase='hatLift';j.at=clock;}else if(choice<.75){j.warned=true;j.hopBase=[root[0],baseY,root[2]];j.wait=age+1.35;}else if(choice<.90){j.wait=age+4+Math.random()*6;}else{j.phase='putDown';j.at=clock;j.from=center.slice();j.base=[root[0],baseY,root[2]];}}else{f.p=center;f.air=false;f.v=V();j.phase='outbound';j.throws=(j.throws||0)+1;j.at=clock;j.from=center.slice();yaw=Math.atan2(cam.eye[0]-root[0],cam.eye[2]-root[2]);j.target=add(cam.eye,mul(cam.forward,Math.max(.48,f.size[0]/(2*cam.tan*cam.aspect*.85))));f.v=mul(sub(j.target,center),1/.68);f.v[1]+=3*.68;j.hit=false;return}}}f.p=center;f.q=q;f.air=false;f.settleAt=null;setCurrent(p);lastInteraction=clock;}
 function updateLobby(){
  if(!lobbyActive())return;
  ensureLobbyProps();lobbyBeltTick();lobbyPropTick();lobbyCollisions();if(lobby.clockTapPending&&!lobby.props['hidden-clock']?.air&&mode==='idle'&&!grab){lobby.clockTapPending=false;clockTap();}
@@ -6100,6 +6118,7 @@ function knockOffTrampoline(n,w){
 function paintFootstep(foot,heading){
  if(!lobbyActive()||lobby.stunt)return;
  const hits=Object.values(lobby.props).filter(f=>f.spill&&Math.hypot(foot[0]-f.spill.p[0],foot[2]-f.spill.p[2])<.23);
+ const trail=(lobby.paintTrail||[]).find(f=>Math.hypot(foot[0]-f.p[0],foot[2]-f.p[2])<.14);if(trail&&!hits.length){const source=Object.values(lobby.props).find(f=>f.key===trail.key&&f.color);if(source)hits.push(source);}
  if(hits.length){const f=hits[0];lobby.paintFeet={color:f.color,key:f.key,until:clock+6.5};
   if(clock-(lobby.lastSlip??-99)>6&&!grab){lobby.lastSlip=clock;lobby.slipQueued=true;lobby.wipeQueued=true;emitMotionFX('paint',[foot[0],.06,foot[2]],f.color,4)}
  }
@@ -6115,7 +6134,7 @@ function makeFootprintMeshes(){
 }
 function drawPaintFootprints(){
  const a=lobby.footprints||[];lobby.footprints=a.filter(f=>clock-f.at<13);
- for(const f of lobby.footprints){const sc=1-.55*smooth((clock-f.at-9)/4);drawWorkModelQ('footprint-'+f.key,f.p,qaxis(Y,f.heading),[1,1,1])}
+ for(const f of lobby.footprints){const sc=1-.55*smooth((clock-f.at-9)/4);drawWorkModelQ('footprint-'+f.key,f.p,qaxis(Y,f.heading),[sc,1,sc])}
 }
 // The original small bucket would intersect his ears and crown. Build a
 // hollow, upsized version of the same prop only for the wearable animation.
@@ -6265,6 +6284,7 @@ function attachBillAtPinch(p,f){
  f.p=add(edge,mul(paperX,f.size[0]*.5));f.q=paperQ;f.air=false;f.pinch=edge;f.pinchAxis=paperX
 }
 
+canvas.addEventListener('pointermove',e=>{const r=canvas.getBoundingClientRect();polishPointer={x:2*(e.clientX-r.left)/Math.max(1,r.width)-1,y:2*(e.clientY-r.top)/Math.max(1,r.height)-1,at:clock};});
 canvas.addEventListener('pointerdown',e=>down(gamePointer(e)));canvas.addEventListener('pointermove',e=>move(gamePointer(e)));canvas.addEventListener('pointerup',e=>end(gamePointer(e)));canvas.addEventListener('pointercancel',e=>end(gamePointer(e),true));canvas.addEventListener('lostpointercapture',e=>{if(painting&&bodyPaintPointer?.id===e.pointerId)bodyPaintEnd(e);else if(workPinch?.points.has(e.pointerId)||grab?.id===e.pointerId||grab2?.id===e.pointerId||orbit?.id===e.pointerId||work.boxDrag?.id===e.pointerId||work.coinDrag?.id===e.pointerId||floorShirtGrab?.id===e.pointerId||lobby.drag?.id===e.pointerId||crownGrab?.id===e.pointerId)end(e,true)});
 
 reset.addEventListener('click',requestHome);
