@@ -2102,7 +2102,7 @@ function updateGetup(){
   else{status('Ready',hintText);playReaction()}
  }
 }
-const gestureDurations={look:2.5,stretch:3.0,wave:2.5,brush:3.1,exhausted:3.4,impatient:4.1,bored:3.5,curious:3.65,sleepy:9.5,whistle:3.8,dance:4.6,crown:3.15,cover:2.35,belly:1.9,pet:2.6,sulk:4.2,knock:3.2,investigate:2.7,dizzy:3.15,sneak:1};
+const gestureDurations={highfive:10,highfiveClap:2.5,look:2.5,stretch:3.0,wave:2.5,brush:3.1,exhausted:3.4,impatient:4.1,bored:3.5,curious:3.65,sleepy:9.5,whistle:3.8,dance:4.6,crown:3.15,cover:2.35,belly:1.9,pet:2.6,sulk:4.2,knock:3.2,investigate:2.7,dizzy:3.15,sneak:1};
 const idleGestures=['look','stretch','wave','brush','exhausted','impatient','bored','curious','sleepy','whistle','dance','crown','sneak','knock'];
 const moodPools={
  playful:['dance','wave','curious','sneak','crown','look','knock','impatient'],
@@ -2112,11 +2112,14 @@ const moodPools={
  curious:['curious','look','knock','sneak','wave'],
  annoyed:['impatient','impatient','sulk','brush','exhausted','crown']
 };
-const gestureLabels={exhausted:'Exhausted',impatient:'Annoyed',bored:'Bored',curious:'Curious',sleepy:'Sleepy',whistle:'Carefree',dance:'Playful',crown:'Looking sharp',cover:'Enough!',belly:'Oof!',pet:'Happy',sulk:'Sulking',knock:'Hello?',investigate:'Curious',dizzy:'Dizzy',brush:'Dusting off',stretch:'Stretching',wave:'Hello!'};
+const gestureLabels={highfive:"High five!",highfiveClap:"Happy!",exhausted:'Exhausted',impatient:'Annoyed',bored:'Bored',curious:'Curious',sleepy:'Sleepy',whistle:'Carefree',dance:'Playful',crown:'Looking sharp',cover:'Enough!',belly:'Oof!',pet:'Happy',sulk:'Sulking',knock:'Hello?',investigate:'Curious',dizzy:'Dizzy',brush:'Dusting off',stretch:'Stretching',wave:'Hello!'};
 function stopPersonality(clearReaction=false){
  idleAction=null;gestureType=null;gestureAmount=0;nextIdleAt=clock+4+Math.random()*3;
  if(clearReaction)nextReaction=null;
 }
+let celebration=null,lastHighfive=-100;
+function offerHighfive(chance,reason){if(!lobbyActive()||Math.random()>=chance)return;celebration={reason,until:clock+120};}
+function tryCelebration(){if(!celebration)return false;if(!lobbyActive()||clock>celebration.until){celebration=null;return false;}if(clock-lastHighfive<10||idleAction||grab||grab2||orbit||workPinch||dialogOpen||painting||worldPortal||playgroundIntro||lobbyPersonalityBusy()||carriedShirt||crownOff()||angryPending||clock-lastInteraction<.7)return false;celebration=null;lastHighfive=clock;startGesture('highfive');return true;}
 function startGesture(type){
  if(crownOff()&&type==='crown')return;
  if(!current||!gestureDurations[type])return;
@@ -2150,6 +2153,7 @@ function choosePersonality(){
   const target=lobbyActive()?bounds(add(root,type==='knock'?mul(norm([cam.eye[0]-root[0],0,cam.eye[2]-root[2]]),.85):rot(qaxis(Y,cameraHeading()),[(Math.random()<.5?-1:1)*.85,0,-.55]))):type==='knock'?add(V(0,baseY,0),mul(norm([cam.eye[0],0,cam.eye[2]]),1.12)):[(Math.random()<.5?-1:1)*.46,baseY,-.48-Math.random()*.20];
   startWalkTo(target,type);return;
  }
+ if(type==='highfive'&&!lobbyActive()){startGesture('wave');return;}
  startGesture(type);
 }
 function recordTap(n){
@@ -2220,6 +2224,7 @@ function idlePose(){
   if(lobbyActive()||worldCameraActive)startWalkTo(root.slice(),'face-camera',cameraHeading(root));else startWalkHome();return current;
  }
  if(!lobbyPersonalityBusy()&&!lobby.clockAction&&!carriedShirt&&!scoredCarryActive()&&!crownOff()&&!idleAction&&!grab&&angryPending)playReaction();
+ if(!idleAction)tryCelebration();
  if(!lobbyPersonalityBusy()&&!carriedShirt&&!scoredCarryActive()&&!crownOff()&&!idleAction&&!grab&&(!workshopActive()||!work.panel)&&clock>nextIdleAt&&clock-lastInteraction>2.0){choosePersonality();if(mode==='walk')return current;}
  const p0=[root[0],baseY+.004*Math.sin(clock*2.1),root[2]],dirs=localDirs('idle');
  let q=bodyQ(Math.sin(clock*1.7)*.022,.009*Math.sin(clock*1.25),yaw),head=I;
@@ -2377,7 +2382,15 @@ function idlePose(){
  }
  if(g.type==='wave')orientPalm(p,side,rot(qaxis(Y,yaw),[0,0,1]),w);
  const f=rot(qaxis(Y,gestureYaw),Z),o=rot(qaxis(Y,gestureYaw),X);
- if(g.type==='brush'){
+ if(g.type==='highfive'){
+  const a=curve([[0,0],[.09,1],[.91,1],[1,0]],t),out=mul(o,k);
+  const wrist=add(p.v[side+'Arm'],add(add(mul(out,.105),mul(f,.205)),[0,.105,0]));
+  poseHand(p,side,wrist,norm(add([0,1,0],mul(out,.07))),f,a,{roll:.62,lift:-.08,pole:norm(add(add(mul(out,.55),[0,-.94,0]),mul(f,.32)))});
+ }else if(g.type==='highfiveClap'){
+  const a=curve([[0,0],[.14,1],[.82,1],[1,0]],t),beat=.5+.5*Math.cos(elapsed*2*Math.PI*3.2);
+  for(const s of sides){const k=sideSign(s),out=mul(o,k),wrist=add(p.root,add(add(mul(out,.055+.115*beat),mul(f,.23)),[0,.16+.018*Math.sin(elapsed*10),0]));
+   poseHand(p,s,wrist,norm(add([0,.86,0],mul(f,.38))),mul(out,-1),a,{roll:.68,lift:-.12,pole:norm(add(add(mul(out,.65),[0,-.9,0]),mul(f,.35)))});}
+ }else if(g.type==='brush'){
   // The palm leads a round arc over the shorts, from high/in/front to
   // low/out/side. Both wrists move together, trailing fingers loosen last.
   const reach=curve([[0,0],[.13,.65],[.20,1],[.69,1],[.92,0],[1,0]],t);
@@ -2549,6 +2562,7 @@ function handProfile(side,digitName){
  const type=gestureType,t=idleAction?clamp((clock-idleAction.start)/idleAction.duration,0,1):0,w=gestureAmount,active=side===idleAction?.side,base=fingerCurl(side);
  let curl=base*(digitName==='Pinky'?1.14:digitName==='Index'?.88:1),spread=.035,thumb=.48;
  if(mode==='intro'&&playgroundIntro){const t=introPhase(performance.now()-playgroundIntro.at);const open=Math.max(1-smooth(clamp((t-.19)/.13,0,1)),smooth(clamp((t-.60)/.12,0,1))*(1-smooth(clamp((t-.85)/.15,0,1))));curl=.38*(1-open)-.06*open;spread=.035+.25*open;thumb=.48+.30*open;}
+ if(type==='highfive'&&active){const open=curve([[0,0],[.09,1],[.91,1],[1,0]],t);const extended={Index:-.065,Middle:-.045,Pinky:-.025,Thumb:-.035};curl=.29*(1-open)+(extended[digitName]??-.045)*open;spread=.035+.34*open;thumb=.48-.25*open;}else if(type==='highfiveClap'){curl=.29*(1-w)+.025*w;spread=.035+.12*w;thumb=.55;}
  if(type==='wave'&&active){curl=.28*(1-w)-.075*w;spread=.035+.27*w;thumb=.55}
  if(type==='brush'){const sweep=curve([[0,0],[.21,.18],[.35,-.06],[.47,.33],[.52,.16],[.66,-.06],[.79,.25],[1,.29]],t);curl=.29*(1-w)+sweep*w*(digitName==='Pinky'?1.23:1);spread=.035+.12*w;thumb=.62}
  if(type==='impatient'){const settle=curve([[0,0],[.25,0],[.35,1],[.72,1],[.83,0],[1,0]],t),fitted={Index:.19,Middle:.24,Pinky:.34,Thumb:.18};curl=.29*(1-w)+(fitted[digitName]*settle-.065*(1-settle))*w;spread=.04+.11*w;thumb=.55}
@@ -2905,8 +2919,12 @@ function drawInkMesh(p,count,active){
  if(active){gl.uniform1f(p.inkOutline,1);gl.enable(gl.CULL_FACE);gl.cullFace(gl.FRONT);gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_SHORT,0);gl.disable(gl.CULL_FACE);gl.cullFace(gl.BACK);}
  gl.uniform1f(p.inkOutline,0);gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_SHORT,0);
 }
+let highfiveRing=null;
+function highfivePoint(){if(!current||!cam||!lobbyActive()||mode!=='idle'||idleAction?.type!=='highfive'||grab||grab2||orbit||lobbyPersonalityBusy()||worldPortal||playgroundIntro)return null;const t=(clock-idleAction.start)/idleAction.duration;if(t<.10||t>.90)return null;const s=idleAction.side;return project(mix(current.v[s+'Hand'],current.v[s+'HandTip'],.58));}
+function drawHighfive(){const pt=highfivePoint();if(!pt){if(highfiveRing)highfiveRing.hidden=true;return;}if(!highfiveRing){highfiveRing=document.createElement('div');highfiveRing.setAttribute('aria-hidden','true');highfiveRing.style.cssText='position:absolute;pointer-events:none;z-index:10;border:3px solid #d9f4ff;border-radius:50%;box-shadow:0 0 12px #57baff,inset 0 0 8px #57baff;transform:translate(-50%,-50%)';stage.appendChild(highfiveRing);}const a=.5+.5*Math.sin(clock*6),r=46+12*a;highfiveRing.hidden=false;Object.assign(highfiveRing.style,{left:pt[0]+'px',top:pt[1]+'px',width:r+'px',height:r+'px',opacity:String(.65+.35*a)});}
+function hitHighfive(e){const pt=highfivePoint();if(!pt)return false;const r=canvas.getBoundingClientRect();if(Math.hypot(e.clientX-r.left-pt[0],e.clientY-r.top-pt[1])>34)return false;e.preventDefault();lastInteraction=clock;mood='happy';annoyance=0;stopPersonality(true);startGesture('highfiveClap');if(highfiveRing)highfiveRing.hidden=true;return true;}
 function draw(){
- if(!current)return;drawPolishSleep();updateSkin(current);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);drawWorkshopBase();
+ if(!current)return;drawHighfive();drawPolishSleep();updateSkin(current);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);drawWorkshopBase();
  gl.useProgram(groundProgram);bindRenderMesh(groundVAO);gl.enable(gl.BLEND);if(worldCameraActive&&!workshopActive())gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);else gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.uniformMatrix4fv(groundProgram.camera,false,camMatrix);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,groundProgram.logoTexture);gl.uniform1i(groundProgram.floorLogo,0);const bx=workshopActive()?boxPosition():[0,0,0];gl.uniform2f(groundProgram.boxXZ,bx[0],bx[2]);gl.uniform1f(groundProgram.boxGlow,fullBoxGlowRadius());gl.uniform1f(groundProgram.workshop,workshopActive()?1:0);gl.uniform1f(groundProgram.liveWorld,worldCameraActive&&!workshopActive()?1:0);let shadowVisibility=1;if(worldPortal){const a=performance.now()-worldPortal.at;if(worldPortal.phase==='dive')shadowVisibility=1-smooth(clamp(a/220,0,1));else if(worldPortal.phase==='leave')shadowVisibility=1-smooth(clamp(a/250,0,1));else if(worldPortal.phase==='loading')shadowVisibility=0;else if(worldPortal.phase==='drop')shadowVisibility=smooth(clamp((a-400)/250,0,1));}else if(playgroundIntro)shadowVisibility=smooth(clamp((introPhase(performance.now()-playgroundIntro.at)-.32)/.32,0,1));gl.uniform1f(groundProgram.shadowVisibility,shadowVisibility);gl.uniform3f(groundProgram.shadow,root[0],Math.max(0,root[1]-baseY),root[2]);gl.drawArrays(gl.TRIANGLES,0,6);gl.disable(gl.BLEND);
  drawWorkshop();if(!painting)drawFreeShirts();
  if(worldPortal?.phase==='loading'||(playgroundIntro&&introPhase(performance.now()-playgroundIntro.at)<.075)||(lobbyActive()&&lobby.insideBox)){updateWorkshopFX();return}
@@ -2972,6 +2990,8 @@ function releaseLocked(){
 }
 function down(e){
  if(painting){bodyPaintDown(e);return}
+ if(hitHighfive(e))return;
+ if(idleAction?.type==='highfive')stopPersonality(true);
  const ft=frogTapHit(e.clientX,e.clientY);if(ft&&!grab&&!grab2&&!lobby.drag){const f=lobby.props['frog-plush'],j=lobby.frogAction;if(j?.phase==='hat'){e.preventDefault();stopPersonality(true);mode='idle';lobby.frogAction={phase:'hatRemove',at:clock,from:f.p.slice()};return}if(f.air||['outbound','return'].includes(j?.phase)){e.preventDefault();frogVolley(f);return}const hit=lobbyStationHit(e.clientX,e.clientY);if(!hit||hit.id==='frog-plush'||ft.depth<hit.depth+.05){beginLobbyProp(e,ft);return}}
  const touch=e.pointerType==='touch';document.body.classList.toggle('touch-device',touch);
  if(workPinch||beginWorkshopPinch(e))return;
@@ -4625,7 +4645,7 @@ function selectArtBrush(value){
 function openShirtArt(){if(!canThrowShirt())return;if(!pauseForDialog('shirt-art'))return;W('#shirt-art-title').textContent=lobbyActive()?'Paint at the easel':'Draw your shirt';W('#shirt-art-dialog').classList.toggle('easel-studio',lobbyActive());initShirtArt();drawArtPreview();W('#shirt-art-dialog').hidden=false;W('#shirt-art-done').focus()}
 function setupShirtArtEvents(){
  const c=W('#shirt-art-canvas');c.addEventListener('pointerdown',artDown);c.addEventListener('pointermove',artMove);c.addEventListener('pointerup',artEnd);c.addEventListener('pointercancel',artEnd);c.addEventListener('lostpointercapture',artEnd);
- W('#shirt-draw-button').addEventListener('click',()=>{if(artCanvas)openShirtArt();else loadPlaygroundAction('Preparing your shirt…',openShirtArt,canThrowShirt)});W('#shirt-art-done').addEventListener('click',()=>{saveCurrentShirtArt();closeDialog();if(lobbyActive()){lobbyMessage('Your design is ready! Tap the printer to make it.')}});
+ W('#shirt-draw-button').addEventListener('click',()=>{if(artCanvas)openShirtArt();else loadPlaygroundAction('Preparing your shirt…',openShirtArt,canThrowShirt)});W('#shirt-art-done').addEventListener('click',()=>{saveCurrentShirtArt();closeDialog();if(lobbyActive()){if(artHasInk)offerHighfive(1,'design');lobbyMessage('Your design is ready! Tap the printer to make it.')}});
  W('#shirt-art-clear').addEventListener('click',artClear);W('#shirt-art-undo').addEventListener('click',artUndoStroke);
  W('#shirt-ink-colors').addEventListener('click',e=>{const b=e.target.closest('button[data-ink]');if(b)selectArtBrush(b.dataset.ink)});
  W('#shirt-brush-size').addEventListener('change',e=>{artSize=Number(e.target.value)});
@@ -5582,6 +5602,7 @@ function lobbyQ(id){return lobby.props[id]?.q||qaxis(Y,stations[id].angle)}
 function lobbyCustomerPosition(){return add(lobbyPos('booth'),rot(lobbyQ('booth'),mul([0,.42+.012*Math.sin(clock*2.5),-.50],stations.booth.size)))}
 function lobbyHideUI(){W('#lobby-bubble').hidden=true;W('#belt-smoke').hidden=true}
 function resetLobby(){
+ celebration=null;
  if(mode==='moneyToss'||mode==='lobbyStunt'){mode='idle'}
  if(lobby.drag)releasePointer(lobby.drag.id);
  if(mode==='lobbyJump'){mode='idle'}
@@ -5713,7 +5734,7 @@ function updateLobbyJump(){
  const j=lobby.jump;if(!j||!lobbyActive()){mode='idle';return}
  const t=clamp((clock-j.at)/j.duration,0,1),p=lobbyPos('tramp'),base=[p[0],baseY+.22,p[2]];
  setCurrent(trampolineTrickPose(base,j.heading,t,j.streak%5,1.06));
- if(j.streak>0&&j.streak%4===0&&t>.47&&!j.celebrated){j.celebrated=true;emitMotionFX('star',add(root,[0,.45,0]),'#f4dc9a',4)}
+ if(j.streak>0&&j.streak%4===0&&t>.47&&!j.celebrated){j.celebrated=true;offerHighfive(.80,'trampoline');emitMotionFX('star',add(root,[0,.45,0]),'#f4dc9a',4)}
  if(t>=1){emitMotionFX('bounce',add(p,[0,.22,0]),'#f4dc9a',5);lobbyWobble('tramp',[0,1,0],1.04);
   if(!lobby.props.tramp.air&&lobby.drag?.key!=='tramp'){beginLobbyJump(j.streak+1);return}
   lobby.jump=null;mode='idle';const pose=groundPose([p[0],baseY,p[2]],localBodyQ(yaw));translatePose(pose,[0,.22,0]);setCurrent(pose);lastInteraction=clock;lobbyMessage('Tap for another jump!')
@@ -5723,7 +5744,7 @@ function lobbyDeliver(s){
  if(!lobbyActive()||!s||!freeShirts.includes(s)||clock-lobby.lastCustomer<.45)return false;
  if(carriedShirt?.shirt===s)carriedShirt=null;if(inspection?.shirt===s){inspection=null;gestureType=null;gestureAmount=0;if(mode==='inspectShirt')mode='idle'}
  if(inspectCandidate===s)inspectCandidate=null;s.held=false;freeShirts=freeShirts.filter(x=>x!==s);
- lobby.lastCustomer=clock;lobby.customerAt=clock;lobby.customerLove=true;lobby.customerMood='happy';lobby.bowQueued=false;throwLobbyBill();
+ lobby.lastCustomer=clock;lobby.customerAt=clock;lobby.customerLove=true;lobby.customerMood='happy';lobby.bowQueued=false;throwLobbyBill();offerHighfive(.60,'order');
  lobbyMessage(lobby.customerLove?'The customer LOVES your design!':'Not his style… try another!');lobbyWobble('booth',[.18,.16,.1],.34);
  emitMotionFX('star',add(lobbyCustomerPosition(),[0,.39,0]),lobby.customerLove?'#f48c94':'#d6a77b',4);pruneArtTextures();return true
 }
@@ -5891,7 +5912,7 @@ function updateFrog(){const f=lobby?.props?.['frog-plush'];if(!f)return;let j=lo
  if(clock-j.at>= (j.missDuration||1) || (f.p[1]<=propFloor(f)&&Math.abs(f.p[0])<=3.2&&f.p[2]>=-3.2&&f.p[2]<=2.7)){f.p[1]=Math.max(f.p[1],propFloor(f));f.v[1]=Math.max(.18,-f.v[1]*.23);f.v[0]*=.28;f.v[2]*=.28;lobby.frogAction=null;f.air=true;f.at=clock;}
  }else{
  const p=poseCopy(current);const near=clamp(1-len(sub(f.p,target))/1.3,0,1);frogGrip(p,f,mix(target,f.p,near*.65),q,.65+.35*near);setCurrent(p);
- if(segmentNear(old,f.p,target)<.16){j.phase='receive';j.at=clock;j.from=f.p.slice();j.repeat=true;f.q=q;f.air=false;}
+ if(segmentNear(old,f.p,target)<.16){j.phase='receive';j.at=clock;j.from=f.p.slice();j.repeat=true;if(j.throws>=5)offerHighfive(1,'catch session');else offerHighfive(.40,'catch');f.q=q;f.air=false;}
  else if(clock-j.at>2.2||f.p[1]<propFloor(f)){lobby.frogAction=null;f.air=true;f.noCatch=true;f.at=clock;}
  }return}if(j.phase==='receive'){const t=clamp((clock-j.at)/.32,0,1),q=qaxis(Y,yaw),absorb=Math.sin(Math.PI*t),p=groundPose(add(bounds(j.base||(j.base=root.slice())),[0,-.065*absorb,0]),localBodyQ(yaw,0,-.10*absorb));const center=add(p.root,rot(q,[0,.045,.42+.06*(1-t)]));f.p=mix(j.from,center,smooth(t));f.q=q;f.air=false;frogGrip(p,f,f.p,q);setCurrent(p);if(t>=1){j.phase='hold';j.at=clock;j.warned=false;j.hopBase=null;j.wait=1.5+Math.random()*2.5;}return}if(lobby.drag||carriedShirt||lobby.clockAction){lobby.frogAction=null;f.air=true;f.at=clock;return}const q=qaxis(Y,yaw),age=clock-j.at;let p=poseCopy(current),center=add(p.root,rot(q,[0,.045,.42]));if(j.phase==='pickup'){const t=clamp(age/1.25,0,1),c=j.handoff?0:curve([[0,0],[.35,1],[.55,1],[1,0]],t);p=groundPose(add(j.base,[0,-.18*c,0]),localBodyQ(yaw,0,.48*c));center=mix(j.from,add(p.root,rot(q,[0,.045,.42])),smooth((t-.38)/.62));frogGrip(p,f,center,q,smooth(t/.35));if(t>=1){j.phase='hold';j.at=clock;j.wait=2.5+Math.random()*5;}}else if(j.phase==='putDown'){const t=clamp(age/1.1,0,1),bend=Math.sin(Math.PI*t);p=groundPose(add(j.base,[0,-.14*bend,0]),localBodyQ(yaw,0,.38*bend));const dest=add(j.base,rot(q,[0,0,.48]));dest[1]=f.size[1]/2+.004;center=mix(j.from,dest,smooth(t));frogGrip(p,f,center,q,1-smooth((t-.82)/.18));if(t>=1){f.p=dest;f.q=q;f.air=false;f.frogChase=false;lobby.frogAction=null;return}}else if(j.phase==='hatLift'){const t=smooth(age/.8);center=mix(center,frogHatSeat(p,f),t);frogGrip(p,f,center,q,1-smooth((t-.78)/.22));if(t>=1){j.phase='hat';j.at=clock;}}else if(j.phase==='hatRemove'){const t=clamp(age/1.15,0,1),seat=frogHatSeat(p,f),hold=add(p.root,rot(q,[0,.045,.42]));center=t<.32?seat:mix(seat,hold,smooth((t-.32)/.68));frogGrip(p,f,center,q,smooth(t/.32));if(t>=1){j.phase='hold';j.at=clock;j.wait=3+Math.random()*4;}}else if(j.phase==='hat'){center=frogHatSeat(p,f);if(age>14&&mode==='idle'){lobby.frogAction=null;f.air=true;f.v=[0,.1,.2];f.at=clock;f.frogChase=false;f.noCatch=true;return}}else{const hug=Math.sin(Math.PI*clamp(age/2,0,1));center=add(p.root,rot(q,[0,.045+.035*hug,.42-.035*hug]));frogGrip(p,f,center,q);if(j.warned){const elapsed=age-(j.wait-1.35),u=clamp(elapsed/1.35,0,1),cycle=Math.min(.99999,u)*2%1,arc=Math.sin(Math.PI*cycle),hop=.23*arc,crouch=.055*Math.pow(Math.cos(Math.PI*cycle),8);const base=j.hopBase||root,body=add(base,[0,hop-crouch,0]),feet={};for(const side of sides){const k=sideSign(side),foot=footAt(side,base,yaw);feet[side]=add(foot,rot(q,[k*.095*arc,hop+.045*arc,k*.045*arc]));}p=groundPose(body,localBodyQ(yaw,.07*Math.sin(2*Math.PI*u),-.10*arc),feet);center=add(p.root,rot(q,[0,.045+.045*arc,.42]));frogGrip(p,f,center,q);}crownNeckPose(p,qaxis(X,.12*hug));if(age>(j.wait??4)&&mode==='idle'){if(!j.warned){const choice=j.throws>0?(j.throws<5?.40:.95):Math.random();if(choice<.15){j.phase='hatLift';j.at=clock;}else if(choice<.75){j.warned=true;j.hopBase=[root[0],baseY,root[2]];j.wait=age+1.35;}else if(choice<.90){j.wait=age+4+Math.random()*6;}else{j.phase='putDown';j.at=clock;j.from=center.slice();j.base=[root[0],baseY,root[2]];}}else{f.p=center;f.air=false;f.v=V();j.phase='outbound';j.throws=(j.throws||0)+1;j.at=clock;j.from=center.slice();yaw=Math.atan2(cam.eye[0]-root[0],cam.eye[2]-root[2]);j.target=add(cam.eye,mul(cam.forward,Math.max(.48,f.size[0]/(2*cam.tan*cam.aspect*.85))));f.v=mul(sub(j.target,center),1/.68);f.v[1]+=3*.68;j.hit=false;return}}}f.p=center;f.q=q;f.air=false;f.settleAt=null;setCurrent(p);lastInteraction=clock;}
 function updateLobby(){
