@@ -2200,7 +2200,7 @@ function polishGaze(q,p,fallback){
  if(moving.length)target=moving[0].p;
  let goal=fallback;
  if(target){const d=rot(qaxis(Y,-yaw),sub(target,add(p,[0,.35,0])));goal=qmul(qaxis(Y,clamp(Math.atan2(d[0],d[2]),-.85,.85)),qaxis(X,clamp(-Math.atan2(d[1],Math.hypot(d[0],d[2])), -.32,.38)));}
- else if(polishPointer&&clock-polishPointer.at<2.5){goal=qmul(fallback,qmul(qaxis(Y,clamp(polishPointer.x*.35,-.35,.35)),qaxis(X,clamp(polishPointer.y*.20,-.20,.20))));}
+ else if(polishPointer&&clock-polishPointer.at<1.2){goal=qmul(fallback,qmul(qaxis(Y,clamp(polishPointer.x*.35,-.35,.35)),qaxis(X,clamp(polishPointer.y*.20,-.20,.20))));}
  polishLook=qblend(polishLook,goal,.075);return polishLook;
 }
 function drawPolishSleep(){
@@ -2216,8 +2216,8 @@ function idlePose(){
  if(!lobbyPersonalityBusy()&&!crownOff()&&!grab&&!orbit&&nearScreenEdge(root)&&clock-lastInteraction>.72){
   stopPersonality(true);startWalkHome();return current;
  }
- if(!lobbyPersonalityBusy()&&!crownOff()&&!idleAction&&!grab&&atHome()&&Math.abs(angleWrap(cameraHeading()-yaw))>(orbit?.55:.16)){
-  startWalkHome();return current;
+ if(!lobbyPersonalityBusy()&&!crownOff()&&!idleAction&&!grab&&!grab2&&!orbit&&!workPinch&&!carriedShirt&&!scoredCarryActive()&&(atHome()||lobbyActive()||worldCameraActive)&&Math.abs(angleWrap(cameraHeading()-yaw))>.16){
+  if(lobbyActive()||worldCameraActive)startWalkTo(root.slice(),'face-camera',cameraHeading(root));else startWalkHome();return current;
  }
  if(!lobbyPersonalityBusy()&&!lobby.clockAction&&!carriedShirt&&!scoredCarryActive()&&!crownOff()&&!idleAction&&!grab&&angryPending)playReaction();
  if(!lobbyPersonalityBusy()&&!carriedShirt&&!scoredCarryActive()&&!crownOff()&&!idleAction&&!grab&&(!workshopActive()||!work.panel)&&clock>nextIdleAt&&clock-lastInteraction>2.0){choosePersonality();if(mode==='walk')return current;}
@@ -6284,7 +6284,7 @@ function attachBillAtPinch(p,f){
  f.p=add(edge,mul(paperX,f.size[0]*.5));f.q=paperQ;f.air=false;f.pinch=edge;f.pinchAxis=paperX
 }
 
-canvas.addEventListener('pointermove',e=>{const r=canvas.getBoundingClientRect();polishPointer={x:2*(e.clientX-r.left)/Math.max(1,r.width)-1,y:2*(e.clientY-r.top)/Math.max(1,r.height)-1,at:clock};});
+function trackPolishTouch(e){if(e.pointerType==='mouse'&&!e.buttons&&e.type!=='pointerdown')return; if(!e.isPrimary)return;const r=canvas.getBoundingClientRect();polishPointer={x:clamp(2*(e.clientX-r.left)/Math.max(1,r.width)-1,-1,1),y:clamp(2*(e.clientY-r.top)/Math.max(1,r.height)-1,-1,1),at:clock};}canvas.addEventListener('pointerdown',trackPolishTouch);canvas.addEventListener('pointermove',trackPolishTouch);canvas.addEventListener('pointercancel',()=>{polishPointer=null;});
 canvas.addEventListener('pointerdown',e=>down(gamePointer(e)));canvas.addEventListener('pointermove',e=>move(gamePointer(e)));canvas.addEventListener('pointerup',e=>end(gamePointer(e)));canvas.addEventListener('pointercancel',e=>end(gamePointer(e),true));canvas.addEventListener('lostpointercapture',e=>{if(painting&&bodyPaintPointer?.id===e.pointerId)bodyPaintEnd(e);else if(workPinch?.points.has(e.pointerId)||grab?.id===e.pointerId||grab2?.id===e.pointerId||orbit?.id===e.pointerId||work.boxDrag?.id===e.pointerId||work.coinDrag?.id===e.pointerId||floorShirtGrab?.id===e.pointerId||lobby.drag?.id===e.pointerId||crownGrab?.id===e.pointerId)end(e,true)});
 
 reset.addEventListener('click',requestHome);
