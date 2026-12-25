@@ -5593,7 +5593,7 @@ function lobbyStationHit(x,y){
   const inv=qinv(q),origin=rot(inv,sub(cam.eye,at)),dir=rot(inv,ray),extra=f?.extra,margin=f?.bill?.035:0,min=[-d[0]/2-margin,extra?-d[1]/2-margin:-.025,-d[2]/2-margin],max=[d[0]/2+margin,extra?d[1]/2+margin:Math.max(.18,d[1]),d[2]/2+margin];
   let a=0,b=99;
   for(let i=0;i<3;i++){if(Math.abs(dir[i])<.000001){if(origin[i]<min[i]||origin[i]>max[i]){b=-1;break}continue}let t1=(min[i]-origin[i])/dir[i],t2=(max[i]-origin[i])/dir[i];a=Math.max(a,Math.min(t1,t2));b=Math.min(b,Math.max(t1,t2))}
-  if(b>=a&&b>=0){const sc=extra?f.scale:stations[id].size,origin=extra?sub(at,rot(q,mul(f.center,sc))):at;let hit=meshTapDepth(extra?f.key:id,origin,q,[sc,sc,sc],x,y);if(!Number.isFinite(hit)){if(f?.bill)hit=a;else continue}const p=add(cam.eye,mul(ray,hit)),depth=project(p)[2];if(!best||depth<best.depth)best={id,depth,p}}
+  if(b>=a&&b>=0){const sc=extra?f.scale:stations[id].size,origin=extra?sub(at,rot(q,mul(f.center,sc))):at;let hit=id==='belt'?a:meshTapDepth(extra?f.key:id,origin,q,[sc,sc,sc],x,y);if(!Number.isFinite(hit)){if(f?.bill)hit=a;else continue}const p=add(cam.eye,mul(ray,hit)),depth=project(p)[2];if(!best||depth<best.depth)best={id,depth,p}}
 
  }
  return best;
@@ -5641,16 +5641,19 @@ function spawnPlayShirt(p,v,art=null,forceInspect=false,size=SHIRT_SCALE){
 }
 function lobbyPrint(manual=false){
  if(!lobbyActive()||!manual)return false;
- if(clock<lobby.coolUntil){if(manual){lobbyWobble('belt',[0,.1,.2],.15);lobbyMessage('Phew! The printer is cooling off.')}return false}
- if(lobby.items.length>=LOBBY_BELT_MAX)return false;
- if(manual&&clock-lobby.lastTap<.075)return false;
- if(manual){lobby.lastTap=clock;lobby.heat+=1.35;lobbyWobble('belt',[.25,.35,.14],.36);lobbyMessage(lobby.heat>4?'Whoa! Print party!':'Printing your design…')}
- const n=1,art=currentShirtTexture();
- for(let i=0;i<n;i++){if(lobby.items.length>=LOBBY_BELT_MAX)break;const overshoot=lobby.heat>3.0||lobby.stack.length>=LOBBY_CAP;const back=lobby.items.length?Math.min(...lobby.items.map(o=>o.u)):1;
-  lobby.items.push({u:Math.min(0,back-.15-i*.04),speed:manual?.43+.045*lobby.heat:.21,art,over:overshoot,serial:++lobby.serial,fall:null});
- }
- if(lobby.heat>=6.2){if(Math.hypot(root[0]-lobbyPos('box')[0],root[2]-lobbyPos('box')[2])<1.05&&clock-(lobby.avalancheAt??-99)>8){lobby.avalancheQueued=true;lobby.avalancheAt=clock}lobby.coolUntil=clock+LOBBY_COOL;lobbyWobble('belt',[.4,.6,.1],1.08);lobbyMessage('The printer needs a little nap!');emitMotionFX('star',stationTransform(stations.belt,[.32,.90,.04]),null,4)}
- return true
+ if(clock<lobby.coolUntil)return false;
+ if(clock-lobby.lastTap<.10)return false;
+ lobby.lastTap=clock;lobby.heat=Math.min(6.4,lobby.heat+1.05);
+ lobby.printUntil=clock+1.0;lobby.nextPrint=Math.min(lobby.nextPrint,clock);
+ lobbyWobble('belt',[.25,.35,.14],.36);lobbyMessage(lobby.heat>4?'Whoa! Print party!':'Printing your design…');
+ return true;
+}
+function lobbyPrintSpeed(){return .52+.20*Math.min(6.4,lobby.heat)}
+function lobbyPrintOne(){
+ if(lobby.items.length>=LOBBY_BELT_MAX||freeShirts.length>=18)return;
+ const back=lobby.items.reduce((m,o)=>o.fall===null?Math.min(m,o.u):m,1);
+ if(back<.16)return;
+ lobby.items.push({u:0,speed:lobbyPrintSpeed(),art:currentShirtTexture(),over:lobby.heat>3||lobby.stack.length>=LOBBY_CAP,serial:++lobby.serial,fall:null});
 }
 function lobbyBeltCenter(o){const p=beltCoordinates(clamp(o.u,0,1));p[1]+=.012+workAssets.models.shirt.size[1]*.52;return p}
 function pickLobbyBeltShirt(x,y){const r=gameRect(canvas);let best=null;for(const o of lobby.items){if(o.u<0||o.fall!==null)continue;const p=project(lobbyBeltCenter(o)),d=workAssets.models.shirt.size,pts=[];for(const a of [-1,1])for(const b of [-1,1])pts.push(project(add(lobbyBeltCenter(o),rot(beltShirtQ,[a*d[0]*.525,b*d[1]*.525,0]))));const xx=pts.map(v=>v[0]),yy=pts.map(v=>v[1]);if(x-r.left>=Math.min(...xx)-7&&x-r.left<=Math.max(...xx)+7&&y-r.top>=Math.min(...yy)-7&&y-r.top<=Math.max(...yy)+7&&(!best||p[2]<best.depth))best={item:o,depth:p[2]}}return best}
@@ -5661,13 +5664,17 @@ function spillLobbyBox(velocity=[0,.7,1],aim=false){
  lobbyMessage('Shirt shower!');emitMotionFX('star',at,null,4);lobbyWobble('box',[.1,.4,.2],.75)
 }
 function lobbyBeltTick(){
+ if(clock<(lobby.printUntil||0)&&clock>=lobby.nextPrint&&clock>=lobby.coolUntil){
+  lobby.nextPrint=clock+Math.max(.15,.52/(1+lobby.heat*.35));lobbyPrintOne();
+ }
+
  if(clock>=lobby.coolUntil){lobby.heat=Math.max(0,lobby.heat-DT*.64);if(lobby.coolUntil&&clock-lobby.coolUntil<DT*2){lobby.heat=0;lobbyMessage('The printer is ready again.')}}
  for(const o of lobby.items){
   if(o.fall!==null){if(clock-o.fall>=.56){if(!o.over&&lobby.stack.length<LOBBY_CAP&&lobby.drag?.key!=='box'&&!lobby.props.box.air&&!lobby.props.box.worn&&!lobby.returnBox){lobby.stack.push(o.art);lobbyWobble('box',[.02,.2,.12],.19)}
-    else spawnPlayShirt(add(beltCoordinates(1),[-.55,.15,.46]),[-1.4+(Math.random()-.5)*.9,.55,.85+Math.random()*.9],o.art,true,1.52+Math.random()*.35);
+    else spawnPlayShirt(add(beltCoordinates(1),[-.55,.15,.46]),[-1.4+(Math.random()-.5)*.9,.55,.85+Math.random()*.9],o.art,false,1.52+Math.random()*.35);
     o.done=true
    }continue}
-  o.u+=DT*o.speed;if(o.u>=1){o.u=1;o.fall=clock}
+  o.u+=DT*lobbyPrintSpeed();if(o.u>=1){o.u=1;o.fall=clock}
  }
  lobby.items=lobby.items.filter(o=>!o.done);
 }
@@ -5871,7 +5878,7 @@ function drawLobbyWorkshop(){
  for(let j=0;j<2;j++){const q=lobbyQ('booth'),p=lobbyPos('booth'),sc=stations.booth.size,c=[-.302,.184,j===0?-.3855:.1665],wq=qaxis(Z,lobby.props.booth.wheelRoll||0),origin=add(p,rot(q,mul(sub(c,rot(wq,c)),sc)));drawWorkModelQ('booth-wheel-'+j,origin,qmul(q,wq),[sc,sc,sc])}
  for(const [id,f] of Object.entries(lobby.props))if(f.extra){if(f.spill){const spread=.65+.35*smooth((clock-f.spill.at)/.35);drawWorkModelQ('spill-'+f.key,f.spill.p,qaxis(Y,f.spill.heading),[spread,1,spread])}drawLooseProp(id,f)}
  drawPaintFootprints();drawWearable();
- const b=stations.belt,q=qaxis(Y,b.angle),at=p=>stationTransform(b,p),level=clock<lobby.coolUntil?(Math.floor(clock*5)%2?3:-1):clamp(Math.ceil(lobby.heat*.85)-1,-1,3);
+ const b=stations.belt,q=qaxis(Y,b.angle),at=p=>stationTransform(b,p),level=(clock<(lobby.printUntil||0)||lobby.items.length)?clamp(Math.floor(lobby.heat/1.6),0,3):-1;
  if(workModels['belt-panel-'+level])drawWorkModelQ('belt-panel-'+level,at([.452,.70,.036]),q,[b.size,b.size,b.size]);
  const customer=lobbyCustomerPosition(),m=lobby.customerMood,clap=m==='happy'&&clock-lobby.customerAt<1.7&&Math.sin((clock-lobby.customerAt)*23)>.0;
  if(workModels.customer)drawWorkModel(m==='normal'?'customer':clap?'customer-clap':'customer-'+m,customer,stations.booth.angle+.07*Math.sin(clock*3),[.73,.73,.73],[0,0,m==='mad'?.06*Math.sin(clock*13):0]);
