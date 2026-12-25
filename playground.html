@@ -904,7 +904,7 @@ body:not(.free-play) #frog-bubble{border-radius:15px 15px 15px 6px;box-shadow:0 
 <style>
 /* V53 – Workshop sandbox, independent from the scored shift. */
 body.free-play:not(.painting-character) #work-fx,body.workshop-lobby #work-fx{display:block!important}
-body.workshop-lobby #work-layer{display:block!important;pointer-events:none}body.workshop-lobby #coin-buttons,body.workshop-lobby #bounce-ring,body.workshop-lobby #practice-station-ring,body.workshop-lobby #full-box-ring{display:none!important}
+body.workshop-lobby #work-layer{display:block!important;pointer-events:none}body.workshop-lobby #coin-buttons,body.workshop-lobby #practice-station-ring,body.workshop-lobby #full-box-ring{display:none!important}
 #sale-coins span{width:27px;height:17px;background:#8ca865;border:1px solid #d3ddad;border-radius:3px;color:#183317;font-family:inherit;font-size:13px;font-weight:900;box-shadow:0 2px 3px #0004}
 #lobby-bubble{display:none;position:absolute;z-index:5;align-items:center;justify-content:center;min-width:36px;height:36px;padding:5px 7px;border:1px solid #b99559;border-radius:13px;background:#211d17ed;transform:translate(-50%,-100%);pointer-events:none;box-shadow:0 2px 5px #0007;color:#f4e4c3}
 .workshop-lobby #lobby-bubble:not([hidden]){display:flex}#lobby-bubble:after{content:'';position:absolute;width:7px;height:7px;left:50%;bottom:-5px;background:#211d17;border-right:1px solid #b99559;border-bottom:1px solid #b99559;transform:translateX(-50%) rotate(45deg)}
@@ -3013,6 +3013,7 @@ function down(e){
  if(boxHit(e.clientX,e.clientY)&&beginBoxDrag(e)){pendingLimbTap=null;return}
  const h=pick(e.clientX,e.clientY,{touch});
  const lobbyHit=lobbyActive()?lobbyStationHit(e.clientX,e.clientY):null;
+ if(lobbyActive()&&mode==='lobbyJump'&&lobby.jump){const ring=W('#bounce-ring'),r=ring?.getBoundingClientRect();const onRing=ring&&!ring.hidden&&r&&Math.pow((e.clientX-r.left-r.width/2)/Math.max(12,r.width/2+8),2)+Math.pow((e.clientY-r.top-r.height/2)/Math.max(12,r.height/2+8),2)<=1;if(onRing){e.preventDefault();tapLobbyBounce();return}}
  const beltPick=lobbyActive()?pickLobbyBeltShirt(e.clientX,e.clientY):null;
  if(beltPick&&(!h||beltPick.depth<h.depth+.04)&&(!lobbyHit||beltPick.depth<lobbyHit.depth+.18)){const o=beltPick.item;lobby.items=lobby.items.filter(x=>x!==o);const sh=spawnPlayShirt(lobbyBeltCenter(o),V(),o.art,false,1.05);if(sh){sh.q=beltShirtQ;sh.settled=true;pendingLimbTap=null;beginPropGrab(e,{item:sh,depth:beltPick.depth},'shirt');return}}
  const coin=pickCoin(e.clientX,e.clientY),shirt=pickGroundShirt(e.clientX,e.clientY),crownHit=pickLooseCrown(e.clientX,e.clientY,touch);
@@ -5420,7 +5421,7 @@ function customerPosition(x,bob=0,depth=0){
  return stationTransform(stations.booth,[x,.42+bob,-.50+depth]);
 }
 function drawWorkshop(){
- if(!workEnabled||!workGL)return;if(lobbyActive()){drawLobbyWorkshop();return}
+ if(!workEnabled||!workGL){const ring=W('#bounce-ring');if(ring)ring.hidden=true;return}if(lobbyActive()){drawLobbyWorkshop();updateBounceRing();return}
  gl.useProgram(workGL.prog);gl.uniformMatrix4fv(workGL.camera,false,camMatrix);gl.activeTexture(gl.TEXTURE0);gl.uniform1i(workGL.image,0);
  for(const [id,s] of Object.entries(stations)){
   const w=work.wobble[id],age=w?clock-w.start:99,osc=age<1.1?Math.sin(age*18)*Math.exp(-age*4)*w.amount:0;
@@ -5561,13 +5562,13 @@ function trampTapHit(x,y){
  return Number.isFinite(scoredStationDepth('tramp',x,y));
 }
 function updateBounceRing(){
- const el=W('#bounce-ring'),j=work.jump;if(!el)return;
+ const el=W('#bounce-ring'),inLobby=lobbyActive(),j=inLobby?(mode==='lobbyJump'?lobby.jump:null):work.jump;if(!el)return;
  const age=j?clock-j.start:0,[early,late]=bounceTiming(j);
  el.hidden=!j||j.failed||age<early-.32||age>late+.015;if(el.hidden)return;
  const readyNow=age>=early||j.armed;
  el.classList.toggle('bounce-warning',!readyNow);el.classList.toggle('bounce-ready',readyNow);
  el.classList.toggle('bounce-accepted',!!j.armed);
- const pts=Array.from({length:16},(_,i)=>{const a=i*Math.PI/8;return project(stationTransform(stations.tramp,[Math.cos(a)*.54,.135,Math.sin(a)*.54]))});
+ const pts=Array.from({length:16},(_,i)=>{const a=i*Math.PI/8;const local=[Math.cos(a)*.54,.135,Math.sin(a)*.54];return project(inLobby?add(lobbyPos('tramp'),rot(lobbyQ('tramp'),mul(local,stations.tramp.size))):stationTransform(stations.tramp,local))});
  const x=pts.map(p=>p[0]),y=pts.map(p=>p[1]),l=Math.min(...x),r=Math.max(...x),t=Math.min(...y),b=Math.max(...y);
  el.style.left=(l+r)/2+'px';el.style.top=(t+b)/2+'px';el.style.width=(r-l)+'px';el.style.height=(b-t)+'px';
 }
@@ -5661,7 +5662,7 @@ function lobbyGo(id){
  if(id==='sign'||id==='rope')return true;
  if(!stations[id])return false;
  if(id==='belt'){lobbyPrint(true);return true}
- if(id==='tramp'&&mode==='lobbyJump'&&lobby.jump)return true
+ if(id==='tramp'&&mode==='lobbyJump'&&lobby.jump){tapLobbyBounce();return true}
  if(grab||['rag','getup','trip','drag','lobbyJump'].includes(mode)){lobby.pending={id};return true}
  interruptLobbyStunt();finishInspectionForMove();interruptMoneyToss();stopPersonality(true);lastInteraction=clock;homeRequested=false;lobby.pending=null;
  const p=lobbyPropTarget(id);
@@ -5728,16 +5729,23 @@ function lobbyBeltTick(){
 function beginLobbyJump(streak=0){
  if(!lobbyActive()||lobby.props.tramp.air){lobbyMessage('Let the trampoline land first.');return}
  dropCarriedShirt();cancelShirtInspection();stopPersonality(true);mode='lobbyJump';
- const p=lobbyPos('tramp');lobby.jump={at:clock,base:[p[0],baseY+.22,p[2]],duration:1.35+(streak%5===1||streak%5===3?.22:0),streak,queued:streak===0,heading:cameraHeading(p)};
- lobbyWobble('tramp',[0,1,0],.85);lobbyMessage(streak?TRICK_NAMES[streak%5]:'He’ll keep bouncing. Grab or poke him to stop!')
+ const p=lobbyPos('tramp');lobby.jump={at:clock,base:[p[0],baseY+.22,p[2]],start:clock,duration:BOUNCE_TIME,streak,armed:false,failed:false,heading:cameraHeading(p)};
+ lobbyWobble('tramp',[0,1,0],.85);lobbyMessage(streak?TRICK_NAMES[streak%5]:'Tap the green landing ring to keep bouncing!')
+}
+function tapLobbyBounce(){
+ const j=lobby.jump;if(!j||mode!=='lobbyJump'||j.failed)return false;
+ if(j.armed)return true;
+ if(bounceWindow(j)){j.armed=true;lobbyWobble('tramp',[0,1,0],.86);lobbyMessage('Nice! Keep bouncing!');return true}
+ j.failed=true;lobbyMessage('Wait for the green landing ring next time!');return false;
 }
 function updateLobbyJump(){
  const j=lobby.jump;if(!j||!lobbyActive()){mode='idle';return}
  const t=clamp((clock-j.at)/j.duration,0,1),p=lobbyPos('tramp'),base=[p[0],baseY+.22,p[2]];
  setCurrent(trampolineTrickPose(base,j.heading,t,j.streak%5,1.06));
  if(j.streak>0&&j.streak%4===0&&t>.47&&!j.celebrated){j.celebrated=true;offerHighfive(.80,'trampoline');emitMotionFX('star',add(root,[0,.45,0]),'#f4dc9a',4)}
- if(t>=1){emitMotionFX('bounce',add(p,[0,.22,0]),'#f4dc9a',5);lobbyWobble('tramp',[0,1,0],1.04);
-  if(!lobby.props.tramp.air&&lobby.drag?.key!=='tramp'){beginLobbyJump(j.streak+1);return}
+ if(t>=1&&!j.landed){j.landed=true;emitMotionFX('bounce',add(p,[0,.22,0]),'#f4dc9a',5);lobbyWobble('tramp',[0,1,0],1.04);}
+ if(j.armed&&clock-j.start>=BOUNCE_TIME+.075&&!lobby.props.tramp.air&&lobby.drag?.key!=='tramp'){beginLobbyJump(j.streak+1);return}
+ if(clock-j.start>=bounceTiming(j)[1]+.015||lobby.props.tramp.air){
   lobby.jump=null;mode='idle';const pose=groundPose([p[0],baseY,p[2]],localBodyQ(yaw));translatePose(pose,[0,.22,0]);setCurrent(pose);lastInteraction=clock;lobbyMessage('Tap for another jump!')
  }
 }
