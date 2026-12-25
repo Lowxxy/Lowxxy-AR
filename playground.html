@@ -1460,7 +1460,7 @@ function startWalkTo(destination,kind='explore',facing=null){
  const direction=distance>.025?norm([to[0]-from[0],0,to[2]-from[2]]):rot(qaxis(Y,yaw),Z),travelYaw=distance>.025?Math.atan2(direction[0],direction[2]):yaw;
  const endYaw=facing!==null?facing:kind==='home'||kind==='knock'||kind.startsWith('work:')?cameraHeading(to):travelYaw;
  if(distance<.035&&kind==='home'&&Math.abs(angleWrap(yaw-endYaw))<.05){mode='idle';homeRequested=false;yaw=endYaw;setCurrent(groundPose(to,localBodyQ(yaw),null,null,I,yaw));status('Ready',hintText);return}
- const sneak=kind==='sneak',chase=kind==='chase-crown',running=(workshopActive()||chase||!!carriedShirt)&&!sneak&&distance>.14,speed=chase?1.16:running?clamp(1+work.elapsed/1200+work.served*.012,1,1.25):1,pace=running?.205/speed:sneak?.42:.31,turnPace=running?.15/speed:sneak?.34:.22;
+ const sneak=kind==='sneak',chase=kind==='chase-crown',running=((workshopActive()&&!(lobbyActive()&&kind==='knock'))||chase||!!carriedShirt)&&!sneak&&distance>.14,speed=chase?1.16:running?clamp(1+work.elapsed/1200+work.served*.012,1,1.25):1,pace=running?.205/speed:sneak?.42:.31,turnPace=running?.15/speed:sneak?.34:.22;
  const initial={Left:{p:current.v.LeftFoot.slice(),yaw:yawOf(current.rot.LeftFoot)-sideSign('Left')*.16},Right:{p:current.v.RightFoot.slice(),yaw:yawOf(current.rot.RightFoot)-sideSign('Right')*.16}};
  const events=[];let feet=initial,r=from.slice(),heading=yaw,elapsed=0,side='Left';
  // Select first foot based on the direction of the first turn; each landing
@@ -2143,10 +2143,10 @@ function choosePersonality(){
  // gesture can occur, but touch history changes what he tends to do.
  const pool=behaviorCount++%3===0?idleGestures:(moodPools[mood]||idleGestures);
  const choices=pool.filter(x=>!gestureHistory.slice(-3).includes(x)),type=(choices.length?choices:pool)[Math.floor(Math.random()*(choices.length||pool.length))];
- if(workshopActive()&&(type==='sneak'||type==='knock')){startGesture('look');return}
+ if(workshopActive()&&!lobbyActive()&&(type==='sneak'||type==='knock')){startGesture('look');return}
  if(type==='sneak'||type==='knock'){
   gestureHistory.push(type);if(gestureHistory.length>5)gestureHistory.shift();
-  const target=type==='knock'?add(V(0,baseY,0),mul(norm([cam.eye[0],0,cam.eye[2]]),1.12)):[(Math.random()<.5?-1:1)*.46,baseY,-.48-Math.random()*.20];
+  const target=lobbyActive()?bounds(add(root,type==='knock'?mul(norm([cam.eye[0]-root[0],0,cam.eye[2]-root[2]]),.85):rot(qaxis(Y,cameraHeading()),[(Math.random()<.5?-1:1)*.85,0,-.55]))):type==='knock'?add(V(0,baseY,0),mul(norm([cam.eye[0],0,cam.eye[2]]),1.12)):[(Math.random()<.5?-1:1)*.46,baseY,-.48-Math.random()*.20];
   startWalkTo(target,type);return;
  }
  startGesture(type);
@@ -2191,20 +2191,21 @@ function curve(keys,t){
  let i=keys.findIndex(x=>x[0]>=t);if(i===0)return keys[0][1];if(i<0)return keys[keys.length-1][1];
  const [a,b]=[keys[i-1],keys[i]],u=smooth((t-a[0])/(b[0]-a[0]));return a[1]+(b[1]-a[1])*u;
 }
+function lobbyPersonalityBusy(){return lobbyActive()&&!!(lobby.frogAction||lobby.clockAction||lobby.moneyAction||lobby.stunt||lobby.drag||lobby.pending||inspection||shirtDrag||floorShirtGrab||lobby.insideBox);}
 function idlePose(){
  // Prioritize a prompt walk back from outside the glass over new idle
  // gestures. Let an intentional reaction finish for a brief beat first.
- if(!crownOff()&&!grab&&!orbit&&nearScreenEdge(root)&&clock-lastInteraction>.72){
+ if(!lobbyPersonalityBusy()&&!crownOff()&&!grab&&!orbit&&nearScreenEdge(root)&&clock-lastInteraction>.72){
   stopPersonality(true);startWalkHome();return current;
  }
- if(!crownOff()&&!idleAction&&!grab&&atHome()&&Math.abs(angleWrap(cameraHeading()-yaw))>(orbit?.55:.16)){
+ if(!lobbyPersonalityBusy()&&!crownOff()&&!idleAction&&!grab&&atHome()&&Math.abs(angleWrap(cameraHeading()-yaw))>(orbit?.55:.16)){
   startWalkHome();return current;
  }
- if(!lobby.clockAction&&!carriedShirt&&!scoredCarryActive()&&!crownOff()&&!idleAction&&!grab&&angryPending)playReaction();
- if(!carriedShirt&&!scoredCarryActive()&&!crownOff()&&!idleAction&&!grab&&(!workshopActive()||!work.panel)&&clock>nextIdleAt&&clock-lastInteraction>2.0){choosePersonality();if(mode==='walk')return current;}
+ if(!lobbyPersonalityBusy()&&!lobby.clockAction&&!carriedShirt&&!scoredCarryActive()&&!crownOff()&&!idleAction&&!grab&&angryPending)playReaction();
+ if(!lobbyPersonalityBusy()&&!carriedShirt&&!scoredCarryActive()&&!crownOff()&&!idleAction&&!grab&&(!workshopActive()||!work.panel)&&clock>nextIdleAt&&clock-lastInteraction>2.0){choosePersonality();if(mode==='walk')return current;}
  const p0=[root[0],baseY+.004*Math.sin(clock*2.1),root[2]],dirs=localDirs('idle');
  let q=bodyQ(Math.sin(clock*1.7)*.022,.009*Math.sin(clock*1.25),yaw),head=I;
- if(!idleAction){gestureAmount=0;gestureType=null;if(crownOff())return crownAimPose(groundPose(p0,q,null,dirs,I,yaw),looseCrown.p,.78);if(atHome(p0))head=gazeToCamera(q,p0);return groundPose(p0,q,null,dirs,head,yaw)}
+ if(!idleAction){gestureAmount=0;gestureType=null;if(crownOff())return crownAimPose(groundPose(p0,q,null,dirs,I,yaw),looseCrown.p,.78);if(atHome(p0)||(lobbyActive()&&!lobbyPersonalityBusy()))head=gazeToCamera(q,p0);return groundPose(p0,q,null,dirs,head,yaw)}
  const g=idleAction,elapsed=clock-g.start;
  let t=clamp(elapsed/g.duration,0,1);
  if(g.type==='pet'){
@@ -2480,7 +2481,7 @@ function physics(){
  if(mode==='idle'){
   if(grab&&!grab.petting){idleAction=null;gestureAmount=0;gestureType=null;if(!grab.activated)return;}
   setCurrent(steadyArms(idlePose()));if(mode==='idle'&&standingOnTramp()){translatePose(current,[0,.22,0]);root=current.root.slice()}
-  if(mode==='idle'&&!idleAction&&!grab&&!crownOff()&&(homeRequested||(!workshopActive()||nearScreenEdge(root))&&clock-lastInteraction>5.0&&(!atHome(root)||Math.abs(angleWrap(yaw-cameraHeading()))>.19))){stopPersonality();startWalkHome();}
+  if(!lobbyPersonalityBusy()&&mode==='idle'&&!idleAction&&!grab&&!crownOff()&&(homeRequested||(!workshopActive()||nearScreenEdge(root))&&clock-lastInteraction>5.0&&(!atHome(root)||Math.abs(angleWrap(yaw-cameraHeading()))>.19))){stopPersonality();startWalkHome();}
  }else{
   if(idleAction)stopPersonality();
   if(mode==='impact')updateImpact();
@@ -2790,7 +2791,7 @@ function updateCamera(aspect){
   centerY=clamp((top+bottom)*.5/h,.34,.57);
  }
  const physicsDistance=d,physicsAimY=aimY;
- if(!inWork&&!worldCameraActive&&knockZoom>0){d=Math.max(2.92,d*(1-.18*knockZoom));aimY+=.075*knockZoom;pitch-=.08*knockZoom;viewData=view();}
+
  if(inWork){d*=lobbyActive()?.86:.80;viewData=view();}
  workOverviewCam=inWork?{aspect,tan,d,aimY,...viewData,centerY}:null;
  if(inWork&&workZoom>0){
@@ -2801,6 +2802,12 @@ function updateCamera(aspect){
   d=d*Math.pow(near/d,z);aimY=.83+((lobbyActive()?.69:.67)-.83)*z;pitch=cameraElev+(.08+.085*sideFit)*(1-(lobbyActive()?1:.84)*z);
   focusX=workZoomFocus[0]*follow;focusZ=workZoomFocus[1]*follow;
   centerY=centerY+((top+bottom)*.5/h-centerY)*z;viewData=view();
+ }
+ if(knockZoom>0&&!worldPortal&&!playgroundIntro){
+  const z=smooth(clamp(knockZoom,0,1)),head=current?.v?.Head||add(root,[0,.38,0]);
+  const near=Math.min(d,Math.max(1.35,.43/(aspect*tan)));
+  d=d*Math.pow(near/d,z);focusX+=(head[0]-focusX)*z;focusZ+=(head[2]-focusZ)*z;
+  aimY+=(head[1]+.08-aimY)*z;pitch+=(.04-pitch)*z;centerY+=(.48-centerY)*z;viewData=view();
  }
  if((playgroundIntro?.cameraCenter||worldPortal?.cameraCenter)&&inWork){
   const j=playgroundIntro||worldPortal,settle=j.cameraSettle||0;
@@ -2839,9 +2846,9 @@ function resetWorkZoom(){
 }
 function followKnockCamera(delta){
  if(!cam)return;
- const near=!workshopActive()&&!worldCameraActive&&!grab&&!grab2&&!orbit&&(idleAction?.type==='knock'||(mode==='walk'&&walk?.kind==='knock'));
+ const near=(!workshopActive()||lobbyActive())&&!grab&&!grab2&&!orbit&&!workPinch&&!worldPortal&&!playgroundIntro&&(idleAction?.type==='knock'||(mode==='walk'&&walk?.kind==='knock'));
  const target=near?(idleAction?.type==='knock'?1:smooth((clock-walk.start)/Math.max(.01,walk.duration))):0;
- const next=knockZoom+(target-knockZoom)*(1-Math.exp(-Math.max(0,delta)*6));
+ const next=knockZoom+(target-knockZoom)*(1-Math.exp(-Math.max(0,delta)*(near?5:3.5)));
  if(Math.abs(next-knockZoom)>.0005){knockZoom=next;updateCamera(cam.aspect)}
 }
 function followWorkshopZoom(delta){
