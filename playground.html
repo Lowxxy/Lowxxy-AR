@@ -1620,6 +1620,7 @@ function groundTap(x,y){
 }
 function poseCore(q,r,n){return add(r,rot(q,sub(coreRest[n],rest.Hips)))}
 function beginRag(p,held=null,impactName=null,velocity=V()){
+ if(lobby?.paintCarry)dropPaintCarry();
  const particles={};
  for(const n of ragNames){
   const pos=n==='CoreFront'?poseCore(p.q,p.root,n):p.v[n];
@@ -2500,7 +2501,7 @@ function physics(){
   else if(mode==='fetchCrown')updateCrownPickup();
   else if(mode==='crownLeap')updateCrownLeap();
  }
- updateScoredCarry();updateClockCarry();updateFrog();
+ updateScoredCarry();updateClockCarry();updateFrog();updatePaintCarry();
 }
 // Original FBX finger skeleton. Keep each finger's exact spacing and
 // rotate the joints rather than curling a whole rigid glove.
@@ -2510,6 +2511,7 @@ function runGripBlend(){
  return smooth(age/.19)*smooth((walk.duration-age)/.24);
 }
 function fingerCurl(side){
+ if(lobby?.paintCarry&&side==='Right')return .72;
  if(mode==='moneyToss')return lobby.moneyAction?.held?.42:.12;if(mode==='lobbyStunt')return lobby.stunt?.kind==='hat'?.22:.10;if(scoredCarryActive()||carriedShirt)return .48;if(mode==='inspectShirt')return inspection?.held?.52:.20;
  if(mode==='trip')return -.035;
  if(mode==='impact'){const t=clamp((clock-stepData.start)/stepData.duration,0,1);return stepData.head?curve([[0,.28],[.13,-.11],[.45,.035],[.75,.12],[1,.29]],t):stepData.belly?curve([[0,.28],[.14,-.035],[.35,.26],[.67,.20],[1,.29]],t):.025+.22*smooth(t)}
@@ -2564,6 +2566,7 @@ function handProfile(side,digitName){
  if(lobbyActive()&&['hold','pickup'].includes(lobby.clockAction?.phase)){const j=lobby.clockAction,t=j.phase==='hold'?1:clamp((clock-j.at)/(j.handoff?1.05:2.25),0,1),g=smooth((t-.30)/.22);curl=.08+g*({Index:.38,Middle:.49,Pinky:.58,Thumb:.36}[digitName]-.08);spread=.10-.065*g;thumb=.35+.37*g;}
  // Recovery hand pose takes priority over carry and gesture profiles in every mode.
  if(mode==='getup'&&getup){const phase=clamp(((clock-getup.start)/getup.duration-getup.delay)/(1-getup.delay),0,1);const open=curve([[0,0],[.12,1],[.86,1],[1,0]],phase);curl=curl*(1-open)-.045*open;spread=spread*(1-open)+.30*open;thumb=thumb*(1-open)+.55*open;}
+ if(lobby?.paintCarry&&side==='Right'){curl={Index:.82,Middle:.96,Pinky:1.02,Thumb:.68}[digitName];spread=.012;thumb=.86;}
  return {curl,spread,thumb};
 }
 function articulateFingers(p){
@@ -5613,7 +5616,8 @@ function lobbyGo(id){
  if(id==='frog-plush')return frogFetch();
  if(id==='hidden-clock')return clockTap();
  if(id.startsWith('bill-')){if(!startMoneyWalk(id,true)&&lobby.props[id])lobby.props[id].manualPickup=true;return true}
- if(id==='easel'||id==='easel-shirt'||id.startsWith('bucket-')){if(id==='easel'&&lobby.props.easel.loose)return true;id='design'}
+ if(id.startsWith('bucket-'))return fetchPaintCan(id);
+ if(id==='easel'||id==='easel-shirt'){if(id==='easel'&&lobby.props.easel.loose)return true;id='design'}
  if(id==='sign'||id==='rope')return true;
  if(!stations[id])return false;
  if(id==='belt'){lobbyPrint(true);return true}
@@ -5627,6 +5631,7 @@ function lobbyGo(id){
 function lobbyClickAt(x,y){const h=lobbyStationHit(x,y);return h?lobbyGo(h.id):false}
 function arriveLobby(id){
  if(!lobbyActive())return;
+ if(id.startsWith('bucket-')){const f=lobby.props[id];if(f&&!f.air&&Math.hypot(f.p[0]-root[0],f.p[2]-root[2])<.85)takePaintCarry(id);return;}
  if(id==='tramp'){dropCarriedShirt();beginLobbyJump(0);return}
  if(id==='design'){dropCarriedShirt();openShirtArt();return}
  if(id==='booth'){if(carriedShirt){lobbyDeliver(carriedShirt.shirt);lobby.bowQueued=false}else{lobbyMessage('He’s waiting to see your shirt. Drag one to him or let LOWXXY bring it.');startGesture('wave')}return}
@@ -5705,12 +5710,25 @@ function lobbyDeliver(s){
  emitMotionFX('star',add(lobbyCustomerPosition(),[0,.39,0]),lobby.customerLove?'#f48c94':'#d6a77b',4);pruneArtTextures();return true
 }
 function lobbyTrySale(s){if(!lobbyActive()||s.gag||s.held||s.settled||clock-s.at<.1)return false;const b=stations.booth,p=rot(qinv(lobbyQ('booth')),sub(s.p,lobbyPos('booth')));return Math.abs(p[0])<.75&&Math.abs(p[2])<.68&&p[1]>.16&&p[1]<1.90?lobbyDeliver(s):false}
+function fetchPaintCan(id){
+ const f=lobby.props[id];if(!f?.color)return false;
+ if(grab||grab2||!['idle','walk'].includes(mode)||f.air){lobby.pending={id};return true;}
+ if(lobby.paintCarry?.id===id)return true;
+ interruptLobbyStunt();finishInspectionForMove();interruptMoneyToss();stopPersonality(true);lastInteraction=clock;homeRequested=false;lobby.pending=null;
+ const d=sub(f.p,root),h=Math.atan2(d[0],d[2]),base=bounds(add([f.p[0],baseY,f.p[2]],rot(qaxis(Y,h),[0,0,-.38])));
+ if(Math.hypot(base[0]-root[0],base[2]-root[2])<.12){takePaintCarry(id);return true;}
+ startWalkTo(base,'lobby:'+id,h);return true;
+}
+function dropPaintCarry(){const c=lobby.paintCarry;if(!c)return;lobby.paintCarry=null;const f=lobby.props[c.id];if(f){f.air=true;f.v=[0,-.15,0];f.spin=[.3,0,.2];f.at=clock;f.hit=true;f.settleAt=null;}}
+function takePaintCarry(id){const f=lobby.props[id];if(!f?.color||!current||grab||grab2||!['idle','walk'].includes(mode))return false;dropPaintCarry();dropCarriedShirt();dropLobbyClock();interruptMoneyToss();stopPersonality(true);if(lobby.frogAction)return false;f.air=false;f.loose=true;f.v=V();f.settleAt=null;lobby.paintCarry={id,at:clock,from:f.p.slice(),last:null};return true;}
+function updatePaintCarry(){const c=lobby?.paintCarry;if(!c)return;const f=lobby.props[c.id];if(!f||!lobbyActive()||grab||grab2||!['idle','walk'].includes(mode)||carriedShirt||lobby.frogAction||lobby.clockAction||lobby.stunt){dropPaintCarry();return;}const p=poseCopy(current),q=qaxis(Y,yaw),side='Right',k=sideSign(side),shoulder=p.v[side+'Arm'],wrist=add(shoulder,rot(q,[k*.16,-.16,.15])),dir=rot(q,[0,-.35,.94]);poseHand(p,side,wrist,dir,rot(q,[-k,0,0]),1,{roll:0,lift:0,pole:rot(q,[k*.45,-.85,-.65]),palmWeight:1});const hand=mix(p.v[side+'Hand'],p.v[side+'HandTip'],.68);f.q=qmul(q,qaxis(Z,k*.08));const target=add(hand,rot(f.q,[0,-f.size[1]*.49,0]));f.p=mix(c.from,target,smooth(clamp((clock-c.at)/.28,0,1)));f.air=false;setCurrent(p);if(mode==='walk'){const pt=[f.p[0],.012,f.p[2]];if(!c.last||len(sub(pt,c.last))>.045){const a=lobby.paintTrail||(lobby.paintTrail=[]);a.push({p:pt,key:f.key,heading:yaw,at:clock});if(a.length>160)a.shift();c.last=pt;}}}
 function beginLobbyProp(e,h){
  if(!lobbyActive()||!lobby.props[h.id]||lobby.drag)return false;
+ const wasPaintHeld=lobby.paintCarry?.id===h.id;if(wasPaintHeld)dropPaintCarry();
  if(h.id==='frog-plush'&&lobby.frogAction){lobby.frogAction=null;frogCircle(false);}
  if(h.id==='hidden-clock'&&lobby.clockAction?.phase==='hold'){dropLobbyClock();return true}
  if(lobby.stunt&&(h.id==='box'||lobby.stunt?.prop===lobby.props[h.id]))interruptLobbyStunt();interruptMoneyToss();captureGrip(e);const p=lobbyPos(h.id),world=pointerWorld(e.clientX,e.clientY,h.depth);
- lobby.drag={wasAir:lobby.props[h.id].air,oldV:lobby.props[h.id].v.slice(),id:e.pointerId,key:h.id,depth:h.depth,offset:sub(p,world),start:[e.clientX,e.clientY],last:p.slice(),t:performance.now(),v:V(),moved:false};lobby.props[h.id].air=false;lobby.props[h.id].v=V();if(h.id==='box')lobby.returnBox=null;return true
+ lobby.drag={wasPaintHeld,wasAir:lobby.props[h.id].air,oldV:lobby.props[h.id].v.slice(),id:e.pointerId,key:h.id,depth:h.depth,offset:sub(p,world),start:[e.clientX,e.clientY],last:p.slice(),t:performance.now(),v:V(),moved:false};lobby.props[h.id].air=false;lobby.props[h.id].v=V();if(h.id==='box')lobby.returnBox=null;return true
 }
 function moveLobbyProp(e){
  const g=lobby.drag;if(!g||g.id!==e.pointerId)return false;e.preventDefault();
@@ -5730,7 +5748,7 @@ function moveLobbyProp(e){
 }
 function endLobbyProp(e,cancel=false){
  const g=lobby.drag;if(!g||g.id!==e.pointerId)return false;lobby.drag=null;releasePointer(g.id);
- const f=lobby.props[g.key];if(g.key==='box'&&g.moved&&!cancel&&current){const r=gameRect(canvas),x=e.clientX-r.left,y=e.clientY-r.top;const hit=boxBodyNodes().some(n=>{const v=current.v[n],h=project(v),edge=project(add(v,mul(cam.right,radius(n)+.10)));return Math.hypot(x-h[0],y-h[1])<Math.max(12,Math.abs(edge[0]-h[0]));});if(hit&&triggerBoxHat())return true;}if(g.key==='frog-plush'&&!cancel){if(!g.moved){f.air=g.wasAir;f.v=g.oldV;return frogFetch()}if(current&&len(sub(f.p,current.v.Spine2||root))<.8){frogPickup(true);return true}f.frogChase=false;f.noCatch=false;}if(g.key==='booth'&&g.moved){f.air=false;f.v=V();return true}if(!g.moved&&!cancel){if(f.bill){f.air=g.wasAir;f.v=g.wasAir?g.oldV:V();f.manualPickup=true;return true}if(g.wasAir){f.air=true;f.v=g.oldV;if(g.key==='hidden-clock')lobby.clockTapPending=true;return true}if(Math.hypot(e.clientX-g.start[0],e.clientY-g.start[1])<=5&&(g.key==='hidden-clock'||lobbyStationHit(e.clientX,e.clientY)?.id===g.key))lobbyGo(g.key);return true}
+ const f=lobby.props[g.key];if(g.wasPaintHeld&&!g.moved&&!cancel){f.air=true;f.v=g.oldV;return true;}if(f.color&&!g.moved&&!cancel){f.air=g.wasAir;f.v=g.oldV;return fetchPaintCan(g.key);}if(f.color&&g.moved&&!cancel&&current){const r=gameRect(canvas),x=e.clientX-r.left,y=e.clientY-r.top;const hit=boxBodyNodes().some(n=>{const h=project(current.v[n]);return Math.hypot(x-h[0],y-h[1])<32;});if(hit&&takePaintCarry(g.key))return true;}if(g.key==='box' &&g.moved&&!cancel&&current){const r=gameRect(canvas),x=e.clientX-r.left,y=e.clientY-r.top;const hit=boxBodyNodes().some(n=>{const v=current.v[n],h=project(v),edge=project(add(v,mul(cam.right,radius(n)+.10)));return Math.hypot(x-h[0],y-h[1])<Math.max(12,Math.abs(edge[0]-h[0]));});if(hit&&triggerBoxHat())return true;}if(g.key==='frog-plush'&&!cancel){if(!g.moved){f.air=g.wasAir;f.v=g.oldV;return frogFetch()}if(current&&len(sub(f.p,current.v.Spine2||root))<.8){frogPickup(true);return true}f.frogChase=false;f.noCatch=false;}if(g.key==='booth'&&g.moved){f.air=false;f.v=V();return true}if(!g.moved&&!cancel){if(f.bill){f.air=g.wasAir;f.v=g.wasAir?g.oldV:V();f.manualPickup=true;return true}if(g.wasAir){f.air=true;f.v=g.oldV;if(g.key==='hidden-clock')lobby.clockTapPending=true;return true}if(Math.hypot(e.clientX-g.start[0],e.clientY-g.start[1])<=5&&(g.key==='hidden-clock'||lobbyStationHit(e.clientX,e.clientY)?.id===g.key))lobbyGo(g.key);return true}
  if(f.bill&&!cancel&&g.moved&&current&&!grab&&!grab2){const chest=current.v.Spine2||current.v.Hips,cp=project(chest),pp=project(f.p),r=gameRect(canvas);if(Math.hypot(e.clientX-r.left-cp[0],e.clientY-r.top-cp[1])<Math.max(38,Math.abs(project(add(chest,[.48,0,0]))[0]-cp[0]))||Math.hypot(pp[0]-cp[0],pp[1]-cp[1])<38){f.air=false;f.v=V();f.settleAt=null;f.manualPickup=true;f.handoff=true;return true}}
  if(g.key==='hidden-clock'&&!cancel&&g.moved&&current&&!grab&&!grab2&&['idle','walk'].includes(mode)){const chest=current.v.Spine2||current.v.Hips,rr=gameRect(canvas),cp=project(chest),pp=project(f.p);if(Math.hypot(pp[0]-cp[0],pp[1]-cp[1])<Math.max(32,Math.abs(project(add(chest,[.38,0,0]))[0]-cp[0]))&&len(sub(f.p,chest))<.85){dropCarriedShirt();interruptMoneyToss();stopPersonality(true);f.air=false;f.settleAt=null;f.v=V();lobby.clockAction={phase:'pickup',at:clock,base:root.slice(),heading:yaw,floor:f.p.slice(),q:f.q.slice(),feet:Object.fromEntries(sides.map(s=>[s,current.v[s+'Foot'].slice()])),handoff:true};mode='clockPickup';homeRequested=false;lastInteraction=clock;return true}}
  const v=cancel||performance.now()-g.t>170?V():g.v,speed=len(v);f.v=mul(v,Math.min(1,4.5/Math.max(.01,speed)));f.spin=[1.8+f.v[2],.75,-f.v[0]*.6];f.air=true;f.hit=false;f.at=clock;if(f.extra){f.loose=true;if(f.color){emitMotionFX('paint',f.p,f.color,4);f.paintAt=clock}if(f.bill)f.auto=false}
@@ -5868,7 +5886,7 @@ function updateLobby(){
  }
  if(lobby.moneyAction){const j=lobby.moneyAction;if(j.phase==='walk'&&!(mode==='walk'&&walk?.kind==='lobby-money')||j.phase==='toss'&&mode!=='moneyToss')interruptMoneyToss()}
  if(lobby.jump&&mode!=='lobbyJump')lobby.jump=null;
- if(lobby.pending&&mode==='idle'&&!grab&&!dialogOpen){const p=lobby.pending;lobby.pending=null;p.id?lobbyGo(p.id):lobbyWalkFloor(p.floor)}
+ if(lobby.pending&&mode==='idle'&&!grab&&!dialogOpen&&!lobby.props[lobby.pending.id]?.air){const p=lobby.pending;lobby.pending=null;p.id?lobbyGo(p.id):lobbyWalkFloor(p.floor)}
  if(clock-lobby.customerAt>3.2)lobby.customerMood='normal';updateLobbyGags();
 }
 function drawLobbyWorkshop(){
@@ -5882,6 +5900,7 @@ function drawLobbyWorkshop(){
  }
  for(let j=0;j<2;j++){const q=lobbyQ('booth'),p=lobbyPos('booth'),sc=stations.booth.size,c=[-.302,.184,j===0?-.3855:.1665],wq=qaxis(Z,lobby.props.booth.wheelRoll||0),origin=add(p,rot(q,mul(sub(c,rot(wq,c)),sc)));drawWorkModelQ('booth-wheel-'+j,origin,qmul(q,wq),[sc,sc,sc])}
  for(const [id,f] of Object.entries(lobby.props))if(f.extra){if(f.spill){const spread=.65+.35*smooth((clock-f.spill.at)/.35);drawWorkModelQ('spill-'+f.key,f.spill.p,qaxis(Y,f.spill.heading),[spread,1,spread])}drawLooseProp(id,f)}
+ for(const t of (lobby.paintTrail||[]))drawWorkModelQ('spill-'+t.key,t.p,qaxis(Y,t.heading),[.24,1,.36]);
  drawPaintFootprints();drawWearable();
  const b=stations.belt,q=qaxis(Y,b.angle),at=p=>stationTransform(b,p),level=(clock<(lobby.printUntil||0)||lobby.items.length)?clamp(Math.floor(lobby.heat/1.6),0,3):-1;
  if(workModels['belt-panel-'+level])drawWorkModelQ('belt-panel-'+level,at([.452,.70,.036]),q,[b.size,b.size,b.size]);
