@@ -5578,9 +5578,10 @@ function meshTapDepth(key,at,q,scale,x,y){
   let lo=0,hi=Infinity;for(let i=0;i<3;i++){const mn=[-.036,.286,-.025][i],mx=[.036,.326,.025][i];if(Math.abs(d[i])<1e-9){if(o[i]<mn||o[i]>mx){hi=-1;break}}else{const a=(mn-o[i])/d[i],b=(mx-o[i])/d[i];lo=Math.max(lo,Math.min(a,b));hi=Math.min(hi,Math.max(a,b))}}if(hi>=lo)accept(lo);return best;
  }
  const model=workAssets?.models[key];if(!model)return Infinity;
- let parts=stationPickCache.get(model);if(!parts){parts=model.parts.map(p=>({v:new DataView(b64buf(p.v)),i:new Uint16Array(b64buf(p.i))}));stationPickCache.set(model,parts)}
+ let parts=stationPickCache.get(model);if(!parts){parts=model.parts.map(p=>{const v=new DataView(b64buf(p.v)),ix=new Uint16Array(b64buf(p.i)),tri=new Float32Array(ix.length*3);for(let j=0;j+2<ix.length;j+=3){for(let k=0;k<3;k++){const a=v.getInt16(ix[j]*16+k*2,true)/8192;tri[j*3+k]=a;tri[j*3+3+k]=v.getInt16(ix[j+1]*16+k*2,true)/8192-a;tri[j*3+6+k]=v.getInt16(ix[j+2]*16+k*2,true)/8192-a;}}return tri;});stationPickCache.set(model,parts)}
  const inv=qinv(q),o=rot(inv,sub(cam.eye,at)).map((v,i)=>v/scale[i]),d=rot(inv,screenRay(x,y)).map((v,i)=>v/scale[i]);let best=Infinity;
- for(const part of parts){const vertex=i=>[0,2,4].map(k=>part.v.getInt16(i*16+k,true)/8192);for(let j=0;j+2<part.i.length;j+=3){const a=vertex(part.i[j]),b=vertex(part.i[j+1]),c=vertex(part.i[j+2]),e1=sub(b,a),e2=sub(c,a),h=cross(d,e2),det=dot(e1,h);if(Math.abs(det)<1e-9)continue;const f=1/det,t=sub(o,a),u=f*dot(t,h);if(u<0||u>1)continue;const k=cross(t,e1),v=f*dot(d,k);if(v<0||u+v>1)continue;const dist=f*dot(e2,k);if(dist>0&&dist<best)best=dist;}}
+ for(const tri of parts)for(let j=0;j+8<tri.length;j+=9){const ax=tri[j],ay=tri[j+1],az=tri[j+2],ex=tri[j+3],ey=tri[j+4],ez=tri[j+5],fx=tri[j+6],fy=tri[j+7],fz=tri[j+8],hx=d[1]*fz-d[2]*fy,hy=d[2]*fx-d[0]*fz,hz=d[0]*fy-d[1]*fx,det=ex*hx+ey*hy+ez*hz;if(Math.abs(det)<1e-9)continue;const invDet=1/det,tx=o[0]-ax,ty=o[1]-ay,tz=o[2]-az,u=(tx*hx+ty*hy+tz*hz)*invDet;if(u<0||u>1)continue;const kx=ty*ez-tz*ey,ky=tz*ex-tx*ez,kz=tx*ey-ty*ex,v=(d[0]*kx+d[1]*ky+d[2]*kz)*invDet;if(v<0||u+v>1)continue;const dist=(fx*kx+fy*ky+fz*kz)*invDet;if(dist>0&&dist<best)best=dist;}
+
  return best;
 }
 function scoredStationDepth(id,x,y){const s=stations[id],sc=s.size*(id==='box'?boxScale():1);return meshTapDepth(id,id==='box'?boxPosition():s.pos,id==='box'?boxRotation():qaxis(Y,s.angle),[sc,sc,sc],x,y)}
@@ -5593,7 +5594,7 @@ function lobbyStationHit(x,y){
   const inv=qinv(q),origin=rot(inv,sub(cam.eye,at)),dir=rot(inv,ray),extra=f?.extra,margin=f?.bill?.035:0,min=[-d[0]/2-margin,extra?-d[1]/2-margin:-.025,-d[2]/2-margin],max=[d[0]/2+margin,extra?d[1]/2+margin:Math.max(.18,d[1]),d[2]/2+margin];
   let a=0,b=99;
   for(let i=0;i<3;i++){if(Math.abs(dir[i])<.000001){if(origin[i]<min[i]||origin[i]>max[i]){b=-1;break}continue}let t1=(min[i]-origin[i])/dir[i],t2=(max[i]-origin[i])/dir[i];a=Math.max(a,Math.min(t1,t2));b=Math.min(b,Math.max(t1,t2))}
-  if(b>=a&&b>=0){const sc=extra?f.scale:stations[id].size,origin=extra?sub(at,rot(q,mul(f.center,sc))):at;let hit=id==='belt'?a:meshTapDepth(extra?f.key:id,origin,q,[sc,sc,sc],x,y);if(!Number.isFinite(hit)){if(f?.bill)hit=a;else continue}const p=add(cam.eye,mul(ray,hit)),depth=project(p)[2];if(!best||depth<best.depth)best={id,depth,p}}
+  if(b>=a&&b>=0){const sc=extra?f.scale:stations[id].size,origin=extra?sub(at,rot(q,mul(f.center,sc))):at;let hit=meshTapDepth(extra?f.key:id,origin,q,[sc,sc,sc],x,y);if(!Number.isFinite(hit)){if(f?.bill)hit=a;else continue}const p=add(cam.eye,mul(ray,hit));if(p[1]<-.015)continue;const depth=project(p)[2];if(!best||depth<best.depth)best={id,depth,p}}
 
  }
  return best;
