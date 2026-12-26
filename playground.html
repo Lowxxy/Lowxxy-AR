@@ -17,6 +17,7 @@
 .lx-waiting .lx-inline-wait{display:block}
 #lx-preview-back{border:0;background:none;color:#d5cfc4;box-shadow:none;text-decoration:underline;padding:6px 12px;font:600 12px system-ui;cursor:pointer}
 .work-particle.electric{width:3px!important;height:14px!important;border-radius:2px;background:linear-gradient(180deg,#fff7c4,#ffc14f 60%,transparent);box-shadow:0 0 5px #ffcc5c;pointer-events:none;}
+body.painting-character #play-shift,body.painting-character #shift-controls{display:none!important;pointer-events:none!important}
 </style><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b0b0c">
 <title>LOWXXY Playground</title>
 <!-- LOWXXY Workshop prototype V55 — original FBX workshop assets, orders, virtual economy and King Hubris -->
@@ -2748,12 +2749,12 @@ function initGL(buffer){
 }
 // V143: main stage display behind the curtains, with in-scene links and scores.
 let lxTheatre=null;
-let curtainMove={from:1,to:1,at:0},stageScores=false;
+let curtainMove={from:1,to:1,at:0},stageScores=false,stageLinks=false;
 function curtainAmount(){const t=clamp((clock-curtainMove.at)/1.15,0,1);return curtainMove.from+(curtainMove.to-curtainMove.from)*smooth(t);}
 function toggleStudioCurtains(){const from=curtainAmount(),to=curtainMove.to>.5?0:1;curtainMove={from,to,at:clock};return true;}
-function resetStudioCurtains(){curtainMove={from:1,to:1,at:clock};stageScores=false;}
+function resetStudioCurtains(){curtainMove={from:1,to:1,at:clock};stageScores=false;stageLinks=false;}
 
-function theatreActive(){return workshopActive()&&!worldCameraActive&&!painting;}
+function theatreActive(){return workshopActive()&&!worldCameraActive;}
 function theatreSandbox(){return lobbyActive()&&theatreActive();}
 function initTheatre(){
  const pr=portableProgram(`
@@ -2839,6 +2840,8 @@ function initTheatre(){
  }else if(kind>4.5){
   float d=length(data.xy-vec2(.5));c=mix(color,vec3(1.,.80,.43),pow(max(0.,1.-2.*d),4.));
  }
+ // V159: soft peripheral theatre lighting; keep projection surfaces readable.
+ if(data.z>9.5 && !(kind>2.5&&kind<3.5)){float outer=smoothstep(3.6,7.15,length(world.xz-vec2(0.,-.55)));c*=mix(1.,.70,outer);}
  if(vintageRoom>.5){float g=dot(c,vec3(.299,.587,.114));float ink=clamp(g*1.08-.025,0.,1.);c=vec3(ink);}
  c*=mix(1.,.62,damageTint);if(reflected>.5)c*=.58;
  gl_FragColor=vec4(c,1.);
@@ -3419,7 +3422,7 @@ function initTheatre(){
  // Real angled cylindrical theater lamps and tapered, soft volumetric beams.
  function spotlight(x,y,z,tx,ty,tz,index){
   const from=[x,y,z],target=[tx,ty,tz],d=norm(sub(target,from)),end=add(from,mul(d,.44));
-  bar([x,y+.46,z],from,.04,trim);
+  bar([x,24,z],from,.04,trim); // Extended suspension above the camera view.
   bar(from,end,.185,black,16);
   bar(add(end,mul(d,-.055)),add(end,mul(d,.025)),.193,gold,16,true);
   const tip=add(end,mul(d,.03)),u=norm(cross(d,Y)),v=norm(cross(d,u));
@@ -3514,6 +3517,16 @@ function initTheatre(){
    ctx.fillStyle='#4e4230';ctx.fillRect(76,y+55,414,5);ctx.fillStyle=left<15&&!practice?'#e9805e':'#d7b36a';ctx.fillRect(76,y+55,414*ratio,5);ctx.restore();
   }
  }
+ function drawStageLinks(){
+  ctx.fillStyle='#100e0c';ctx.fillRect(0,0,512,256);
+  ctx.fillStyle='#31261b';ctx.fillRect(0,0,512,38);
+  ctx.fillStyle='#ffe6b0';ctx.textAlign='left';ctx.font='800 23px system-ui';ctx.fillText('LOWXXY',16,27);
+  ctx.textAlign='right';ctx.font='700 15px system-ui';ctx.fillText('BACK ×',495,25);
+  for(const [y,label] of [[65,'SHOP LOWXXY'],[145,'INSTAGRAM']]){
+   ctx.fillStyle='#30251a';ctx.fillRect(24,y,464,50);ctx.strokeStyle='#b99a60';ctx.lineWidth=2;ctx.strokeRect(24,y,464,50);
+   ctx.fillStyle='#ffe6b0';ctx.textAlign='center';ctx.font='800 23px system-ui';ctx.fillText(label,256,y+33);
+  }
+ }
  function drawStageScores(){
   ctx.fillStyle='#100e0c';ctx.fillRect(0,0,512,256);
   ctx.fillStyle='#31261b';ctx.fillRect(0,0,512,38);
@@ -3551,7 +3564,7 @@ function initTheatre(){
   ctx.fillStyle='#161512';ctx.fillRect(69,210,374,25);ctx.fillStyle='#f0ce83';ctx.textAlign='center';ctx.font='700 19px system-ui';ctx.fillText('LOWXXY ANIMATION',256,229);
   ctx.fillStyle='#efc06b';ctx.beginPath();ctx.arc(468,39,5,0,Math.PI*2);ctx.fill();}
   ctx.restore();
-  if(workRunning()){ctx.save();ctx.translate(0,256);drawHubrisScreen();ctx.restore();}
+  if(workRunning()||stageLinks){ctx.save();ctx.translate(0,256);if(workRunning())drawHubrisScreen();else drawStageLinks();ctx.restore();}
   ctx.save();ctx.translate(0,512);
   if(workRunning())drawScreenOrders();
   else if(stageScores)drawStageScores();
@@ -3560,14 +3573,14 @@ function initTheatre(){
    const panelGlow=ctx.createRadialGradient(256,110,15,256,110,245);panelGlow.addColorStop(0,'#392b1b');panelGlow.addColorStop(1,'#100e0c');ctx.fillStyle=panelGlow;ctx.fillRect(0,0,512,256);
    if(logoReady){const w=Math.min(306,164*logo.naturalWidth/logo.naturalHeight),h=w*logo.naturalHeight/logo.naturalWidth;ctx.drawImage(logo,(512-w)/2,(206-h)/2,w,h);}
    else{ctx.fillStyle='#f5dfac';ctx.textAlign='center';ctx.font='bold 58px system-ui';ctx.fillText('LOWXXY',256,121);}
-   ctx.fillStyle='#e6ce95';ctx.font='800 24px system-ui';ctx.textAlign='center';ctx.fillText('TAP FOR SCORES',256,231);
+   ctx.fillStyle='#e6ce95';ctx.font='800 24px system-ui';ctx.textAlign='center';ctx.fillText('TAP TO EXPLORE',256,231);
   }
   ctx.restore();
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,atlas);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
  }
  function refreshPoster(){
   const active=workRunning(),orders=active?work.orders:[];
-  const key=active?'orders:'+orders.map(o=>[o.id,o.print,o.color,o.pay,Math.ceil(Math.max(0,o.deadline-clock)),work.order===o,work.prepared?.order===o.id,Math.min(5,Math.floor(Math.max(0,clock-(o.begin??clock))*10))].join(',')).join('|'):'lobby:'+stageScores+':'+work.bestCash+':'+lastScore;
+  const key=active?'orders:'+orders.map(o=>[o.id,o.print,o.color,o.pay,Math.ceil(Math.max(0,o.deadline-clock)),work.order===o,work.prepared?.order===o.id,Math.min(5,Math.floor(Math.max(0,clock-(o.begin??clock))*10))].join(',')).join('|'):'lobby:'+stageLinks+':'+stageScores+':'+work.bestCash+':'+lastScore;
   const fullKey=key+(active?':hubris:'+currentRoyalDeal().id+':'+dealClockText()+':'+work.cash+':'+royalDealDisabled(currentRoyalDeal(),work.order):'');
   if(!posterDirty&&fullKey===posterKey)return;posterKey=fullKey;posterDirty=false;makePoster();
  }
@@ -3707,7 +3720,7 @@ function studioScreenObstructed(){
 }
 function studioScreenTap(x,y){
  if(!theatreActive()||!cam||!lxTheatre||dialogOpen||playgroundIntro||worldPortal)return false;
- const mainHit=theatreScreenHit(x,y),royalHit=workRunning()?theatreScreenHit(x,y,lxTheatre.pieces.find(p=>p.kind==='screen'&&p.face)):null,hit=royalHit&&(!mainHit||royalHit.t<mainHit.t)?royalHit:mainHit,ray=screenRay(x,y),poses=new Map();
+ const mainHit=theatreScreenHit(x,y),royalHit=theatreScreenHit(x,y,lxTheatre.pieces.find(p=>p.kind==='screen'&&p.face)),hit=royalHit&&(!mainHit||royalHit.t<mainHit.t)?royalHit:mainHit,ray=screenRay(x,y),poses=new Map();
  let best=null,dist0=Infinity;
  for(const p of lxTheatre.pieces){
   if(p.kind!=='curtain')continue;
@@ -3736,8 +3749,15 @@ function studioScreenTap(x,y){
   }
   return true;
  }
- if(!stageScores){stageScores=true;return true;}
- if(v<=38&&u>=390)stageScores=false;
+ if(hit.p.kind==='screen'){
+  if(!stageLinks){stageLinks=true;return true;}
+  if(v<=38&&u>=390){stageLinks=false;return true;}
+  if(u>=24&&u<=488){
+   if(v>=65&&v<=115)window.open('https://lowxxy.myshopify.com/','_blank','noopener,noreferrer');
+   else if(v>=145&&v<=195)window.open('https://instagram.com/lowxxy.brand/','_blank','noopener,noreferrer');
+  }return true;
+ }
+ stageScores=!stageScores;
  return true;
 }
 function theatreMirrorMatrix(){const m=new Float32Array(camMatrix);for(let i=4;i<8;i++)m[i]*=-1;return m;}
@@ -3907,7 +3927,7 @@ function updateCamera(aspect){
 
  if(inWork){d*=.86;viewData=view();}
  workOverviewCam=inWork?{aspect,tan,d,aimY,...viewData,centerY}:null;
- if(inWork&&workZoom>0){
+ if(inWork&&workZoom>0&&!painting){
   const h=canvas.clientHeight||1,[top,bottom]=hudInsets(),safeHeight=Math.max(h*.38,bottom-top-22);
   // A moderate close-up: the full character, with space above the crown
   // and below the shoes, even on a short screen with the workshop HUD.
@@ -3915,6 +3935,12 @@ function updateCamera(aspect){
   d=d*Math.pow(near/d,z);aimY=.83+((lobbyActive()?.69:.67)-.83)*z;pitch=cameraElev+(.08+.085*sideFit)*(1-(lobbyActive()?1:.84)*z);
   focusX=workZoomFocus[0]*follow;focusZ=workZoomFocus[1]*follow;
   centerY=centerY+((top+bottom)*.5/h-centerY)*z;viewData=view();
+ }
+ if(painting&&inWork){
+  const h=canvas.clientHeight||1,[top,bottom]=hudInsets(),safeHeight=Math.max(h*.38,bottom-top-22);
+  focusX=0;focusZ=0;aimY=.69;pitch=cameraElev;
+  d=Math.max(3.18,.94/(aspect*tan),1.24/(2*tan*safeHeight/h));
+  centerY=clamp((top+bottom)*.5/h,.30,.70);viewData=view();
  }
  if(knockZoom>0&&!worldPortal&&!playgroundIntro){
   const z=smooth(clamp(knockZoom,0,1)),head=current?.v?.Head||add(root,[0,.38,0]);
@@ -4002,7 +4028,7 @@ function draw(){
  if(!current)return;drawHighfive();drawPolishSleep();updateSkin(current);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);let theatrePoseUploaded=false;if(theatreActive()){drawTheatre(camMatrix,false);theatrePoseUploaded=drawTheatreReflection();}drawWorkshopBase();
  gl.useProgram(groundProgram);bindRenderMesh(groundVAO);gl.enable(gl.BLEND);if(worldCameraActive&&!workshopActive())gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);else gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.uniformMatrix4fv(groundProgram.camera,false,camMatrix);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,groundProgram.logoTexture);gl.uniform1i(groundProgram.floorLogo,0);const bx=workshopActive()?boxPosition():[0,0,0];gl.uniform2f(groundProgram.boxXZ,bx[0],bx[2]);gl.uniform1f(groundProgram.boxGlow,fullBoxGlowRadius());gl.uniform1f(groundProgram.workshop,workshopActive()?1:0);gl.uniform1f(groundProgram.theatre,theatreActive()?1:0);gl.uniform1f(groundProgram.stageTick,clock);gl.uniform3fv(groundProgram.stageEye,cam.eye);gl.uniform1f(groundProgram.liveWorld,worldCameraActive&&!workshopActive()?1:0);let shadowVisibility=1;if(worldPortal){const a=performance.now()-worldPortal.at;if(worldPortal.phase==='dive')shadowVisibility=1-smooth(clamp(a/220,0,1));else if(worldPortal.phase==='leave')shadowVisibility=1-smooth(clamp(a/250,0,1));else if(worldPortal.phase==='loading')shadowVisibility=0;else if(worldPortal.phase==='drop')shadowVisibility=smooth(clamp((a-400)/250,0,1));}else if(playgroundIntro)shadowVisibility=smooth(clamp((introPhase(performance.now()-playgroundIntro.at)-.32)/.32,0,1));gl.uniform1f(groundProgram.shadowVisibility,shadowVisibility);gl.uniform3f(groundProgram.shadow,root[0],Math.max(0,root[1]-baseY),root[2]);gl.drawArrays(gl.TRIANGLES,0,6);gl.disable(gl.BLEND);
  drawWorkshop();if(!painting)drawFreeShirts();
- if(worldPortal?.phase==='loading'||(playgroundIntro&&introPhase(performance.now()-playgroundIntro.at)<.075)||(lobbyActive()&&lobby.insideBox)){updateWorkshopFX();return}
+ if(worldPortal?.phase==='loading'||(playgroundIntro&&introPhase(performance.now()-playgroundIntro.at)<.075)||(lobbyActive()&&lobby.insideBox&&!painting)){updateWorkshopFX();return}
  gl.useProgram(program);bindRenderMesh(bodyMesh);bindBodyPaint();
  if(!theatrePoseUploaded){deformBody();gl.bindBuffer(gl.ARRAY_BUFFER,bodyMesh.vb);gl.bufferSubData(gl.ARRAY_BUFFER,0,skinnedVertices);}gl.uniformMatrix4fv(program.camera,false,camMatrix);const portal=playgroundIntro||worldPortal;const clipOn=portal&&(playgroundIntro?introPhase(performance.now()-portal.at)<.635:(portal.phase==='dive'||portal.phase==='leave'));gl.uniform1f(gl.getUniformLocation(program,'portalActive'),clipOn?1:0);if(clipOn){if(portal.phase==='leave')gl.uniform4f(gl.getUniformLocation(program,'portalPlane'),0,1,0,portal.cut);else gl.uniform4f(gl.getUniformLocation(program,'portalPlane'),...portal.dir,dot(portal.from,portal.dir));}drawInkMesh(program,rig.indexCount,vintageActive());gl.uniform1f(gl.getUniformLocation(program,'portalActive'),0);updateWorkshopFX();
 }
@@ -5414,7 +5440,7 @@ function workEvents(){
  W('#play-shift').addEventListener('click',()=>loadPlaygroundAction(resumeAvailable?'Resuming your shift…':'Opening the workshop…',startShift,()=>ready&&!dialogOpen&&!practice&&workEnabled&&!shiftActive));
  W('#quit-confirm').addEventListener('click',confirmQuit);
  W('#quit-cancel').addEventListener('click',closeDialog);
- W('#back-to-ar').addEventListener('click',e=>{e.preventDefault();if(hasARHome()){if(ready)workSave();returnToAR()}else if(ready&&workRunning())openQuit();else if(ready&&!workEnabled)toggleWork()});
+ W('#back-to-ar').addEventListener('click',e=>{e.preventDefault();if(painting){leaveBodyPaint();return;}if(hasARHome()){if(ready)workSave();returnToAR()}else if(ready&&workRunning())openQuit();else if(ready&&!workEnabled)toggleWork()});
  document.addEventListener('keydown',onDialogKey);
  window.addEventListener('pagehide',()=>{stopWorldCamera(false);if(ready)workSave()});
  window.addEventListener('pageshow',e=>{if(e.persisted){window.LXLoading?.hide();if(dialogOpen==='quit')closeDialog()}});
@@ -6505,7 +6531,7 @@ function clearBodyPaint(){
 let paintReturnLobby=false;
 function enterBodyPaint(){
  if(!canThrowShirt()||painting||!bodyVertices||!bodyIndices)return;
- paintReturnLobby=lobbyActive();if(paintReturnLobby){clearFreeShirts();resetLobby();workEnabled=false;syncShiftUI();}
+ paintReturnLobby=lobbyActive();
  dropCarriedShirt();resetLooseCrown();cancelShirtInspection();cancelShirtDrag();clearGrips();pendingLimbTap=null;orbit=null;rag=null;walk=null;getup=null;trip=null;mode='idle';homeRequested=false;stopPersonality(true);
  bodyPaintView={yaw:cameraYaw,elev:cameraElev};painting=true;bodyPickDirty=true;cancelAnimationFrame(raf);previous=0;acc=0;
  // Face the current camera; put arms slightly out for access to the gloves.
@@ -6522,7 +6548,7 @@ function leaveBodyPaint(resume=true){
  const g=bodyPaintPointer;bodyPaintPointer=null;if(g)releasePointer(g.id);finishBodyPaintStroke();
  painting=false;freeBodyPick();document.body.classList.remove('painting-character');W('#body-paint-tools').hidden=true;
  if(bodyPaintView){cameraYaw=bodyPaintView.yaw;cameraElev=bodyPaintView.elev;bodyPaintView=null}
- if(paintReturnLobby){paintReturnLobby=false;workEnabled=true;syncShiftUI();}
+ if(paintReturnLobby){paintReturnLobby=false;}
  if(ready)size();else if(cam)updateCamera(cam.aspect);yaw=cameraHeading(homePosition());setCurrent(groundPose(homePosition(),localBodyQ(yaw),null,null,I,yaw));stopPersonality(true);lastInteraction=clock;status('Free play','Swipe a shirt or paint LOWXXY. Drag empty floor to orbit.');
  previous=0;acc=0;if(ready)draw();if(resume&&!hidden&&!dialogOpen&&ready&&!work.ended){cancelAnimationFrame(raf);raf=requestAnimationFrame(frameLoop)}
 }
@@ -6672,22 +6698,35 @@ function updateStationGuidance(){
  full.hidden=true; // Retired screen-space ellipse; shader now paints the actual ring.
  if(!halo.hidden){const b=stationScreenBox(id),pad=4;halo.style.left=(b[0]-pad)+'px';halo.style.top=(b[1]-pad)+'px';halo.style.width=(b[2]-b[0]+pad*2)+'px';halo.style.height=(b[3]-b[1]+pad*2)+'px'}
 }
+const orderVisibilityMeasure=document.createElement('canvas').getContext('2d');
 function positionBoothUI(topEdge,bottomEdge){
  const area=W('.work-top'),queue=W('#order-strip'),w=canvas.clientWidth,h=canvas.clientHeight;
  if(!area||!cam)return;
- // V151: earlier fallback on camera tilt, with a readable forward-view guard.
- const bScreen=studioScreenBounds(true);
- const sw=bScreen?bScreen[2]-bScreen[0]:0,sh=bScreen?bScreen[3]-bScreen[1]:0;
- const visibleW=bScreen?Math.max(0,Math.min(w,bScreen[2])-Math.max(0,bScreen[0])):0;
- const visibleH=bScreen?Math.max(0,Math.min(h,bScreen[3])-Math.max(0,bScreen[1])):0;
- const visibleFraction=sw>0&&sh>0?Math.min(visibleW/sw,visibleH/sh):0;
- const wasShowing=!area.hidden;
- const closeView=workZoom>.12||knockZoom>.12;
- const away=Math.abs(cameraYaw-.12)>(wasShowing?.22:.30)||cameraElev>(wasShowing?.32:.37);
- const screenReadable=visibleFraction>=.88&&visibleW>=Math.min(110,w*.24)&&visibleH>=35;
- const cameraMiss=visibleFraction<(wasShowing?.88:.80);
- const zoomNeedsOrders=closeView&&(!screenReadable||(curtainAmount()>=.94&&studioScreenObstructed()));
- const show=workRunning()&&work.orders.length>0&&!work.panel&&((away&&cameraMiss)||zoomNeedsOrders);
+ // V158: only the actual design name and color determine fallback visibility.
+ // Use the canvas viewport, not HUD insets (which can change when bubbles appear).
+ const piece=theatreScreenPiece(),missing=[];
+ if(piece){
+  const f=piece.face,pose=sceneryPose(piece),m=orderVisibilityMeasure;
+  const clipped=(text,font,x,y,maxWidth)=>{
+   m.font=font;m.textAlign='left';m.textBaseline='alphabetic';
+   const t=m.measureText(text),scale=Math.min(1,maxWidth/Math.max(1,t.width));
+   const l=x-(t.actualBoundingBoxLeft||0)*scale,r=x+(t.actualBoundingBoxRight??t.width)*scale;
+   const top=y-(t.actualBoundingBoxAscent??15),bottom=y+(t.actualBoundingBoxDescent??3);
+   for(const u of [l,r])for(const v of [top,bottom]){
+    const pt=screenCorner(f,pose,(u/512-.5)*f.width,(.5-v/256)*f.height),q=project(pt);
+    if(dot(sub(pt,cam.eye),cam.forward)<=.2||q[0]<0||q[0]>w||q[1]<0||q[1]>h)return true;
+   }
+   return false;
+  };
+  for(let i=0;i<Math.min(3,work.orders.length);i++){
+   const o=work.orders[i],y=39+i*72,age=Math.max(0,clock-(o.begin??clock)),shift=17*(1-clamp(age/.46,0,1))**3;
+   missing[i]=curtainAmount()<.94||stageScores||clipped(printNames[o.print]||'Shirt','800 21px system-ui',95,y+25+shift,245)||clipped(colors[o.color]?.[0]||'Shirt','650 17px system-ui',95,y+47+shift,260);
+  }
+ }else for(let i=0;i<work.orders.length;i++)missing[i]=true;
+ const count=missing.filter(Boolean).length;
+ const show=workRunning()&&count>0&&!work.panel;
+ for(let i=0;i<3;i++)W('#order-slot-'+i).hidden=!show||!missing[i];
+ queue.hidden=!show;queue.style.gridTemplateColumns='repeat('+Math.max(1,count)+', minmax(0,1fr))';
  area.hidden=!show;
  if(show){
   const b=stationScreenBox('booth'),aw=area.offsetWidth||Math.min(w-16,work.orders.length*75),ah=area.offsetHeight||76;
@@ -7210,7 +7249,7 @@ function drawLobbyWorkshop(){
   const w=wob[id],age=w?clock-w.start:99,osc=age<1.1?Math.sin(age*18)*Math.exp(-age*4)*w.amount:0,tilt=w?[.23*osc*w.dir[2],0,-.23*osc*w.dir[0]]:V(),stretch=id==='tramp'?[1+.13*osc,1-.28*Math.abs(osc),1+.13*osc]:[1+.025*osc,1-.04*Math.abs(osc),1+.02*osc];
   if(id==='tramp'&&lobby.jump){const t=(clock-lobby.jump.at)/lobby.jump.duration,c=Math.max(0,1-Math.min(t,1-t)*9);stretch[1]*=1-.23*c}
   const q=qmul(qaxis(Z,tilt[2]),qmul(qaxis(X,tilt[0]),lobbyQ(id)));
-  if(id!=='design'&&!lobby.props[id]?.hidden){const scale=id==='box'?stretch.map((v,k)=>v*boxGagScale()[k]):stretch;drawWorkModelQ(id==='booth'?'booth-base':id,lobbyPos(id),q,mul(scale,s.size))}
+  if(id!=='design'&&!lobby.props[id]?.hidden){const scale=id==='box'?(lobby.props.box.worn?[1,1,1]:stretch.map((v,k)=>v*boxGagScale()[k])):stretch;drawWorkModelQ(id==='booth'?'booth-base':id,lobbyPos(id),q,mul(scale,s.size))}
  }
  for(let j=0;j<2;j++){const q=lobbyQ('booth'),p=lobbyPos('booth'),sc=stations.booth.size,c=[-.302,.184,j===0?-.3855:.1665],wq=qaxis(Z,lobby.props.booth.wheelRoll||0),origin=add(p,rot(q,mul(sub(c,rot(wq,c)),sc)));drawWorkModelQ('booth-wheel-'+j,origin,qmul(q,wq),[sc,sc,sc])}
  for(const [id,f] of Object.entries(lobby.props))if(f.extra){if(f.spill){const spread=.65+.35*smooth((clock-f.spill.at)/.35);drawWorkModelQ('spill-'+f.key,f.spill.p,qaxis(Y,f.spill.heading),[spread,1,spread])}drawLooseProp(id,f)}
@@ -7539,10 +7578,16 @@ function updateLobbyStunt(){
   p=meshGround(groundPose(r,localBodyQ(s.heading,sway,.05*wob),feet,localDirs('brace'),I,s.heading));
   crownNeckPose(p,qmul(qaxis(Z,-sway*.6),qaxis(Y,.17*Math.sin(t*21)*wob)));
   const head=headAttachment(p,s.kindHat),lift=curve([[0,0],[.62,0],[.77,.28],[.88,.38],[1,.38]],t),hatPos=add(head.p,rot(head.q,[0,lift,0])),rad=s.kindHat==='box'?.335:.322;
-  for(const side of sides){const k=sideSign(side),touch=add(hatPos,rot(head.q,[k*(rad+.008),.075,.012])),wrist=add(touch,rot(head.q,[k*.055,-.045,-.015]));
-   poseHand(p,side,wrist,rot(head.q,norm([-k*.62,.65,.15])),rot(head.q,[-k,0,0]),reach,{roll:.65,lift:.08,pole:rot(face,[k*.96,-.62,.26])})}
-  if(t<.18){const a=smooth(t/.18);s.prop.p=mix(s.from,hatPos,a);s.prop.q=qblend(s.fromQ,head.q,a)}
-  if(t>=.18&&t<.80){s.attached=true;s.prop.hidden=true;s.hatPose={p:hatPos,q:head.q,scale:smooth((t-.18)/.1)}}
+  for(const side of sides){const k=sideSign(side);
+   if(s.kindHat==='box'){
+    // Hands remain outside the original box side walls.
+    const wrist=add(hatPos,rot(head.q,[k*.49,.025,.02]));
+    poseHand(p,side,wrist,rot(head.q,norm([k*.08,.98,.08])),rot(head.q,[-k,0,0]),reach,{roll:.38,lift:.04,pole:rot(face,[k*.95,-.72,.12])});
+   }else{const touch=add(hatPos,rot(head.q,[k*(rad+.008),.075,.012])),wrist=add(touch,rot(head.q,[k*.055,-.045,-.015]));
+    poseHand(p,side,wrist,rot(head.q,norm([-k*.62,.65,.15])),rot(head.q,[-k,0,0]),reach,{roll:.65,lift:.08,pole:rot(face,[k*.96,-.62,.26])})}
+  }
+  if(t<.18){const a=smooth(t/.18);s.prop.p=mix(s.from,s.kindHat==='box'?add(hatPos,rot(head.q,[0,.25404966*stations.box.size,0])):hatPos,a);s.prop.q=qblend(s.fromQ,s.kindHat==='box'?qmul(head.q,qaxis(X,Math.PI)):head.q,a)}
+  if(t>=.18&&t<.80){s.attached=true;s.prop.hidden=true;s.hatPose={p:hatPos,q:head.q,scale:1}}
   if(t>=.80&&s.attached){s.attached=false;s.hatPose=null;releaseWearable(s,true)}
  }else if(s.kind==='bow'){
   const a=curve([[0,0],[.24,.95],[.42,.95],[.68,.10],[.80,.45],[1,0]],t),r=add(s.base,[0,-.05*a,0]);p=groundPose(r,localBodyQ(s.heading,0,.82*a),null,localDirs('idle'),I,s.heading);crownNeckPose(p,qaxis(X,-.10*a));
@@ -7573,7 +7618,7 @@ function updateLobbyGags(){
  if(lobby.nervousQueued){lobby.nervousQueued=false;startLobbyStunt('nervous');return}
  lobby.wipeQueued=false;
 }
-function drawWearable(){const s=lobby.stunt;if(s?.hatPose){const a=s.hatPose;drawWorkModelQ('wear-'+s.kindHat,a.p,a.q,[1,1,1])}}
+function drawWearable(){const s=lobby.stunt;if(s?.hatPose){const a=s.hatPose;if(s.kindHat==='box'){const z=stations.box.size;drawWorkModelQ('box',add(a.p,rot(a.q,[0,.25404966*z,0])),qmul(a.q,qaxis(X,Math.PI)),[z,z,z]);}else drawWorkModelQ('wear-'+s.kindHat,a.p,a.q,[1,1,1])}}
 // Pinch the short edge of the note. Its center is OUTSIDE the hand,
 // rather than at the wrist or finger midpoint. The note follows the
 // actual articulated index fingertip and the glove's palm plane.
