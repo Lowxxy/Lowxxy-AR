@@ -2931,7 +2931,7 @@ function initTheatre(){
  shellMode=true;
  arcBand(-Math.PI,Math.PI,R,0,6.25,C(38,29,28),0,96);
  // Full-height dark studio enclosure: upper walls continue beyond the widest camera view.
- arcBand(-Math.PI,Math.PI,R,6.25,roof,C(34,26,25),0,96);
+ arcBand(-Math.PI,Math.PI,R,6.25,roof,C(38,29,28),0,96);
  arcBand(-Math.PI,Math.PI,R-.075,.12,1.12,C(29,25,25),0,96);
  arcBand(-Math.PI,Math.PI,R-.09,.06,.14,gold,8,96);
  arcBand(-Math.PI,Math.PI,R-.10,1.10,1.18,gold,8,96);
@@ -3137,8 +3137,8 @@ function initTheatre(){
   box(-.56,.24,-.15,.49,.34,.39,black);panel(-.56,.24,.05,.34,.23,ivory,2);
  });
  // Large wall-mounted cast-iron drive train behind the production area.
- alcove(1.76,6.76,()=>{
-  placed(0,1.48,0,0,()=>{
+ alcove(1.53,6.76,()=>{
+  placed(0,1.72,0,0,()=>{
   const iron=C(61,56,49),bronze=C(167,116,53),edge=C(108,79,39),plate=C(40,38,35);
   // Recessed support plate, mounting brackets, and bolt heads.
   box(.05,2.28,-.01,2.70,1.96,.12,plate);
@@ -3354,7 +3354,7 @@ function initTheatre(){
  for(let i=0;i<128;i++){
   const a=-1.02+2.04*i/128,b=-1.02+2.04*(i+1)/128;
   const pt=(t,y)=>{const r=6.94+.055*Math.cos(t*92);return [Math.sin(t)*r,y,-.55-Math.cos(t)*r];};
-  quad(pt(a,.265),pt(b,.265),pt(b,24),pt(a,24),C(5,4,5),1);
+  quad(pt(a,.265),pt(b,.265),pt(b,6.02),pt(a,6.02),C(5,4,5),1);
  }
  // One substantial velvet curtain per side of the stage, with broad folds and a gathered tieback.
  const leftCurtain=piece(()=>drape(-5.58,.014,-5.42,5.53,0,-1,cloth),true,'curtain');leftCurtain.anchorX=-5.58;
@@ -3371,9 +3371,10 @@ function initTheatre(){
   box(side*5.76,2.80,-5.58,.034,5.12,.027,gold,8);
  }
  // Dark upper stage masking above the moving curtains.
- box(0,15.0,-5.48,11.28,18.10,.10,C(22,12,15));
+ // Upper enclosure is provided by the curved architectural shell, not a flat stage mask.
  // Curved upper pelmet and fabric swags over the central stage.
  for(let i=0;i<84;i++){const a=-5.63+i*11.26/84,b=-5.63+(i+1)*11.26/84;const y=x=>5.34-.55*Math.abs(Math.cos(x*1.12));const z=x=>-5.01-.32*Math.pow(x/5.68,2);quad([a,y(a),z(a)],[b,y(b),z(b)],[b,5.94,z(b)],[a,5.94,z(a)],cloth,1,[[i/7,0],[(i+1)/7,0],[(i+1)/7,1],[i/7,1]]);quad([a,y(a)-.044,z(a)+.012],[b,y(b)-.044,z(b)+.012],[b,y(b)+.012,z(b)+.012],[a,y(a)+.012,z(a)+.012],gold,8);}
+ for(let i=0;i<84;i++){const a=-5.63+i*11.26/84,b=-5.63+(i+1)*11.26/84;const z=x=>-5.01-.32*Math.pow(x/5.68,2);quad([a,5.94,z(a)],[b,5.94,z(b)],[b,12,z(b)],[a,12,z(a)],cloth,1,[[i/7,0],[(i+1)/7,0],[(i+1)/7,1],[i/7,1]]);}
  box(0,5.95,-5.18,11.28,.10,.11,gold,8);
  // Sign retained at the center, mounted on its own deep illuminated frame.
  const sy=3.31,sz=-5.91,sw=5.55,sh=2.98;
@@ -4251,7 +4252,7 @@ function updateCamera(aspect){
   corners.push([-.47,0,WORK_HOME_Z],[.47,0,WORK_HOME_Z],[-.47,1.20,WORK_HOME_Z],[.47,1.20,WORK_HOME_Z]);
   const frame=(v=viewData)=>{let minY=Infinity,maxY=-Infinity,maxX=0;for(const p of corners){const r=sub(p,v.eye),depth=Math.max(.1,dot(r,v.forward)),x=dot(r,v.right)/(depth*tan*aspect)*w*.5,y=h*.5-dot(r,v.up)/(depth*tan)*h*.5;minY=Math.min(minY,y);maxY=Math.max(maxY,y);maxX=Math.max(maxX,Math.abs(x))}return {minY,maxY,maxX}};
   for(let i=0;i<5;i++){const f=frame(),m=frame(view(-cameraYaw)),fit=Math.max(f.maxX/Math.max(1,w*.5-10),(f.maxY-f.minY)/available,(m.maxY-m.minY)/available);if(fit<=1.005)break;d*=Math.min(1.35,1+.86*(fit-1));viewData=view()}
-  const f=frame(),spare=Math.max(0,available-(f.maxY-f.minY));centerY=clamp(.5+((top+bottom)*.5-(f.minY+f.maxY)*.5)/h+portrait*Math.min(.085,spare*.22/h),.31,.73);
+  const f=frame(),spare=Math.max(0,available-(f.maxY-f.minY));centerY=clamp(.5+((top+bottom)*.5-(f.minY+f.maxY)*.5)/h+portrait*Math.min(.025,spare*.08/h),.31,.73);
  }
  if(!inWork&&canvas.clientWidth>0&&canvas.clientHeight>0){
   const h=canvas.clientHeight,[top,bottom]=hudInsets();
@@ -4263,7 +4264,7 @@ function updateCamera(aspect){
  }
  const physicsDistance=d,physicsAimY=aimY;
 
- if(inWork){d*=.83-.10*sideFit;viewData=view();}
+ if(inWork){d*=.83-.10*sideFit-.075*portrait;viewData=view();}
  workOverviewCam=inWork?{aspect,tan,d,aimY,...viewData,centerY}:null;
  if(inWork&&workZoom>0&&!painting){
   const h=canvas.clientHeight||1,[top,bottom]=hudInsets(),safeHeight=Math.max(h*.38,bottom-top-22);
