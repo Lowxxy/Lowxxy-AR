@@ -2779,7 +2779,9 @@ function resetStudioCurtains(){curtainMove={from:1,to:1,at:clock};stageScores=fa
 function theatreActive(){return workshopActive()&&!worldCameraActive;}
 function theatreSandbox(){return lobbyActive()&&theatreActive();}
 function initTheatre(){
- const projectorOrigin=[-4.76,0,-2.36],projectorTarget=add([-3.98,2.61,-4.10],rot(qaxis(Y,.28),[0,0,.205]));
+ // V226: turn the complete royal display inward; share the angle with the projector and tap plane.
+ const royalScreenCenter=[-3.98,2.61,-4.10],royalScreenAngle=.66;
+ const projectorOrigin=[-4.76,0,-2.36],projectorTarget=add(royalScreenCenter,rot(qaxis(Y,royalScreenAngle),[0,0,.205]));
  const projectorHeading=Math.atan2(projectorTarget[0]-projectorOrigin[0],projectorTarget[2]-projectorOrigin[2]);
  const projectorDistance=Math.hypot(projectorTarget[0]-projectorOrigin[0],projectorTarget[2]-projectorOrigin[2]);
  const projectorPivot=1.31,lensOffset=.055;
@@ -3406,8 +3408,8 @@ function initTheatre(){
    else box(0,.72,-.04,.13,1.10,.12,black);
   });
  }
- const scoreScreen=piece(()=>screen(-3.98,2.61,-4.10,.28,1.90,1.20,true),false,'screen');
- scoreScreen.face={center:[-3.98,2.61,-4.10],angle:.28,z:.205,width:1.90,height:1.20};
+ const scoreScreen=piece(()=>screen(...royalScreenCenter,royalScreenAngle,1.90,1.20,true),false,'screen');
+ scoreScreen.face={center:royalScreenCenter.slice(),angle:royalScreenAngle,z:.205,width:1.90,height:1.20};
  // One period film projector with a pair of classic film reels, off the playable circle.
  // All projector parts are fixed scenery, not new interactive stations.
  piece(()=>{
