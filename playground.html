@@ -3136,6 +3136,49 @@ function initTheatre(){
   // Animation cel storage under the table.
   box(-.56,.24,-.15,.49,.34,.39,black);panel(-.56,.24,.05,.34,.23,ivory,2);
  });
+ // Large wall-mounted cast-iron drive train behind the production area.
+ alcove(1.76,6.76,()=>{
+  placed(0,1.48,0,0,()=>{
+  const iron=C(61,56,49),bronze=C(167,116,53),edge=C(108,79,39),plate=C(40,38,35);
+  // Recessed support plate, mounting brackets, and bolt heads.
+  box(.05,2.28,-.01,2.70,1.96,.12,plate);
+  for(const x of [-1.24,1.34]){
+   box(x,2.28,.055,.085,1.95,.10,iron);
+   for(const y of [1.41,2.28,3.15])bar([x,y,.10],[x,y,.143],.044,edge,8);
+  }
+  for(const y of [1.32,3.24])box(.05,y,.06,2.72,.07,.10,edge);
+  function heavyGear(x,y,r,teeth,kind,faceColor,phase=0){
+   const z=.22,depth=.085,N=teeth*4;
+   const P=(rad,a,front)=>[x+rad*Math.cos(a+phase),y+rad*Math.sin(a+phase),z+(front?depth:0)];
+   const uv=p=>[p[0]-x,p[1]-y];
+   const face=(a,b,c,d,col)=>quad(a,b,c,d,col,kind,[uv(a),uv(b),uv(c),uv(d)]);
+   const radius=i=>i%4===1||i%4===2?r:r*.84;
+   for(let i=0;i<N;i++){
+    const a=i*2*Math.PI/N,b=(i+1)*2*Math.PI/N,ri=radius(i),rj=radius(i+1);
+    const o=P(ri,a,true),q=P(rj,b,true),m=P(r*.61,b,true),n=P(r*.61,a,true);
+    face(o,q,m,n,faceColor);
+    face(P(ri,a,false),P(rj,b,false),q,o,shade(faceColor,.56));
+    face(n,m,P(r*.61,b,false),P(r*.61,a,false),iron);
+    // A thin raised lip rounds the outer rim and catches the light.
+    const lip=(rr,aa)=>{const p=P(rr,aa,true);p[2]+=.004;return p;};face(lip(r*.74,a),lip(r*.74,b),lip(r*.66,b),lip(r*.66,a),shade(faceColor,1.22));
+   }
+   for(let i=0;i<5;i++){
+    const a=i*2*Math.PI/5+phase,co=Math.cos(a),si=Math.sin(a),w=r*.10;
+    const at=(dist,side)=>[x+co*dist-si*side*w,y+si*dist+co*side*w,z+depth+.004];
+    face(at(r*.11,-1),at(r*.68,-1),at(r*.68,1),at(r*.11,1),iron);
+   }
+   // Axle, bearing and fixed center cap.
+   bar([x,y,.065],[x,y,z+depth+.05],r*.20,edge,16);
+   bar([x,y,z+depth+.035],[x,y,z+depth+.080],r*.13,bronze,14);
+   bar([x,y,z+depth+.080],[x,y,z+depth+.11],r*.059,light,8);
+  }
+  piece(()=>heavyGear(-.62,2.05,.65,20,.46,bronze,.02),true,'gear');
+  piece(()=>heavyGear(.42,2.20,.46,14,.49,C(125,112,85),.12),true,'gear');
+  piece(()=>heavyGear(.94,2.75,.34,11,.14,bronze,.03),true,'gear');
+  // Heavy mounting beam beneath the drive.
+  box(-.11,1.30,.11,2.31,.095,.18,iron);
+  });
+ },'gears');
  // Prominent vertical brass and cast-iron risers, offset from the gear train.
  function wallRiser(angle,x,radius,height,metal,dir){
   alcove(angle,6.74,()=>{
@@ -3311,7 +3354,7 @@ function initTheatre(){
  for(let i=0;i<128;i++){
   const a=-1.02+2.04*i/128,b=-1.02+2.04*(i+1)/128;
   const pt=(t,y)=>{const r=6.94+.055*Math.cos(t*92);return [Math.sin(t)*r,y,-.55-Math.cos(t)*r];};
-  quad(pt(a,.265),pt(b,.265),pt(b,6.02),pt(a,6.02),C(5,4,5),1);
+  quad(pt(a,.265),pt(b,.265),pt(b,24),pt(a,24),C(5,4,5),1);
  }
  // One substantial velvet curtain per side of the stage, with broad folds and a gathered tieback.
  const leftCurtain=piece(()=>drape(-5.58,.014,-5.42,5.53,0,-1,cloth),true,'curtain');leftCurtain.anchorX=-5.58;
@@ -3327,6 +3370,8 @@ function initTheatre(){
   box(side*5.76,2.80,-5.69,.13,5.36,.20,trim);
   box(side*5.76,2.80,-5.58,.034,5.12,.027,gold,8);
  }
+ // Dark upper stage masking above the moving curtains.
+ box(0,15.0,-5.48,11.28,18.10,.10,C(22,12,15));
  // Curved upper pelmet and fabric swags over the central stage.
  for(let i=0;i<84;i++){const a=-5.63+i*11.26/84,b=-5.63+(i+1)*11.26/84;const y=x=>5.34-.55*Math.abs(Math.cos(x*1.12));const z=x=>-5.01-.32*Math.pow(x/5.68,2);quad([a,y(a),z(a)],[b,y(b),z(b)],[b,5.94,z(b)],[a,5.94,z(a)],cloth,1,[[i/7,0],[(i+1)/7,0],[(i+1)/7,1],[i/7,1]]);quad([a,y(a)-.044,z(a)+.012],[b,y(b)-.044,z(b)+.012],[b,y(b)+.012,z(b)+.012],[a,y(a)+.012,z(a)+.012],gold,8);}
  box(0,5.95,-5.18,11.28,.10,.11,gold,8);
@@ -4190,9 +4235,9 @@ function initGround(){
 function matMul(a,b){const c=new Float32Array(16);for(let j=0;j<4;j++)for(let i=0;i<4;i++)for(let k=0;k<4;k++)c[j*4+i]+=a[k*4+i]*b[j*4+k];return c}
 let knockZoom=0;
 function updateCamera(aspect){
- const tan=Math.tan(17.5*Math.PI/180),inWork=workshopActive(),sideFit=inWork?smooth((Math.abs(cameraYaw)-.32)/.58):0,portrait=inWork?smooth((.84-aspect)/.32):0,sidePitch=.08+.085*sideFit*(1-portrait);
+ const tan=Math.tan(17.5*Math.PI/180),inWork=workshopActive(),sideFit=inWork?smooth((Math.abs(cameraYaw)-.32)/.58):0,portrait=inWork?smooth((.84-aspect)/.32):0,sidePitch=.08+.025*sideFit*(1-portrait);
  let aimY=inWork?.83:.69,pitch=cameraElev+(inWork?sidePitch:0),focusX=0,focusZ=0;
- let d=inWork?Math.max(7.65,(2.65+.35*smooth((aspect-1)/.42))/(aspect*tan))*(1+.17*sideFit):Math.max(3.18,.94/(aspect*tan)),centerY=.5;
+ let d=inWork?Math.max(7.65,(2.65+.35*smooth((aspect-1)/.42))/(aspect*tan))*(1+.035*sideFit):Math.max(3.18,.94/(aspect*tan)),centerY=.5;
  const view=(angle=cameraYaw)=>{const eye=[focusX+d*Math.cos(pitch)*Math.sin(angle),aimY+d*Math.sin(pitch),focusZ+d*Math.cos(pitch)*Math.cos(angle)],forward=norm(sub([focusX,aimY,focusZ],eye)),right=norm(cross(forward,Y)),up=norm(cross(right,forward));return {eye,forward,right,up}};
  let viewData=view();
  if(inWork&&workAssets&&canvas.clientWidth>0&&canvas.clientHeight>0){
@@ -4205,7 +4250,7 @@ function updateCamera(aspect){
   // Keep room for LOWXXY's gloves and crown while in his home position.
   corners.push([-.47,0,WORK_HOME_Z],[.47,0,WORK_HOME_Z],[-.47,1.20,WORK_HOME_Z],[.47,1.20,WORK_HOME_Z]);
   const frame=(v=viewData)=>{let minY=Infinity,maxY=-Infinity,maxX=0;for(const p of corners){const r=sub(p,v.eye),depth=Math.max(.1,dot(r,v.forward)),x=dot(r,v.right)/(depth*tan*aspect)*w*.5,y=h*.5-dot(r,v.up)/(depth*tan)*h*.5;minY=Math.min(minY,y);maxY=Math.max(maxY,y);maxX=Math.max(maxX,Math.abs(x))}return {minY,maxY,maxX}};
-  for(let i=0;i<5;i++){const f=frame(),m=frame(view(-cameraYaw)),fit=Math.max(f.maxX/Math.max(1,w*.5-10),m.maxX/Math.max(1,w*.5-10),(f.maxY-f.minY)/available,(m.maxY-m.minY)/available);if(fit<=1.005)break;d*=Math.min(1.35,1+.86*(fit-1));viewData=view()}
+  for(let i=0;i<5;i++){const f=frame(),m=frame(view(-cameraYaw)),fit=Math.max(f.maxX/Math.max(1,w*.5-10),(f.maxY-f.minY)/available,(m.maxY-m.minY)/available);if(fit<=1.005)break;d*=Math.min(1.35,1+.86*(fit-1));viewData=view()}
   const f=frame(),spare=Math.max(0,available-(f.maxY-f.minY));centerY=clamp(.5+((top+bottom)*.5-(f.minY+f.maxY)*.5)/h+portrait*Math.min(.085,spare*.22/h),.31,.73);
  }
  if(!inWork&&canvas.clientWidth>0&&canvas.clientHeight>0){
@@ -4218,7 +4263,7 @@ function updateCamera(aspect){
  }
  const physicsDistance=d,physicsAimY=aimY;
 
- if(inWork){d*=.83;viewData=view();}
+ if(inWork){d*=.83-.10*sideFit;viewData=view();}
  workOverviewCam=inWork?{aspect,tan,d,aimY,...viewData,centerY}:null;
  if(inWork&&workZoom>0&&!painting){
   const h=canvas.clientHeight||1,[top,bottom]=hudInsets(),safeHeight=Math.max(h*.38,bottom-top-22);
