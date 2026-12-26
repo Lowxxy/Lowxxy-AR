@@ -917,7 +917,7 @@ body.free-play:not(.painting-character) #work-fx,body.workshop-lobby #work-fx{di
 body.workshop-lobby #work-layer{display:block!important;pointer-events:none}body.workshop-lobby #coin-buttons,body.workshop-lobby #practice-station-ring,body.workshop-lobby #full-box-ring{display:none!important}
 #sale-coins span{width:27px;height:17px;background:#8ca865;border:1px solid #d3ddad;border-radius:3px;color:#183317;font-family:inherit;font-size:13px;font-weight:900;box-shadow:0 2px 3px #0004}
 #lobby-bubble{display:none;position:absolute;z-index:5;align-items:center;justify-content:center;min-width:36px;height:36px;padding:5px 7px;border:1px solid #b99559;border-radius:13px;background:#211d17ed;transform:translate(-50%,-100%);pointer-events:none;box-shadow:0 2px 5px #0007;color:#f4e4c3}
-.workshop-lobby #lobby-bubble:not([hidden]){display:flex}#lobby-bubble:after{content:'';position:absolute;width:7px;height:7px;left:50%;bottom:-5px;background:#211d17;border-right:1px solid #b99559;border-bottom:1px solid #b99559;transform:translateX(-50%) rotate(45deg)}
+.workshop-lobby:not(.painting-character) #lobby-bubble:not([hidden]){display:flex}body.painting-character #lobby-bubble{display:none!important}#lobby-bubble:after{content:'';position:absolute;width:7px;height:7px;left:50%;bottom:-5px;background:#211d17;border-right:1px solid #b99559;border-bottom:1px solid #b99559;transform:translateX(-50%) rotate(45deg)}
 #lobby-bubble.love{color:#f98b98;border-color:#eb9a9f}#lobby-bubble.hate{color:#ce9d80}#lobby-heart{font-size:24px;line-height:1}#lobby-heart:empty{display:none}#lobby-shirt-icon[hidden]{display:none}
 body.workshop-lobby #frog-button{display:none!important}body.workshop-lobby .counters{visibility:hidden}body.workshop-lobby #shift-title{font-size:13px}
 body .top-hud header .brand h1{font-family:inherit;font-weight:800;font-size:11px;letter-spacing:.09em;white-space:nowrap}
@@ -2765,6 +2765,11 @@ function resetStudioCurtains(){curtainMove={from:1,to:1,at:clock};stageScores=fa
 function theatreActive(){return workshopActive()&&!worldCameraActive;}
 function theatreSandbox(){return lobbyActive()&&theatreActive();}
 function initTheatre(){
+ const projectorOrigin=[-4.76,0,-2.36],projectorTarget=add([-3.98,2.61,-4.10],rot(qaxis(Y,.28),[0,0,.205]));
+ const projectorHeading=Math.atan2(projectorTarget[0]-projectorOrigin[0],projectorTarget[2]-projectorOrigin[2]);
+ const projectorDistance=Math.hypot(projectorTarget[0]-projectorOrigin[0],projectorTarget[2]-projectorOrigin[2]);
+ const projectorPivot=1.31,lensOffset=.055;
+ const projectorPitch=Math.atan2(projectorTarget[1]-projectorPivot,projectorDistance)-Math.asin(lensOffset/Math.hypot(projectorTarget[1]-projectorPivot,projectorDistance));
  const pr=portableProgram(`
  precision highp float;
  attribute vec3 pos;attribute vec3 tint;attribute vec3 info;
@@ -2778,7 +2783,15 @@ function initTheatre(){
   float plane=small?1.095:1.83;
   float angle=tick*speed;float co=cos(angle),si=sin(angle);
   vec2 u=info.xy,rotated=vec2(co*u.x-si*u.y,si*u.x+co*u.y);
-  vec2 d=rotated-u;p+=vec3(cos(plane)*d.x,d.y,sin(plane)*d.x);
+  vec2 d=rotated-u;p+=vec3(cos(plane)*d.x*.88,d.y*.84,sin(plane)*d.x*.88);
+ }
+ // The spinning reels use the same tilted local plane as the body.
+ if(k>.004&&k<.02){
+  float a=tick*(k<.012?1.65:-2.20);
+  vec2 u=info.xy,v=vec2(cos(a)*u.x-sin(a)*u.y,sin(a)*u.x+cos(a)*u.y),d=v-u;
+  float h=${projectorHeading.toFixed(8)},tilt=${projectorPitch.toFixed(8)};
+  float dz=-d.x*sin(tilt)+d.y*cos(tilt);
+  p+=vec3(sin(h)*dz,d.x*cos(tilt)+d.y*sin(tilt),cos(h)*dz);
  }
  color=tint;data=info;world=p;gl_Position=camera*vec4(p,1.);}
  `,`
@@ -2835,30 +2848,55 @@ function initTheatre(){
   float pulse=.91+.09*sin(tick*2.2+data.x*.8);c=color*pulse;
  }else if(kind>8.5){
   float glow=pow(max(0.,1.-length(data.xy-vec2(.5))*2.),2.2);
-  gl_FragColor=vec4(color,glow*.48);return;
+  gl_FragColor=vec4(color,glow*(data.z>9.5?.14:.32));return;
+ }else if(kind>8.15&&kind<8.40){
+  float d=length((data.xy-vec2(.5))*2.);
+  float glow=pow(max(0.,1.-d),.75);
+  vec3 glowColor=vintageRoom>.5?vec3(.86):color;
+  gl_FragColor=vec4(glowColor,glow*.44);return;
  }else if(kind>7.5){
   float band=.78+.22*sin(data.y*3.14159);
   c=color*band+vec3(.07,.04,.012)*pow(max(0.,sin(data.y*3.14159)),8.);
+ }else if(kind>6.1&&kind<6.4){
+  // Soft optical shaft with restrained moving film grain; no overlay on the HUD.
+  float edge=pow(max(0.,1.-abs(data.x-.5)*2.),1.75);
+  float flick=.91+.07*sin(tick*8.5)+.02*sin(tick*27.);
+  float grain=fract(sin(dot(floor(world*vec3(32.,32.,32.)),vec3(12.9898,78.233,39.3467)))*43758.5453);
+  float dust=step(.97,grain)*(.45+.55*sin(tick*3.+world.z*18.));
+  float alpha=(.11+.04*dust)*edge*flick*(.45+.55*data.y);
+  vec3 rayColor=vintageRoom>.5?vec3(.82):color;
+  gl_FragColor=vec4(rayColor,alpha);return;
  }else if(kind>6.5){
   float grain=.95+.035*sin(world.x*48.+.40*sin(world.z*3.))+.012*sin(world.x*98.+world.z*12.);
   c=color*grain;
  }else if(kind>5.5){
   float edge=1.-smoothstep(.03,.5,abs(data.x-.5));float ray=pow(edge,1.8)*(.15+.85*data.y);
-  gl_FragColor=vec4(color,ray*.27*(.90+.10*sin(tick*.7+world.x)));return;
+  gl_FragColor=vec4(color,ray*(data.z>9.5?.085:.16)*(.90+.10*sin(tick*.7+world.x)));return;
  }else if(kind>4.5){
   float d=length(data.xy-vec2(.5));c=mix(color,vec3(1.,.80,.43),pow(max(0.,1.-2.*d),4.));
  }
  // V159: soft peripheral theatre lighting; keep projection surfaces readable.
- if(data.z>9.5 && !(kind>2.5&&kind<3.5)){float outer=smoothstep(3.6,7.15,length(world.xz-vec2(0.,-.55)));c*=mix(1.,.70,outer);}
+ if(!(kind>2.5&&kind<3.5)){
+   float outer=smoothstep(3.35,6.4,length(world.xz-vec2(0.,-.55)));
+   // Warm low-key peripheral lighting. The two displays keep their original brightness.
+   c*=data.z>9.5?mix(.81,.46,outer):mix(1.,.75,outer);
+  }
  if(vintageRoom>.5){float g=dot(c,vec3(.299,.587,.114));float ink=clamp(g*1.08-.025,0.,1.);c=vec3(ink);}
- c*=mix(1.,.62,damageTint);if(reflected>.5)c*=.58;
+ c*=mix(1.,.62,damageTint);if(reflected>.5)c*=.48;
  gl_FragColor=vec4(c,1.);
  }`,['pos','tint','info']);
  const vertices=[],effects=[],pieces=[];
  let shellMode=false,transform=null;
  const C=(r,g,b)=>[r/255,g/255,b/255], shade=(c,k)=>c.map(v=>Math.min(1,v*k));
  const gold=C(184,130,56),light=C(255,204,117),black=C(20,18,19),trim=C(54,38,31),ivory=C(218,211,194),cloth=C(116,30,26),darkCloth=C(40,33,33),wood=C(66,43,28);
- function tri(a,b,c,col,kind=0,uv=[[0,0],[1,0],[1,1]],fx=false){const dst=fx?effects:vertices;[a,b,c].forEach((p,i)=>dst.push(...(transform?transform(p):p),...col,...uv[i],kind+(shellMode?10:0)));}
+ function compactScenery(p){
+  const z=p[2]+.55,r=Math.hypot(p[0],z)||1;
+  // Keep the compact front and sides, but give the draped stage wings their own clearance.
+  const rear=Math.max(smooth(clamp((-z/r-.35)/.55,0,1)),smooth(clamp((-z/r-.54)/.13,0,1)));
+  const k=.86+.14*rear, h=.82+.18*rear;
+  return [p[0]*k,p[1]*h,z*k-.55];
+ }
+ function tri(a,b,c,col,kind=0,uv=[[0,0],[1,0],[1,1]],fx=false){const dst=fx?effects:vertices;[a,b,c].forEach((p,i)=>{const v=transform?transform(p):p;dst.push(...(shellMode?compactScenery(v):v),...col,...uv[i],kind+(shellMode?10:0));});}
  function quad(a,b,c,d,col,kind=0,uv=[[0,0],[1,0],[1,1],[0,1]],fx=false){tri(a,b,c,col,kind,[uv[0],uv[1],uv[2]],fx);tri(a,c,d,col,kind,[uv[0],uv[2],uv[3]],fx);}
  function box(x,y,z,w,h,d,col,kind=0){
   const a=[x-w/2,y-h/2,z-d/2],b=[x+w/2,y-h/2,z-d/2],c=[x+w/2,y+h/2,z-d/2],e=[x-w/2,y+h/2,z-d/2],f=[x-w/2,y-h/2,z+d/2],g=[x+w/2,y-h/2,z+d/2],j=[x+w/2,y+h/2,z+d/2],k=[x-w/2,y+h/2,z+d/2];
@@ -3016,7 +3054,7 @@ function initTheatre(){
   });
  }
  function garmentRack(angle,variant){
-  alcove(angle,6.05,()=>{
+  alcove(angle,5.37,()=>{
    // Antique tubular brass retail rack: low wood shoe shelf and top garment rail.
    box(0,.12,0,2.52,.11,.64,wood,7);
    for(const k of [-1,1]){
@@ -3036,18 +3074,23 @@ function initTheatre(){
   },'rack');
  }
  // Two substantial clothing display bays face into the play circle.
- garmentRack(1.45,0);
+ garmentRack(1.64,0);
  function stool(x,z){
   box(x,.51,z,.45,.065,.43,wood,7);
   for(const i of [-1,1])for(const j of [-1,1])bar([x+i*.22,.035,z+j*.22],[x+i*.16,.48,z+j*.16],.027,trim,6);
   bar([x-.20,.21,z+.15],[x+.20,.21,z+.15],.021,brass,6);
  }
- function draftingLamp(x,y,z){
+ function draftingLamp(x,y,z,target=null){
   bar([x,y,z],[x+.10,y+.39,z-.04],.028,brass,8);
-  bar([x+.10,y+.39,z-.04],[x-.11,y+.61,z+.06],.027,brass,8);
-  bar([x-.11,y+.61,z+.06],[x-.21,y+.47,z+.15],.105,trim,12);
-  bar([x-.19,y+.49,z+.135],[x-.22,y+.455,z+.17],.093,gold,12,true);
-  quad([x-.62,y+.01,z-.12],[x+.22,y+.01,z-.12],[x-.16,y+.46,z+.16],[x-.25,y+.46,z+.16],C(255,182,83),6,[[0,0],[1,0],[1,1],[0,1]],true);
+  const joint=[x-.11,y+.61,z+.06];
+  bar([x+.10,y+.39,z-.04],joint,.027,brass,8);
+  const end=target||[x-.34,y+.01,z+.10],d=norm(sub(end,joint)),tip=add(joint,mul(d,.17));
+  bar(joint,tip,.104,trim,14);
+  bar(add(tip,mul(d,-.014)),add(tip,mul(d,.018)),.099,gold,14,true);
+  const mouth=add(tip,mul(d,.020)),u=norm(cross(d,Y)),v=norm(cross(d,u));
+  for(const a of [u,v]){
+   quad(add(end,mul(a,-.26)),add(end,mul(a,.26)),add(mouth,mul(a,.068)),add(mouth,mul(a,-.068)),C(255,204,121),6,[[0,0],[1,0],[1,1],[0,1]],true);
+  }
  }
  function deskBase(w=1.85,depth=.68){
   box(0,.94,0,w,.09,depth,wood,7);
@@ -3071,7 +3114,17 @@ function initTheatre(){
   piece(()=>{box(-.73,1.015,.15,.13,.13,.12,black);box(-.73,1.085,.15,.085,.022,.09,brass);},false,'small');
   piece(()=>{bar([-.75,.99,-.12],[-.75,1.16,-.12],.073,trim,10);
   for(let i=0;i<4;i++)bar([-.79+i*.027,1.10,-.12],[-.80+i*.043,1.42,-.14],.010,i%2?brass:wood,5);},false,'small');
-  piece(()=>draftingLamp(.78,.99,-.20),false,'equipment');piece(()=>stool(0,.66),false,'furniture');
+  const photoTarget=pp(.03,-.015);
+  piece(()=>{
+   draftingLamp(.78,.99,-.20,photoTarget);
+   const glow=(x,z)=>{const p=pp(x,z);p[1]+=.009;return p};
+   const c=glow(.03,-.015),N=36;
+   for(let i=0;i<N;i++){const a=i*2*Math.PI/N,b=(i+1)*2*Math.PI/N;
+    const uv=t=>[.5+.5*Math.cos(t),.5+.5*Math.sin(t)];
+    const at=t=>glow(.03+.35*Math.cos(t),-.015+.155*Math.sin(t));
+    tri(c,at(a),at(b),C(255,215,144),8.25,[[.5,.5],uv(a),uv(b)],true);
+   }
+  },false,'equipment');piece(()=>stool(0,.66),false,'furniture');
   piece(()=>storyboard(0,2.35,-.37,1.78,.95),true,'board');
   // Animation cel storage under the table.
   box(-.56,.24,-.15,.49,.34,.39,black);panel(-.56,.24,.05,.34,.23,ivory,2);
@@ -3187,7 +3240,7 @@ function initTheatre(){
   bar([x,gy,gz+.090],[x+.055,gy+.060,gz+.09],.009,red,6);
  });
  // Compact garment finishing bench, in the open space between the merchandise rack and existing shelf.
- alcove(1.095,6.42,()=>{
+ alcove(1.10,5.78,()=>{
   // Steel-framed workbench with a lower shelf and neat folded shirts.
   const steel=C(53,49,45),pressGold=C(183,133,54);
   box(0,.87,0,1.12,.085,.65,steel);
@@ -3209,18 +3262,25 @@ function initTheatre(){
    bar([-.26,.37,.25],[.02,.37,.25],.055,black,10);
   });},false,'equipment');
   box(.36,1.07,-.14,.24,.24,.23,steel);panel(.36,1.11,-.016,.14,.07,light,5);bulb(.36,1.025,-.010,.022,2,false);
-  // Task light directly above the press.
-  bar([0,2.79,-.17],[0,2.51,-.02],.027,brass,8);
-  box(0,2.48,.03,.87,.10,.23,black);panel(0,2.45,.153,.75,.040,light,5);
+ });
+ // A suspended task light belongs to fixed architecture, not the breakable press mesh.
+ const pressLight=arc(1.10,5.78,0);
+ placed(pressLight[0],0,pressLight[2],-1.10,()=>{
+  for(const x of [-.27,.27])bar([x,24,.18],[x,2.88,.18],.020,trim,8);
+  box(0,2.83,.18,.86,.12,.27,black);
+  box(0,2.754,.18,.73,.037,.20,brass);
+  quad([-.33,2.732,.10],[.33,2.732,.10],[.33,2.732,.26],[-.33,2.732,.26],light,5);
+  // A restrained cone lights the press without sitting on the gears.
+  quad([-.43,1.62,.06],[.43,1.62,.06],[.32,2.729,.18],[-.32,2.729,.18],C(255,199,113),6,[[0,0],[1,0],[1,1],[0,1]],true);
  });
  // Vintage sewing atelier: cast-iron sewing machine, dress form, thread and fabric bolts.
- alcove(2.28,6.35,()=>{
+ alcove(2.61,6.15,()=>{
   deskBase(1.76,.68);
   piece(()=>{box(-.30,1.04,.02,.80,.09,.39,trim);
   box(-.57,1.27,-.01,.20,.44,.24,black);
   box(-.31,1.46,-.01,.63,.19,.23,black);
   box(.01,1.36,-.01,.12,.23,.21,black);
-  panel(-.28,1.46,.114,.40,.14,ivory,2);
+  box(-.28,1.46,.115,.40,.018,.018,brass);
   bar([-.63,1.42,-.02],[-.75,1.42,-.02],.13,trim,14);bar([-.75,1.42,-.02],[-.78,1.42,-.02],.09,gold,12);
   bar([.015,1.25,.08],[.015,1.06,.08],.012,gold,6);
   box(.02,1.08,.10,.26,.028,.22,brass);},false,'equipment');
@@ -3245,21 +3305,52 @@ function initTheatre(){
  });
  // Film and sound corner. This is a camera, not a second projector.
  alcove(-2.38,6.28,()=>{
-  const x=-.43,z=.01,y=1.68;
-  for(let i=0;i<3;i++){const a=i*Math.PI*2/3;bar([x,y-.29,z],[x+Math.sin(a)*.58,.06,z+Math.cos(a)*.58],.038,trim,8);}
-  bar([x,.73,z],[x,y-.14,z],.048,brass,8);
-  box(x,y,z,.49,.36,.31,black);box(x,y+.16,z-.04,.25,.11,.20,trim);
-  box(x-.25,y+.08,z,.12,.20,.28,wood,7);
-  bar([x,y,z+.12],[x,y,z+.40],.12,trim,16);bar([x,y,z+.36],[x,y,z+.44],.138,gold,14);
-  bar([x,y,z+.44],[x,y,z+.462],.098,C(23,48,48),14);
-  bulb(x+.17,y+.15,z+.165,.026,2,false);
+  const x=-.40,z=.01,y=1.46;
+  const enamel=C(37,33,29),steel=C(91,76,57);
+  // 1920s-style hand-cranked motion-picture camera on a wooden tripod.
+  for(let i=0;i<3;i++){const a=i*Math.PI*2/3;bar([x,y-.26,z],[x+Math.sin(a)*.48,.06,z+Math.cos(a)*.48],.038,wood,8);bar([x+Math.sin(a)*.45,.06,z+Math.cos(a)*.45],[x+Math.sin(a)*.45,.15,z+Math.cos(a)*.45],.045,brass,8);}
+  bar([x,.70,z],[x,y-.18,z],.045,brass,10);
+  box(x,y,z,.42,.42,.48,enamel);box(x,y,z+.247,.36,.34,.025,steel);
+  box(x,y+.19,z,.29,.065,.40,trim);
+  // Rounded twin film magazines (the recognizable period silhouette).
+  for(const [dz,r] of [[-.18,.235],[.17,.215]]){
+   bar([x-.18,y+.40,z+dz],[x+.18,y+.40,z+dz],r,enamel,24);
+   bar([x-.195,y+.40,z+dz],[x-.18,y+.40,z+dz],r*.94,steel,24);
+   bar([x+.18,y+.40,z+dz],[x+.195,y+.40,z+dz],r*.94,steel,24);
+   for(const sign of [-1,1])bar([x+sign*.194,y+.40,z+dz],[x+sign*.211,y+.40,z+dz],r*.19,brass,14);
+  }
+  bar([x,y+.015,z+.25],[x,y+.015,z+.45],.105,trim,20);
+  bar([x,y+.015,z+.45],[x,y+.015,z+.48],.132,brass,20);
+  bar([x,y+.015,z+.481],[x,y+.015,z+.486],.089,C(27,39,35),18);
+  // Optical finder and brass hand crank, no electronic screen or LED.
+  bar([x-.16,y+.18,z-.19],[x-.16,y+.18,z+.22],.033,brass,10);
+  bar([x+.215,y-.06,z],[x+.30,y-.06,z],.034,brass,10);
+  bar([x+.30,y-.06,z],[x+.30,y-.21,z+.09],.022,brass,8);
+  bar([x+.30,y-.21,z+.09],[x+.40,y-.21,z+.09],.033,wood,10);
   // A small stack of film tins instead of another equipment cabinet.
   box(.37,.14,-.08,.53,.22,.43,trim,7);
   for(let j=0;j<3;j++)bar([.37,.25+j*.052,-.08],[.37,.29+j*.052,-.08],.17,j%2?trim:brass,14);
 
  });
  // Quiet gallery wall opposite the camera: no extra floor furniture.
- alcove(2.95,6.75,()=>{storyboard(0,2.48,0,1.60,.82);},'board');
+ alcove(3.12,6.60,()=>{
+  // A shallow period film archive cabinet, replacing the drawing board.
+  box(0,1.27,0,1.42,1.86,.30,wood,7);
+  box(0,.13,.02,1.50,.26,.38,trim);box(0,.29,.02,1.50,.08,.38,trim);
+  box(0,2.23,.02,1.52,.10,.38,trim);
+  for(const x of [-.64,.64])box(x,1.29,.165,.065,1.81,.045,brass,8);
+  for(let j=0;j<3;j++){
+   const y=.57+j*.42;
+   box(0,y,.14,1.22,.34,.10,trim);
+   for(const x of [-.31,.31]){
+    box(x,y,.20,.56,.29,.05,wood,7);
+    box(x,y+.045,.235,.17,.055,.014,C(102,83,55));
+    bar([x-.07,y-.065,.24],[x+.07,y-.065,.24],.018,brass,8);
+   }
+  }
+  box(0,1.96,.155,1.22,.30,.09,black);
+  for(let j=0;j<4;j++)bar([-.45+j*.30,1.81,.20],[-.45+j*.30,2.08,.20],.105,j%2?trim:brass,18);
+ },'cabinet');
 
  const shellCount=vertices.length/9;
  shellMode=false;
@@ -3300,13 +3391,9 @@ function initTheatre(){
  const leftCurtain=piece(()=>drape(-4.90,.014,-5.26,5.53,0,-1,cloth),true,'curtain');leftCurtain.anchorX=-4.90;
  const rightCurtain=piece(()=>drape(-.014,4.90,-5.26,5.53,0,1,cloth),true,'curtain');rightCurtain.anchorX=4.90;
  for(const side of [-1,1]){
-  placed(side*4.52,0,-5.06,0,()=>{
-   box(0,2.16,0,.91,.09,.12,gold,8);
-   bar([side*.25,2.14,.085],[side*.30,1.79,.085],.028,gold);
-   box(side*.30,1.72,.085,.14,.21,.11,light);
-  });
-  box(side*4.91,2.80,-5.45,.15,5.36,.31,trim);
-  box(side*4.91,2.80,-5.27,.042,5.12,.035,gold,8);
+  // Clear the moving velvet: no rigid tieback bars or tassels through its folds.
+  box(side*5.02,2.80,-5.53,.13,5.36,.20,trim);
+  box(side*5.02,2.80,-5.42,.034,5.12,.027,gold,8);
  }
  // Curved upper pelmet and fabric swags over the central stage.
  for(let i=0;i<84;i++){const a=-4.95+i*9.9/84,b=-4.95+(i+1)*9.9/84;const y=x=>5.34-.55*Math.abs(Math.cos(x*1.12));const z=x=>-4.85-.32*Math.pow(x/5,2);quad([a,y(a),z(a)],[b,y(b),z(b)],[b,5.94,z(b)],[a,5.94,z(a)],cloth,1,[[i/7,0],[(i+1)/7,0],[(i+1)/7,1],[i/7,1]]);quad([a,y(a)-.044,z(a)+.012],[b,y(b)-.044,z(b)+.012],[b,y(b)+.012,z(b)+.012],[a,y(a)+.012,z(a)+.012],gold,8);}
@@ -3336,37 +3423,56 @@ function initTheatre(){
  scoreScreen.face={center:[-3.98,2.61,-4.10],angle:.28,z:.205,width:1.90,height:1.20};
  // One period film projector with a pair of classic film reels, off the playable circle.
  // All projector parts are fixed scenery, not new interactive stations.
- piece(()=>placed(-5.06,0,-3.55,.32,()=>{
-  const bronze=C(154,108,58),metal=C(65,59,54);
-  // Low equipment stand and a black-and-brass 16 mm-style projector body.
-  box(0,.43,0,.78,.075,.58,wood,7);
-  for(const a of [-1,1])for(const b of [-1,1])bar([a*.30,.05,b*.22],[a*.30,.42,b*.22],.033,trim);
-  box(0,.67,0,.64,.40,.40,black);
-  box(0,.66,.215,.58,.31,.035,bronze,8);
-  box(-.17,.64,.242,.12,.13,.025,metal);
-  for(let i=0;i<4;i++)box(.14,.58+i*.043,.242,.14,.018,.025,trim);
-  // Two open-spoked reels, with wound film at the rear and brass hub caps.
-  for(const [x,y,r] of [[-.19,1.07,.22],[.22,1.04,.19]]){
-   bar([x,.85,0],[x,y,0],.035,bronze);
-   bar([x,y,-.055],[x,y,.072],r*.79,black,24);
-   for(let i=0;i<24;i++){
-    const a=i*Math.PI*2/24,b=(i+1)*Math.PI*2/24;
-    quad([x+r*Math.cos(a),y+r*Math.sin(a),.095],[x+r*Math.cos(b),y+r*Math.sin(b),.095],[x+r*.80*Math.cos(b),y+r*.80*Math.sin(b),.095],[x+r*.80*Math.cos(a),y+r*.80*Math.sin(a),.095],bronze,8);
+ piece(()=>{
+  let lensTip;
+  placed(...projectorOrigin,projectorHeading,()=>{
+   const bronze=C(144,105,62),metal=C(64,57,49),enamel=C(31,29,27);
+   // A level pedestal supports the tilted head on a proper trunnion cradle.
+   box(0,.085,0,.60,.12,.58,trim);bar([0,.14,0],[0,.94,0],.10,enamel,16);
+   bar([0,.16,0],[0,.26,0],.145,metal,16);
+   bar([0,.91,0],[0,.98,0],.12,metal,14);
+   for(const x of [-.25,.25]){
+    bar([0,.945,0],[x,.99,0],.047,metal,12);
+    bar([x,.99,0],[x,projectorPivot,0],.042,metal,12);
+    bar([x-.048,projectorPivot,0],[x+.048,projectorPivot,0],.065,bronze,16);
    }
-   for(let i=0;i<5;i++){
-    const a=i*2*Math.PI/5;
-    bar([x,y,.104],[x+r*.88*Math.sin(a),y+r*.88*Math.cos(a),.104],.024,bronze,8);
+   const old=transform,co=Math.cos(projectorPitch),si=Math.sin(projectorPitch);
+   transform=p=>old([p[0],projectorPivot+p[1]*co+p[2]*si,-p[1]*si+p[2]*co]);
+   box(0,0,0,.37,.36,.52,enamel);box(-.195,0,0,.028,.29,.43,metal,8);
+   for(let j=0;j<4;j++)box(-.214,-.10+j*.048,-.12,.012,.018,.16,trim);
+   for(const [z,y,r,k] of [[-.19,.45,.245,.008],[.18,.40,.18,.016]]){
+    bar([-.12,y-.24,z],[-.12,y,z],.027,bronze,10);
+    bar([-.25,y,z],[-.10,y,z],r*.70,enamel,24);
+    const pt=(rad,t)=>[-.266,y+rad*Math.sin(t),z+rad*Math.cos(t)];
+    for(let j=0;j<28;j++){
+     const a=j*Math.PI*2/28,b=(j+1)*Math.PI*2/28;
+     quad(pt(r,a),pt(r,b),pt(r*.80,b),pt(r*.80,a),bronze,8);
+    }
+    for(let j=0;j<5;j++){
+     const a=j*Math.PI*2/5,co=Math.cos(a),si=Math.sin(a),w=.023;
+     const p=(rr,d)=>[-.274,y+rr*si+d*co,z+rr*co-d*si],pts=[p(r*.12,-w),p(r*.84,-w),p(r*.84,w),p(r*.12,w)];
+     quad(...pts,bronze,k,pts.map(v=>[v[1]-y,v[2]-z]));
+    }
+    bar([-.29,y,z],[-.25,y,z],r*.18,bronze,12);
    }
-   bar([x,y,.05],[x,y,.13],r*.19,gold,14);
+   // Straight coaxial lens. Body tilt is what points it at the screen.
+   bar([0,lensOffset,.25],[0,lensOffset,.49],.092,trim,20);
+   bar([0,lensOffset,.48],[0,lensOffset,.527],.113,bronze,20,true);
+   lensTip=transform([0,lensOffset,.538]);
+   transform=old;
+  });
+  const screenQ=qaxis(Y,scoreScreen.face.angle),screenFront=add(projectorTarget,rot(screenQ,[0,0,.025]));
+  // Two soft crossed optical planes end just in front of the screen, never spill across its frame.
+  const ray=norm(sub(screenFront,lensTip));
+  for(const [axis,spread] of [[rot(screenQ,X),.79],[Y,.46]]){
+   const a=norm(sub(axis,mul(ray,dot(axis,ray))));
+   quad(add(screenFront,mul(axis,-spread)),add(screenFront,mul(axis,spread)),add(lensTip,mul(a,.036)),add(lensTip,mul(a,-.036)),C(245,212,151),6.2,[[0,0],[1,0],[1,1],[0,1]],true);
   }
-  // Lens barrel aims toward the screen.
-  bar([.25,.75,-.09],[.46,.82,-.28],.113,trim,16);
-  bar([.43,.81,-.255],[.50,.835,-.315],.092,gold,16,true);
-  bulb(-.24,.59,.265,.021,1,false);
- }),false,'projector');
+ },false,'projector');
 
  // Stage furniture, all safely upstage: director's chair, stacked cases and shelving.
- function directorChair(x,z,angle){placed(x,topY,z,angle,()=>{
+ function directorChair(x,z,angle){placed(x,topY+.016,z,angle,()=>{
+  const old=transform;transform=p=>old(mul(p,.78));
   const oak=C(160,108,55);
   for(const s of [-1,1]){
    bar([s*.34,0,-.30],[s*.34,.74,.30],.036,oak);
@@ -3378,9 +3484,10 @@ function initTheatre(){
   box(0,1.13,-.28,.66,.27,.048,black);
   panel(0,1.13,-.249,.42,.23,ivory,2);
   box(0,.28,.13,.60,.035,.045,oak);
+  transform=old;
  });}
- piece(()=>directorChair(-2.18,-4.65,.24));
- piece(()=>directorChair(2.62,-4.69,-.40));
+ piece(()=>directorChair(-1.80,-4.66,.12));
+ piece(()=>directorChair(1.80,-4.68,-.12));
  function caseBox(x,y,z,angle,w,h,d,brand=true){
   placed(x,y,z,angle,()=>{
    box(0,h/2,0,w,h,d,wood,7);
@@ -3402,9 +3509,9 @@ function initTheatre(){
     box(0,ly,0,w,.065,d,oak,7);
     box(0,ly+.017,d/2+.015,w,.032,.036,brass,8);
     if(i>0){
-     panel(0,ly-.063,d/2-.015,w*.82,.045,light,5);
-     // Soft wash in each compartment, behind the objects.
-     quad([-w*.43,ly-.43,-d*.34],[w*.43,ly-.43,-d*.34],[w*.43,ly-.065,-d*.34],[-w*.43,ly-.065,-d*.34],C(255,179,69),6,[[0,0],[1,0],[1,1],[0,1]],true);
+     // Flush-mounted under-shelf strip and a calm warm interior instead of a floating light plane.
+     box(0,ly-.040,d*.24,w*.76,.016,.026,C(184,134,63));
+     quad([-w*.38,ly-.049,d*.215],[w*.38,ly-.049,d*.215],[w*.38,ly-.049,d*.265],[-w*.38,ly-.049,d*.265],light,5);
     }
    }
    // Folded tees and stacked studio cases; black and cream palette.
@@ -3412,18 +3519,18 @@ function initTheatre(){
     const yy=.18+(h-.16)*j/3;
     if(j!==1){
      for(let k=0;k<3;k++)piece(()=>box(-w*.17,yy+.045*k,.05,w*.32,.042,d*.61,k%2?black:ivory),false,'folded');
-     piece(()=>{box(w*.21,yy+.12,-.015,w*.25,.24,d*.55,trim);
-     panel(w*.21,yy+.12,d*.27,w*.19,.15,ivory,2);},false,'small');
+     piece(()=>{const x=w*.21,z=.025,depth=d*.47;box(x,yy+.10,z,w*.24,.20,depth,trim);
+     box(x,yy+.115,z+depth*.5+.004,w*.11,.027,.008,brass);},false,'small');
     }else{
-     piece(()=>{box(-w*.18,yy+.16,0,w*.31,.32,d*.64,wood,7);
-     panel(-w*.18,yy+.17,d*.33,w*.22,.22,ivory,2);},false,'small');
-     piece(()=>{box(w*.20,yy+.10,.04,w*.33,.20,d*.57,black);
-     box(w*.20,yy+.18,.04,w*.35,.036,d*.59,gold,8);},false,'small');
+     piece(()=>{const x=-w*.18,z=.035,dep=d*.49;box(x,yy+.13,z,w*.29,.26,dep,wood,7);
+     box(x,yy+.15,z+dep*.5+.003,w*.12,.035,.006,brass);},false,'small');
+     piece(()=>{box(w*.20,yy+.085,.04,w*.30,.17,d*.48,black);
+     box(w*.20,yy+.180,.04,w*.30,.020,d*.48,brass);},false,'small');
     }
    }
   });
  }
- piece(()=>studioShelf(4.30,0,-4.07,-.35,1.34,2.0,.58),false,'shelf');
+ piece(()=>studioShelf(4.02,0,-4.11,-.56,1.10,1.82,.45),false,'shelf');
  // The left wing is kept clear of the wide curtain.
  piece(()=>caseBox(-3.0,topY,-6.28,.07,.61,.44,.55,false));
  // Keep the floor in front of the bookcase clear.
@@ -3792,15 +3899,15 @@ function drawTheatre(matrix,reflection){
 function drawTheatreReflection(){
  const mirror=theatreMirrorMatrix();drawTheatre(mirror,true);
  // Optional prop reflections automatically drop out on slower devices.
- if(workVisualBudget===2&&workGL&&!playgroundIntro&&!worldPortal){
+ if(workVisualBudget===2&&workGL&&!playgroundIntro&&!worldPortal&&!painting){
   gl.useProgram(workGL.prog);gl.uniformMatrix4fv(workGL.camera,false,mirror);gl.uniform1i(workGL.image,0);
   for(const id of ['tramp','belt','box','booth']){
    if(lobbyActive()&&lobby.props[id]?.hidden)continue;
-   const st=stations[id],sc=id==='box'?(lobbyActive()?mul(boxGagScale(),st.size):[1,1,1].map(v=>v*st.size*boxScale())):[st.size,st.size,st.size];
+   const st=stations[id],sc=id==='box'?(lobbyActive()?(boxVisualScale(lobby.props.box)||mul(boxGagScale(),st.size)):[1,1,1].map(v=>v*st.size*boxScale())):[st.size,st.size,st.size];
    const pos=lobbyActive()?lobbyPos(id):id==='box'?boxPosition():st.pos,q=lobbyActive()?lobbyQ(id):id==='box'?boxRotation():qaxis(Y,st.angle);
    drawWorkModelQ(id==='booth'&&lobbyActive()?'booth-base':id,pos,q,sc);
   }
-  if(lobbyActive()){for(const id of ['easel','easel-shirt','queue-left','queue-right']){const f=lobby.props[id];if(f&&!f.hidden)drawLooseProp(id,f);}}else{const st=stations.design;drawWorkModel('design',st.pos,st.angle,[st.size,st.size,st.size],V(),work.prepared?colors[work.prepared.color][2]:null);drawStudioGameRopes();}
+  if(lobbyActive()){drawWearable();for(const id of ['easel','easel-shirt','queue-left','queue-right']){const f=lobby.props[id];if(f&&!f.hidden)drawLooseProp(id,f);}}else{const st=stations.design;drawWorkModel('design',st.pos,st.angle,[st.size,st.size,st.size],V(),work.prepared?colors[work.prepared.color][2]:null);drawStudioGameRopes();}
  }
  // Reflection uses the existing skinned pose, never a second animation update.
  if(!worldPortal&&!playgroundIntro&&!(lobbyActive()&&lobby.insideBox)){
@@ -3868,18 +3975,17 @@ function initGround(){
  float center=length(p-vec2(0.,-.55));float halo=exp(-center*center*.58);
  // Circular outer aisle, with two slim brass borders; same collision plane.
  float aisle=smoothstep(3.55,3.8,center);base=mix(base,base*vec3(.86,.79,.71),aisle*.46);
- float wallRim=1.-smoothstep(.018,.048,abs(center-6.88));
- float aisleRim=1.-smoothstep(.012,.031,abs(center-4.25));
- base=mix(base,vec3(.40,.28,.13),max(wallRim*.65,aisleRim*.54));
+ // Single gold play-area ring; no other decorative concentric stripes.
  float rearWash=oval(p,vec2(-3.8,-3.0),vec2(1.5,1.7))+oval(p,vec2(3.8,-3.0),vec2(1.5,1.7));
- base+=vec3(.15,.088,.032)*min(1.,rearWash);
+ base+=vec3(.060,.037,.016)*min(1.,rearWash);
  base+=vec3(.095,.065,.031)*halo;
- float inner=1.-smoothstep(.012,.028,abs(center-.81));float outer=1.-smoothstep(.012,.035,abs(center-1.02));
- base=mix(base,vec3(.63,.43,.20),max(inner*.65,outer*.85));
+ // A single slim gold inlay immediately around the crown.
+ float logoRing=1.-smoothstep(.012,.032,abs(center-.81));
+ base=mix(base,vec3(.63,.43,.20),logoRing*.72);
  float wash=oval(p,vec2(-2.15+.35*sin(stageTick*.37),-1.1),vec2(1.55,2.7))+oval(p,vec2(2.15+.35*cos(stageTick*.32),-1.25),vec2(1.55,2.6));
- base+=vec3(.205,.133,.052)*min(wash,1.2);
+ base+=vec3(.145,.092,.040)*min(wash,1.2);
  float spec=exp(-pow((p.x+.65)*1.25,2.)-pow((p.y-1.7)*.36,2.))+exp(-pow((p.x-2.5)*1.60,2.)-pow((p.y+.7)*.55,2.));
- base+=vec3(.090,.057,.024)*spec;
+ base+=vec3(.057,.036,.016)*spec;
  float props=max(max(oval(p,vec2(-1.68,-2.60),vec2(.94,.51)),oval(p,vec2(1.22,-2.70),vec2(.46,.52))),max(oval(p,vec2(1.5,.80),vec2(.89,.72)),oval(p,vec2(-1.48,.35),vec2(.76,.69))));
  props=max(props,oval(p,boxXZ,vec2(.49,.44)));base*=1.-props*.50;
  vec2 logoP=p-vec2(0.,-.55);vec2 uv=logoP/vec2(1.04,1.04*97./144.)+.5;
@@ -3887,7 +3993,8 @@ function initGround(){
  base=mix(base,vec3(.55,.39,.18),mark*.72);
  if(boxGlow>0.){float d=abs(length(p-boxXZ)-boxGlow);base=mix(base,vec3(.72,.53,.28),(1.-smoothstep(.012,.076,d))*.32);base=mix(base,vec3(.99,.79,.40),(1.-smoothstep(.006,.019,d))*.78);}
  float grazing=1.-abs(normalize(stageEye-vec3(p.x,0.,p.y)).y);
- gl_FragColor=vec4(base*(1.-sh),clamp(.91-.13*grazing+.07*props,.78,.98));return;
+  base*=mix(1.,.54,smoothstep(3.35,6.4,center));
+  gl_FragColor=vec4(base*(1.-sh),clamp(.951-.046*grazing+.020*props,.90,.98));return;
  }
  base*=1.-sh;gl_FragColor=vec4(base,fade*range*.88);}
  `,['pos']);
@@ -6540,7 +6647,7 @@ function enterBodyPaint(){
  yaw=cameraHeading(homePosition());const dirs=localDirs('idle');
  for(const s of sides){const k=sideSign(s);dirs[s+'Arm']=norm([k*.85,-.50,.07]);dirs[s+'ForeArm']=norm([k*.78,-.62,.05]);dirs[s+'Hand']=norm([k*.54,-.84,.04])}
  setCurrent(groundPose(homePosition(),localBodyQ(yaw),null,dirs,I,yaw));
- document.body.classList.add('painting-character');W('#body-paint-tools').hidden=false;W('#body-paint-undo').disabled=!bodyPaintUndo.length;size();status('Paint LOWXXY','Draw on LOWXXY. Drag empty space to turn the camera.');draw();
+ document.body.classList.add('painting-character');W('#lobby-bubble').hidden=true;W('#body-paint-tools').hidden=false;W('#body-paint-undo').disabled=!bodyPaintUndo.length;size();status('Paint LOWXXY','Draw on LOWXXY. Drag empty space to turn the camera.');draw();
  // A resize during the panel change may temporarily invalidate picking. Retry on the first stroke instead of leaving paint mode.
  refreshBodyPick();
  W('#body-paint-done').focus();
@@ -7271,7 +7378,7 @@ function drawLobbyWorkshop(){
   const w=wob[id],age=w?clock-w.start:99,osc=age<1.1?Math.sin(age*18)*Math.exp(-age*4)*w.amount:0,tilt=w?[.23*osc*w.dir[2],0,-.23*osc*w.dir[0]]:V(),stretch=id==='tramp'?[1+.13*osc,1-.28*Math.abs(osc),1+.13*osc]:[1+.025*osc,1-.04*Math.abs(osc),1+.02*osc];
   if(id==='tramp'&&lobby.jump){const t=(clock-lobby.jump.at)/lobby.jump.duration,c=Math.max(0,1-Math.min(t,1-t)*9);stretch[1]*=1-.23*c}
   const q=qmul(qaxis(Z,tilt[2]),qmul(qaxis(X,tilt[0]),lobbyQ(id)));
-  if(id!=='design'&&!lobby.props[id]?.hidden){const scale=id==='box'?(lobby.props.box.worn?[1,1,1]:stretch.map((v,k)=>v*boxGagScale()[k])):stretch;drawWorkModelQ(id==='booth'?'booth-base':id,lobbyPos(id),q,mul(scale,s.size))}
+  if(id!=='design'&&!lobby.props[id]?.hidden){const hatScale=id==='box'?boxVisualScale(lobby.props.box):null,scale=id==='box'?stretch.map((v,k)=>v*boxGagScale()[k]):stretch;drawWorkModelQ(id==='booth'?'booth-base':id,lobbyPos(id),q,hatScale||mul(scale,s.size))}
  }
  for(let j=0;j<2;j++){const q=lobbyQ('booth'),p=lobbyPos('booth'),sc=stations.booth.size,c=[-.302,.184,j===0?-.3855:.1665],wq=qaxis(Z,lobby.props.booth.wheelRoll||0),origin=add(p,rot(q,mul(sub(c,rot(wq,c)),sc)));drawWorkModelQ('booth-wheel-'+j,origin,qmul(q,wq),[sc,sc,sc])}
  for(const [id,f] of Object.entries(lobby.props))if(f.extra){if(f.spill){const spread=.65+.35*smooth((clock-f.spill.at)/.35);drawWorkModelQ('spill-'+f.key,f.spill.p,qaxis(Y,f.spill.heading),[spread,1,spread])}drawLooseProp(id,f)}
@@ -7522,9 +7629,13 @@ function makeWearableMeshes(){
  box.box([-.324,.22,0],[.025,.44,.615],card);box.box([.324,.22,0],[.025,.44,.615],card);box.box([0,.22,-.306],[.625,.44,.025],card);box.box([0,.22,.306],[.625,.44,.025],card);box.box([0,.444,0],[.67,.025,.64],inside);
  box.mesh('wear-box');
 }
-function headAttachment(p,kind,raise=0){
+const BOX_HAT_XZ=1.06,BOX_HAT_Y=1.40;
+ function wearableBoxScale(t=1){const z=stations.box.size;return [z*(1+(BOX_HAT_XZ-1)*t),z*(1+(BOX_HAT_Y-1)*t),z*(1+(BOX_HAT_XZ-1)*t)]}
+ function wearableBoxTop(h,scale=wearableBoxScale()){return add(h.p,rot(h.q,[0,workAssets.models.box.size[1]*scale[1],0]))}
+ function boxVisualScale(f){if(f.worn)return wearableBoxScale(f.wearBlend??1);if(f.wearReleased!=null){const t=1-smooth((clock-f.wearReleased)/.30);if(t>0)return wearableBoxScale(t);f.wearReleased=null;}return null}
+ function headAttachment(p,kind,raise=0){
  // Neck, not the eye driver. Reference head clearance in rest coordinates.
- const q=p.rot.Neck||p.q,offset=[0,.004+raise,-.027];return {p:add(p.v.Neck,rot(q,offset)),q};
+ const q=p.rot.Neck||p.q,offset=[0,(kind==='box'?.020:.004)+raise,-.027];return {p:add(p.v.Neck,rot(q,offset)),q};
 }
 function canLobbyStunt(){return lobbyActive()&&!grab&&!grab2&&!orbit&&!dialogOpen&&!lobby.drag&&!floorShirtGrab&&!crownGrab&&!lobby.stunt}
 function startLobbyStunt(kind,options={}){
@@ -7540,7 +7651,7 @@ function startLobbyStunt(kind,options={}){
   lobbyMessage('Uh-oh! Going for a ride!');
  }else if(kind==='box'){s.duration=3.3;s.boxPos=lobbyPos('box').slice();s.heading=cameraHeading(s.boxPos);lobbyMessage('Where did LOWXXY go?')}
  else if(kind==='avalanche'){s.duration=2.8;s.shirts=[];const art=currentShirtTexture();for(let i=0;i<7;i++){const a=i*2.39996,r=.13+.05*(i%3),p=add(s.base,[Math.cos(a)*r,1.1+i*.075,Math.sin(a)*r]);const sh=spawnPlayShirt(p,[.13*Math.cos(a),-.40,.13*Math.sin(a)],art,false,1.65);if(sh){sh.gag=true;sh.hit=true;sh.inspected=true;s.shirts.push(sh)}}lobbyMessage('Shirt avalanche!')}
- else if(kind==='hat'){s.duration=3.45;s.kindHat=options.id==='box'?'box':'bucket';s.prop=lobby.props[options.id];s.prop.worn=true;s.prop.air=false;s.prop.v=V();s.from=s.prop.p.slice();s.fromQ=s.prop.q.slice();s.heading=cameraHeading(s.base);lobbyMessage(options.substitute?'A crown is a crown… right?':'Who turned the lights out?')}
+ else if(kind==='hat'){s.duration=3.45;s.kindHat=options.id==='box'?'box':'bucket';s.prop=lobby.props[options.id];s.prop.worn=true;s.prop.wearBlend=0;s.prop.wearReleased=null;s.prop.air=false;s.prop.v=V();s.from=s.prop.p.slice();s.fromQ=s.prop.q.slice();s.heading=cameraHeading(s.base);lobbyMessage(options.substitute?'A crown is a crown… right?':'Who turned the lights out?')}
  else if(kind==='bow'){s.duration=1.75;s.heading=cameraHeading(s.base);lobbyMessage('Thank you, thank you!');emitMotionFX('star',add(root,[0,.5,0]),'#e8c477',4)}
  else if(kind==='wipe'){s.duration=2.0;lobbyMessage('What a mess!')}
  else if(kind==='nervous'){s.duration=1.75;lobbyMessage('Not that thing again…')}
@@ -7548,8 +7659,12 @@ function startLobbyStunt(kind,options={}){
  mode='lobbyStunt';return true
 }
 function releaseWearable(s,throwIt=true){
- const f=s?.prop;if(!f)return;f.worn=false;f.hidden=false;
- if(current&&throwIt){const a=headAttachment(current,s.kindHat,.18),right=rot(qaxis(Y,s.heading),X);f.p=s.kindHat==='box'?add(a.p,[0,.24,0]):a.p;f.q=qaxis(Y,s.heading);f.air=true;f.at=clock;f.v=add(mul(right,.95),[0,1.2,-.25]);f.spin=[2.1,.45,-2.3];f.hit=true;f.settleAt=null}
+ const f=s?.prop;if(!f)return;const wasWorn=f.worn;f.worn=false;f.hidden=false;
+ if(current&&throwIt){const a=s.hatPose||s.lastHatPose||headAttachment(current,s.kindHat,.11),right=rot(qaxis(Y,s.heading),X);
+  f.p=s.kindHat==='box'?wearableBoxTop(a):a.p;f.q=s.kindHat==='box'?qmul(a.q,qaxis(X,Math.PI)):qaxis(Y,s.heading);
+  if(s.kindHat==='box')f.wearReleased=clock;
+  f.air=true;f.at=clock;f.v=add(mul(right,1.20),[0,1.65,-.25]);f.spin=[2.1,.45,-2.3];f.hit=true;f.settleAt=null}
+ else if(f.wearBlend!==undefined){f.wearBlend=0;f.wearReleased=null;if(wasWorn){f.p=s.from.slice();f.q=s.fromQ.slice();}}
 }
 function interruptLobbyStunt(){
  const s=lobby.stunt;if(!s)return;
@@ -7594,23 +7709,27 @@ function updateLobbyStunt(){
   for(const side of sides){const k=sideSign(side),sw=Math.sin(t*25+k*1.5),wrist=add(r,rot(face,[k*(.14+.09*sw),.09+.12*down,.22+.10*sw]));poseHand(p,side,wrist,rot(face,norm([k*.6,.42,.64])),rot(face,[k*.5,-.5,-.5]),dig,{roll:.7,lift:-.10,pole:rot(face,[k*.91,-.75,.20])})}
   if(t>.48&&!s.dug){s.dug=true;for(const sh of s.shirts)if(freeShirts.includes(sh)){sh.gag=false;sh.settled=false;sh.hit=true;sh.v=add(mul(norm(sub(sh.p,r)),.8),[0,.78,0]);sh.at=clock;sh.bounces=0;sh.spin=[2.2,1.5,-.8]}}
  }else if(s.kind==='hat'){
-  const wob=curve([[0,0],[.22,.25],[.42,1],[.68,1],[.78,0],[1,0]],t),reach=curve([[0,0],[.20,1],[.28,1],[.74,1],[.90,0],[1,0]],t),sway=.08*Math.sin(t*25)*wob;
+  const wob=curve([[0,0],[.22,.25],[.42,1],[.68,1],[.78,0],[1,0]],t),reach=curve([[0,0],[.16,1],[.28,1],[.80,1],[.94,0],[1,0]],t),sway=.08*Math.sin(t*25)*wob;
   const r=add(s.base,rot(face,[.045*Math.sin(t*9)*wob,-.065*wob,.035*Math.sin(t*5)*wob]));
   const feet={};for(const side of sides)feet[side]=footAt(side,s.base,s.heading);
   p=meshGround(groundPose(r,localBodyQ(s.heading,sway,.05*wob),feet,localDirs('brace'),I,s.heading));
   crownNeckPose(p,qmul(qaxis(Z,-sway*.6),qaxis(Y,.17*Math.sin(t*21)*wob)));
-  const head=headAttachment(p,s.kindHat),lift=curve([[0,0],[.62,0],[.77,.28],[.88,.38],[1,.38]],t),hatPos=add(head.p,rot(head.q,[0,lift,0])),rad=s.kindHat==='box'?.335:.322;
+  const head=headAttachment(p,s.kindHat),lift=curve([[0,0],[.62,0],[.77,.115],[.88,.115],[1,.115]],t),hatPos=add(head.p,rot(head.q,[0,lift,0])),rad=s.kindHat==='box'?.335:.322;
   for(const side of sides){const k=sideSign(side);
    if(s.kindHat==='box'){
-    // Hands remain outside the original box side walls.
-    const wrist=add(hatPos,rot(head.q,[k*.49,.025,.02]));
-    poseHand(p,side,wrist,rot(head.q,norm([k*.08,.98,.08])),rot(head.q,[-k,0,0]),reach,{roll:.38,lift:.04,pole:rot(face,[k*.95,-.72,.12])});
+    // Wrist stays under the lower rim, the glove reaches out and curls
+    // upward around the outside edge. The arm is never stretched through cardboard.
+    const wrist=add(hatPos,rot(head.q,[k*.315,-.13,.005]));
+    poseHand(p,side,wrist,rot(head.q,norm([k*.91,.50,.025])),rot(head.q,[0,1,0]),reach,{roll:.20,lift:.12,pole:rot(face,[k*.85,-.84,.09])});
    }else{const touch=add(hatPos,rot(head.q,[k*(rad+.008),.075,.012])),wrist=add(touch,rot(head.q,[k*.055,-.045,-.015]));
     poseHand(p,side,wrist,rot(head.q,norm([-k*.62,.65,.15])),rot(head.q,[-k,0,0]),reach,{roll:.65,lift:.08,pole:rot(face,[k*.96,-.62,.26])})}
   }
-  if(t<.18){const a=smooth(t/.18);s.prop.p=mix(s.from,s.kindHat==='box'?add(hatPos,rot(head.q,[0,.25404966*stations.box.size,0])):hatPos,a);s.prop.q=qblend(s.fromQ,s.kindHat==='box'?qmul(head.q,qaxis(X,Math.PI)):head.q,a)}
+  if(t<.18){const a=smooth(t/.18);s.prop.wearBlend=a;
+   s.prop.p=mix(s.from,s.kindHat==='box'?wearableBoxTop({p:hatPos,q:head.q},wearableBoxScale(a)):hatPos,a);
+   s.prop.q=qblend(s.fromQ,s.kindHat==='box'?qmul(head.q,qaxis(X,Math.PI)):head.q,a)}
+  else s.prop.wearBlend=1;
   if(t>=.18&&t<.80){s.attached=true;s.prop.hidden=true;s.hatPose={p:hatPos,q:head.q,scale:1}}
-  if(t>=.80&&s.attached){s.attached=false;s.hatPose=null;releaseWearable(s,true)}
+  if(t>=.80&&s.attached){s.attached=false;s.lastHatPose=s.hatPose;releaseWearable(s,true);s.hatPose=null}
  }else if(s.kind==='bow'){
   const a=curve([[0,0],[.24,.95],[.42,.95],[.68,.10],[.80,.45],[1,0]],t),r=add(s.base,[0,-.05*a,0]);p=groundPose(r,localBodyQ(s.heading,0,.82*a),null,localDirs('idle'),I,s.heading);crownNeckPose(p,qaxis(X,-.10*a));
   for(const side of sides){const k=sideSign(side),w=add(r,rot(face,[k*.25,-.03,.10]));poseHand(p,side,w,rot(face,[k*.92,-.32,.13]),rot(face,[0,.25,1]),a,{roll:.42,lift:-.11,pole:rot(face,[k*.70,-.88,.14])})}
@@ -7621,7 +7740,7 @@ function updateLobbyStunt(){
  }else{
   const a=Math.sin(Math.PI*t),d=sub(stations.belt.pos,s.base),turn=clamp(angleWrap(Math.atan2(d[0],d[2])-s.heading),-1.1,1.1);p=groundPose(s.base,localBodyQ(s.heading+turn*a,.035*Math.sin(t*35)*a,-.10*a),null,localDirs('brace'));crownNeckPose(p,qmul(qaxis(Y,turn*.25*a),qaxis(X,-.18*a)))
  }
- if(p){if(t<.15&&s.kind!=='belt'&&s.kind!=='box')p=blendPose(s.initial,p,smooth(t/.15),true);crownNeckPose(p,crownNeckLocal(p));if(s.kind==='hat'){p=meshGround(steadyArms(p));if(s.hatPose){const h=headAttachment(p,s.kindHat);s.hatPose.p=add(h.p,rot(h.q,[0,curve([[0,0],[.62,0],[.77,.28],[.88,.38],[1,.38]],t),0]));s.hatPose.q=h.q;}setCurrent(p)}else setCurrent(steadyArms(keepAboveGround(p)))}
+ if(p){if(t<.15&&s.kind!=='belt'&&s.kind!=='box')p=blendPose(s.initial,p,smooth(t/.15),true);crownNeckPose(p,crownNeckLocal(p));if(s.kind==='hat'){const hands=sides.map(side=>p.rot[side+'Hand'].slice());steadyArms(p);const grip=smooth((t-.10)/.06)*smooth((.94-t)/.10);sides.forEach((side,i)=>{p.rot[side+'Hand']=qblend(p.rot[side+'Hand'],hands[i],grip)});p=meshGround(p);if(s.hatPose){const h=headAttachment(p,s.kindHat);s.hatPose.p=add(h.p,rot(h.q,[0,curve([[0,0],[.62,0],[.77,.115],[.88,.115],[1,.115]],t),0]));s.hatPose.q=h.q;}setCurrent(p)}else setCurrent(steadyArms(keepAboveGround(p)))}
  if(t>=1){
   const kind=s.kind;interruptLobbyStunt();lastInteraction=clock;nextIdleAt=clock+2;
   if(kind==='belt'){if(s.box){startLobbyStunt('box',{force:true});lobby.nervousQueued=true;if(s.spilled)lobby.avalancheQueued=true}else{beginRag(current,null,null,[.1,-.15,.35]);lobby.nervousQueued=true}}
@@ -7640,7 +7759,7 @@ function updateLobbyGags(){
  if(lobby.nervousQueued){lobby.nervousQueued=false;startLobbyStunt('nervous');return}
  lobby.wipeQueued=false;
 }
-function drawWearable(){const s=lobby.stunt;if(s?.hatPose){const a=s.hatPose;if(s.kindHat==='box'){const z=stations.box.size;drawWorkModelQ('box',add(a.p,rot(a.q,[0,.25404966*z,0])),qmul(a.q,qaxis(X,Math.PI)),[z,z,z]);}else drawWorkModelQ('wear-'+s.kindHat,a.p,a.q,[1,1,1])}}
+function drawWearable(){const s=lobby.stunt;if(s?.hatPose){const a=s.hatPose;if(s.kindHat==='box'){const scale=wearableBoxScale();drawWorkModelQ('box',wearableBoxTop(a,scale),qmul(a.q,qaxis(X,Math.PI)),scale);}else drawWorkModelQ('wear-'+s.kindHat,a.p,a.q,[1,1,1])}}
 // Pinch the short edge of the note. Its center is OUTSIDE the hand,
 // rather than at the wrist or finger midpoint. The note follows the
 // actual articulated index fingertip and the glove's palm plane.
