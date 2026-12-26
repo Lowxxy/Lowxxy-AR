@@ -2915,7 +2915,7 @@ function initTheatre(){
   for(let i=0;i<steps;i++){const t=i*Math.PI*2/steps,t2=(i+1)*Math.PI*2/steps,shadeK=.58+.42*(.5+.5*Math.sin(t+.9));quad(at(a,t),at(a,t2),at(b,t2),at(b,t),shade(col,shadeK));tri(a,at(a,t2),at(a,t),shade(col,.60));tri(b,at(b,t),at(b,t2),lens?light:shade(col,.90),lens?5:0,[[.5,.5],[.5+.5*Math.cos(t),.5+.5*Math.sin(t)],[.5+.5*Math.cos(t2),.5+.5*Math.sin(t2)]]);}
  }
  // True circular architectural shell. The viewing-side arc is cut away in the shader.
- const R=7.15,cz=-.55,roof=6.25;
+ const R=7.15,cz=-.55,roof=24;
  const arc=(a,r,y)=>[Math.sin(a)*r,y,cz-Math.cos(a)*r];
  function arcBand(a0,a1,r,y0,y1,col,kind=0,n=48){
   for(let i=0;i<n;i++){const a=a0+(a1-a0)*i/n,b=a0+(a1-a0)*(i+1)/n;quad(arc(a,r,y0),arc(b,r,y0),arc(b,r,y1),arc(a,r,y1),col,kind);}
@@ -2924,7 +2924,9 @@ function initTheatre(){
   for(let i=0;i<n;i++){const a=a0+(a1-a0)*i/n,b=a0+(a1-a0)*(i+1)/n;quad(arc(a,r0,y),arc(b,r0,y),arc(b,r1,y),arc(a,r1,y),col,7);}
  }
  shellMode=true;
- arcBand(-Math.PI,Math.PI,R,0,roof,C(38,29,28),0,96);
+ arcBand(-Math.PI,Math.PI,R,0,6.25,C(38,29,28),0,96);
+ // Full-height dark studio enclosure: upper walls continue beyond the widest camera view.
+ arcBand(-Math.PI,Math.PI,R,6.25,roof,C(34,26,25),0,96);
  arcBand(-Math.PI,Math.PI,R-.075,.12,1.12,C(29,25,25),0,96);
  arcBand(-Math.PI,Math.PI,R-.09,.06,.14,gold,8,96);
  arcBand(-Math.PI,Math.PI,R-.10,1.10,1.18,gold,8,96);
@@ -3975,7 +3977,10 @@ function initGround(){
  float center=length(p-vec2(0.,-.55));float halo=exp(-center*center*.58);
  // Circular outer aisle, with two slim brass borders; same collision plane.
  float aisle=smoothstep(3.55,3.8,center);base=mix(base,base*vec3(.86,.79,.71),aisle*.46);
- // Single gold play-area ring; no other decorative concentric stripes.
+ // One broad outer brass arch, set into the floor around the peripheral aisle.
+ float perimeterDist=abs(center-5.25);
+ float perimeter=1.-smoothstep(.033,.070,perimeterDist);
+ base=mix(base,vec3(.49,.34,.17),perimeter*.83);
  float rearWash=oval(p,vec2(-3.8,-3.0),vec2(1.5,1.7))+oval(p,vec2(3.8,-3.0),vec2(1.5,1.7));
  base+=vec3(.060,.037,.016)*min(1.,rearWash);
  base+=vec3(.095,.065,.031)*halo;
@@ -4140,7 +4145,7 @@ function highfivePoint(){if(!current||!cam||!sharedPersonalityActive()||mode!=='
 function drawHighfive(){const pt=highfivePoint();if(!pt){if(highfiveRing)highfiveRing.hidden=true;return;}if(!highfiveRing){highfiveRing=document.createElement('div');highfiveRing.setAttribute('aria-hidden','true');highfiveRing.style.cssText='position:absolute;pointer-events:none;z-index:10;border:3px solid #d9f4ff;border-radius:50%;box-shadow:0 0 12px #57baff,inset 0 0 8px #57baff;transform:translate(-50%,-50%)';stage.appendChild(highfiveRing);}const a=.5+.5*Math.sin(clock*6),r=46+12*a;highfiveRing.hidden=false;Object.assign(highfiveRing.style,{left:pt[0]+'px',top:pt[1]+'px',width:r+'px',height:r+'px',opacity:String(.65+.35*a)});}
 function hitHighfive(e){const pt=highfivePoint();if(!pt)return false;const r=canvas.getBoundingClientRect();if(Math.hypot(e.clientX-r.left-pt[0],e.clientY-r.top-pt[1])>34)return false;e.preventDefault();lastInteraction=clock;mood='happy';annoyance=0;stopPersonality(true);startGesture('highfiveClap');if(highfiveRing)highfiveRing.hidden=true;return true;}
 function draw(){
- if(!current)return;drawHighfive();drawPolishSleep();updateSkin(current);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);let theatrePoseUploaded=false;if(theatreActive()){drawTheatre(camMatrix,false);theatrePoseUploaded=drawTheatreReflection();}drawWorkshopBase();
+ if(!current)return;drawHighfive();drawPolishSleep();updateSkin(current);if(theatreActive())gl.clearColor(.035,.027,.024,1);else gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);let theatrePoseUploaded=false;if(theatreActive()){drawTheatre(camMatrix,false);theatrePoseUploaded=drawTheatreReflection();}drawWorkshopBase();
  gl.useProgram(groundProgram);bindRenderMesh(groundVAO);gl.enable(gl.BLEND);if(worldCameraActive&&!workshopActive())gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);else gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.uniformMatrix4fv(groundProgram.camera,false,camMatrix);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,groundProgram.logoTexture);gl.uniform1i(groundProgram.floorLogo,0);const bx=workshopActive()?boxPosition():[0,0,0];gl.uniform2f(groundProgram.boxXZ,bx[0],bx[2]);gl.uniform1f(groundProgram.boxGlow,fullBoxGlowRadius());gl.uniform1f(groundProgram.workshop,workshopActive()?1:0);gl.uniform1f(groundProgram.theatre,theatreActive()?1:0);gl.uniform1f(groundProgram.stageTick,clock);gl.uniform3fv(groundProgram.stageEye,cam.eye);gl.uniform1f(groundProgram.liveWorld,worldCameraActive&&!workshopActive()?1:0);let shadowVisibility=1;if(worldPortal){const a=performance.now()-worldPortal.at;if(worldPortal.phase==='dive')shadowVisibility=1-smooth(clamp(a/220,0,1));else if(worldPortal.phase==='leave')shadowVisibility=1-smooth(clamp(a/250,0,1));else if(worldPortal.phase==='loading')shadowVisibility=0;else if(worldPortal.phase==='drop')shadowVisibility=smooth(clamp((a-400)/250,0,1));}else if(playgroundIntro)shadowVisibility=smooth(clamp((introPhase(performance.now()-playgroundIntro.at)-.32)/.32,0,1));gl.uniform1f(groundProgram.shadowVisibility,shadowVisibility);gl.uniform3f(groundProgram.shadow,root[0],Math.max(0,root[1]-baseY),root[2]);gl.drawArrays(gl.TRIANGLES,0,6);gl.disable(gl.BLEND);
  if(!painting){drawWorkshop();drawFreeShirts();}else{const ring=W('#bounce-ring');if(ring)ring.hidden=true;}
  if(worldPortal?.phase==='loading'||(playgroundIntro&&introPhase(performance.now()-playgroundIntro.at)<.075)||(lobbyActive()&&lobby.insideBox&&!painting)){updateWorkshopFX();return}
