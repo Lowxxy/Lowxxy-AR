@@ -4235,7 +4235,7 @@ const FROG_DEALS=[
 ];
 const ROB_COOLDOWN=30,ROYAL_SHIRT_COOLDOWN=45,MISS_LIMIT=10,BEST_SCORE_KEY='lowxxy_workshop_best_v1';
 const questOfferDuration=()=>35+Math.random()*15,dealOfferDuration=()=>28+Math.random()*17;
-const QUEST_TASK_DURATION=100,QUEST_COOLDOWN=14;
+const QUEST_TASK_DURATION=30,QUEST_COOLDOWN=14;
 function randomOther(n,previous=-1){return previous>=0&&previous<n?(previous+1+Math.floor(Math.random()*(n-1)))%n:Math.floor(Math.random()*n)}
 function royalShirtPrice(){return Math.min(35,5+2*Math.floor(work.served/5))}
 function royalShirtsReady(){return !!practice||work.shirtCooldown<=0}
@@ -4248,7 +4248,7 @@ function royalQuestReward(q){return '+$'+q.reward+(q.bonus?' + '+q.bonus+' shirt
 function currentRoyalDeal(){return FROG_DEALS[work.dealIndex%FROG_DEALS.length]}
 function questOfferReady(){return !!practice||(!work.questActive&&work.elapsed>=work.questReadyAt&&work.elapsed<work.questOfferUntil)}
 function dealOfferReady(){return work.robCooldown<=0&&(!!practice||work.elapsed<work.dealOfferUntil)}
-function rollRoyalQuest(){work.questIndex=randomOther(quests.length,work.questIndex);work.questActive=false;work.questMotion=null;work.questReadyAt=0;work.questOfferUntil=work.elapsed+questOfferDuration()}
+function rollRoyalQuest(){work.questIndex=randomOther(quests.length,work.questIndex);work.questActive=true;work.questMotion=null;work.questReadyAt=0;work.questOfferUntil=work.elapsed+QUEST_TASK_DURATION}
 function rollRoyalDeal(){work.dealIndex=randomOther(FROG_DEALS.length,work.dealIndex);work.dealOfferUntil=work.elapsed+dealOfferDuration()}
 function updateRoyalOffers(){
  if(practice||!workRunning())return false;
@@ -4256,17 +4256,14 @@ function updateRoyalOffers(){
  if((work.questReadyAt>0&&work.elapsed>=work.questReadyAt)||(!work.questReadyAt&&work.elapsed>=work.questOfferUntil)){
   rollRoyalQuest();changed=true;
  }
+ if(!work.questActive&&!work.questReadyAt){work.questActive=true;work.questMotion=null;work.questOfferUntil=work.elapsed+QUEST_TASK_DURATION;changed=true}
  if(work.robCooldown<=0&&work.elapsed>=work.dealOfferUntil){rollRoyalDeal();changed=true}
  if(changed){workSave();if(work.panel==='King Hubris')showFrog();renderHUD(true)}
  return changed;
 }
 function acceptRoyalQuest(){
  if(!workRunning())return false;
- if(!work.questActive){
-  if(!questOfferReady()){announce('King Hubris has no active offer. Wait for the next one!');return false}
-  work.questActive=true;work.questMotion=null;work.questOfferUntil=work.elapsed+QUEST_TASK_DURATION;
- }
- workSave();closeWorkPanel();announce('Quest: '+currentRoyalQuest().name);renderHUD(true);return true;
+ closeWorkPanel();return true;
 }
 function buyRoyalShirts(){
  if(!workRunning())return false;
@@ -4295,7 +4292,7 @@ function tickSlowTime(){
  if(!practice){for(const o of work.orders)o.deadline+=extra;work.nextOrderAt+=extra}
  work.slowTime=Math.max(0,work.slowTime-slowed);syncSlowTimeVisual();
 }
-function freshRun(best=0){return {ended:false,finalCash:null,bestCash:best,cash:24,stock:3,box:0,served:0,missed:0,robbed:0,robCooldown:0,belt:true,beltTime:0,beltItems:[],beltProduced:0,beltRest:0,beltLevel:0,boxLevel:0,doubleShirts:false,beltBoost:0,elapsed:0,lastAutosave:clock,boxDrag:null,boxFlight:null,boxReturn:null,boxBurst:[],boxClickUntil:0,orders:[],order:null,prepared:null,nextOrderAt:clock,coins:[],coinDrag:null,pickupPose:null,nextCrownAt:clock+firstCrownDelay(),nextClockAt:clock+firstClockDelay(),slowTime:0,serial:0,questIndex:randomOther(quests.length),questActive:false,questDone:0,questMotion:null,questReadyAt:0,questOfferUntil:questOfferDuration(),dealIndex:randomOther(FROG_DEALS.length),dealOfferUntil:dealOfferDuration(),shirtBuys:0,shirtCooldown:0,trampRest:0,jump:null,lastTramp:-99,panel:null,selectedColor:0,selectedPrint:0,toastUntil:0,pending:null,lastRoot:null,lastY:0,wobble:{},lastHUD:-99}}
+function freshRun(best=0){return {ended:false,finalCash:null,bestCash:best,cash:24,stock:3,box:0,served:0,missed:0,robbed:0,robCooldown:0,belt:true,beltTime:0,beltItems:[],beltProduced:0,beltRest:0,beltLevel:0,boxLevel:0,doubleShirts:false,beltBoost:0,elapsed:0,lastAutosave:clock,boxDrag:null,boxFlight:null,boxReturn:null,boxBurst:[],boxClickUntil:0,orders:[],order:null,prepared:null,nextOrderAt:clock,coins:[],coinDrag:null,pickupPose:null,nextCrownAt:clock+firstCrownDelay(),nextClockAt:clock+firstClockDelay(),slowTime:0,serial:0,questIndex:randomOther(quests.length),questActive:true,questDone:0,questMotion:null,questReadyAt:0,questOfferUntil:QUEST_TASK_DURATION,dealIndex:randomOther(FROG_DEALS.length),dealOfferUntil:dealOfferDuration(),shirtBuys:0,shirtCooldown:0,trampRest:0,jump:null,lastTramp:-99,panel:null,selectedColor:0,selectedPrint:0,toastUntil:0,pending:null,lastRoot:null,lastY:0,wobble:{},lastHUD:-99}}
 let work=freshRun();
 function workshopActive(){return workEnabled}
 function workRunning(){return workEnabled&&(shiftActive||!!practice)&&!work.ended}
@@ -4351,6 +4348,7 @@ function workRead(){
    if(!work.questActive)work.questIndex=randomOther(quests.length);
    work.questOfferUntil=work.elapsed+(work.questActive?QUEST_TASK_DURATION:questOfferDuration());
   }
+  if(!work.questActive&&!work.questReadyAt){work.questActive=true;work.questOfferUntil=work.elapsed+QUEST_TASK_DURATION;}
   if(Number.isInteger(saved.dealIndex)&&saved.dealIndex>=0&&saved.dealIndex<FROG_DEALS.length&&Number.isFinite(saved.dealOfferUntil)){
    work.dealIndex=saved.dealIndex;work.dealOfferUntil=clamp(saved.dealOfferUntil,0,work.elapsed+45);
   }else work.dealOfferUntil=work.robCooldown>0?0:work.elapsed+dealOfferDuration();
@@ -4870,7 +4868,7 @@ function renderOrderCards(){
 }
 function frogSpeech(){
  const q=currentRoyalQuest(),d=currentRoyalDeal();
- if(work.questActive)return q.name+' '+royalQuestReward(q);
+ if(work.questActive&&Math.floor(work.elapsed/8)%3===0)return q.name+' '+royalQuestReward(q);
  const phase=Math.floor(work.elapsed/8)%3;
  if(phase===1&&work.order){
   if(work.robCooldown>0)return 'Ribbit! Next deal in '+Math.ceil(work.robCooldown)+'s.';
@@ -4882,7 +4880,7 @@ function frogSpeech(){
 }
 function updateHubrisBubble(){
  const el=W('#frog-bubble'),line=frogSpeech(),period=Math.floor(work.elapsed/19),now=work.elapsed;
- const show=workRunning()&&!work.panel&&!practice&&(work.questActive||((period>0||now>6)&&(now%19)<4.3));
+ const show=workRunning()&&!work.panel&&!practice&&((work.questActive&&Math.floor(now/8)%3===0)||((period>0||now>6)&&(now%19)<4.3));
  el.textContent=line;el.classList.toggle('speaking',!!show);el.setAttribute('aria-hidden',String(!show));el.tabIndex=show?0:-1;
 }
 let discovered=null,discoveryUntil=0,discoveryNext=0;
@@ -5025,7 +5023,7 @@ function royalDealDisabled(d,o){
 function questClockText(){
  if(practice)return 'Practice challenge';
  if(work.questReadyAt>work.elapsed)return 'New challenge in '+Math.ceil(work.questReadyAt-work.elapsed)+'s';
- return work.questActive?'Accepted · '+Math.max(0,Math.ceil(work.questOfferUntil-work.elapsed))+'s left':'New offer in '+Math.max(0,Math.ceil(work.questOfferUntil-work.elapsed))+'s';
+ return work.questActive?'Active · '+Math.max(0,Math.ceil(work.questOfferUntil-work.elapsed))+'s left':'New offer in '+Math.max(0,Math.ceil(work.questOfferUntil-work.elapsed))+'s';
 }
 function dealClockText(){
  if(practice)return 'Practice deal';
@@ -5037,7 +5035,7 @@ function showFrog(){
  if(practice&&!['rob','quest','royaldeals'].includes(practiceStep())){announce('Follow the glowing tutorial target.');return}
  const scroll=W('#panel-content').closest?.('.work-card'),scrollTop=work.panel==='King Hubris'?(scroll?.scrollTop||0):0;
  const q=currentRoyalQuest(),d=currentRoyalDeal(),o=syncOrder(),price=royalShirtPrice(),questWaiting=work.questReadyAt>work.elapsed&&!practice;
- const quest=questWaiting?'<div class="quest-card"><label>Royal challenge</label><strong>“Now THAT was entertaining!”</strong><small id="royal-quest-timer">'+questClockText()+'</small></div>':'<div class="quest-card"><label>Royal challenge</label><small id="royal-quest-timer">'+questClockText()+'</small><strong>“'+q.name+'”</strong><p>'+q.detail+'</p><button class="work-primary" id="royal-quest-button" data-work="quest">'+(work.questActive?'Return to workshop':'Accept '+royalQuestReward(q))+'</button></div>';
+ const quest=questWaiting?'<div class="quest-card"><label>Royal challenge</label><strong>“Now THAT was entertaining!”</strong><small id="royal-quest-timer">'+questClockText()+'</small></div>':'<div class="quest-card"><label>Royal challenge</label><small id="royal-quest-timer">'+questClockText()+'</small><strong>“'+q.name+'”</strong><p>'+q.detail+' · '+royalQuestReward(q)+'</p><button class="work-primary" id="royal-quest-button" data-work="quest">'+('Return to workshop')+'</button></div>';
  let deal='';
  if(work.robCooldown>0&&!practice){
   deal='<div class="frog-scheme"><div><strong>“My royal business needs a moment!”</strong><small id="royal-deal-timer">'+dealClockText()+'</small></div></div>';
@@ -5171,7 +5169,7 @@ const PRACTICE_GUIDE=[
  {id:'upgrade',speaker:'LOWXXY',title:'Make the machine faster!',text:'Tap the conveyor and buy Speed I with our practice cash. You can also buy bigger boxes, double shirts and temporary Overdrive.'},
  {id:'rob',speaker:'King Hubris',title:'Let me handle this customer!',text:'Tap my portrait or side screen, then choose my $10 robbery deal. I’ll take their payment, skip the order and leave your missed count alone. Ribbit!'},
  {id:'royaldeals',speaker:'King Hubris',title:'Everything has a price!',text:'Three shirts start at $5, and the price rises $2 every five happy customers. I restock every 45 seconds! My shady deals rotate: stall, raise the payout, or rob. Try a deal or buy a bundle!'},
- {id:'quest',speaker:'King Hubris',title:'Tap his tiny crown!',text:'Tap my portrait or side screen and accept my royal challenge. I pick a new one at random if you ignore it. Finish before time runs out for cash. Harder challenges can also earn blank shirts!'},
+ {id:'quest',speaker:'King Hubris',title:'Tap his tiny crown!',text:'My royal challenges start automatically. Tap LOWXXY’s crown to complete this one! Finish before time runs out for cash. Harder challenges can also earn blank shirts!'},
  {id:'dual',speaker:'LOWXXY',title:'Two hands are better than one!',text:'Zoom in to see my shoes, then grab one foot at a time with two separate grips. Pull them apart to practice the splits!'},
  {id:'done',speaker:'LOWXXY',title:'You’re ready, pal!',text:'Make matching shirts, earn cash, and don’t miss 10 customers! Rub, tap, lift or toss me anytime. Watch for rare golden crowns that forgive a missed customer. Use Free Play or Quit for a break. In Free Play, draw shirts and swipe them at me, or paint my body. I might even pick up a shirt to admire it! Your real shift is safe.'}
 ];
@@ -5269,7 +5267,7 @@ function setPracticeStep(index){
  else if(step==='upgrade'){work.cash=Math.max(work.cash,100);work.beltLevel=0}
  else if(step==='rob'){work.orders=[];work.order=null;samplePracticeOrder();work.cash=Math.max(work.cash,20);work.robCooldown=0;work.dealIndex=0;work.prepared=null}
  else if(step==='royaldeals'){samplePracticeOrder();work.cash=Math.max(work.cash,30);work.robCooldown=0;work.dealIndex=1}
- else if(step==='quest'){work.questIndex=0;work.questActive=false;work.questMotion=null;work.questReadyAt=0;resetPracticePose()}
+ else if(step==='quest'){work.questIndex=0;work.questActive=true;work.questMotion=null;work.questReadyAt=0;resetPracticePose()}
  else if(step==='done'){work.questActive=false}
  updatePracticeCoach();renderHUD(true);
 }
