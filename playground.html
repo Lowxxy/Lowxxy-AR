@@ -5302,7 +5302,7 @@ function renderOrderCards(){
   const pic=W('#order-pic-'+i),source=workAssets.prints[o.print];if(pic.getAttribute?.('src')!==source)pic.src=source;
   const left=Math.max(0,o.deadline-clock);W('#order-name-'+i).textContent=printNames[o.print];W('#order-color-'+i).textContent=colors[o.color][0];
   W('#order-pay-'+i).textContent=work.prepared?.order===o.id?'Ready':('$'+o.pay);
-  W('#order-time-'+i).textContent=practice?'Practice':Math.ceil(left)+'s';const meter=W('#order-meter-'+i);meter.style.width=(practice?100:100*clamp(left/o.duration,0,1))+'%';meter.classList.toggle('urgent',!practice&&left<15);b.classList.toggle('urgent-order',!practice&&left<15);b.setAttribute('aria-label',printNames[o.print]+', '+colors[o.color][0]+', $'+o.pay+', '+(practice?'practice':Math.ceil(left)+' seconds left'));popOrderFromBooth(b,o);
+  W('#order-time-'+i).textContent=practice?'Practice':Math.ceil(left)+'s';const meter=W('#order-meter-'+i);meter.style.width=(practice?100:100*clamp(left/o.duration,0,1))+'%';meter.classList.toggle('urgent',!practice&&left<15);b.classList.toggle('urgent-order',!practice&&left<15);b.setAttribute('aria-label',printNames[o.print]+', '+colors[o.color][0]+', $'+o.pay+', '+(practice?'practice':Math.ceil(left)+' seconds left'));o.popPending=false;
  }
 }
 function frogSpeech(){
@@ -7135,38 +7135,13 @@ function updateStationGuidance(){
  full.hidden=true; // Retired screen-space ellipse; shader now paints the actual ring.
  if(!halo.hidden){const b=stationScreenBox(id),pad=4;halo.style.left=(b[0]-pad)+'px';halo.style.top=(b[1]-pad)+'px';halo.style.width=(b[2]-b[0]+pad*2)+'px';halo.style.height=(b[3]-b[1]+pad*2)+'px'}
 }
-const orderVisibilityMeasure=document.createElement('canvas').getContext('2d');
 function positionBoothUI(topEdge,bottomEdge){
  const area=W('.work-top'),queue=W('#order-strip'),w=canvas.clientWidth,h=canvas.clientHeight;
  if(!area||!cam)return;
- // V158: only the actual design name and color determine fallback visibility.
- // Use the canvas viewport, not HUD insets (which can change when bubbles appear).
- const piece=theatreScreenPiece(),missing=[];
- if(piece){
-  const f=piece.face,pose=sceneryPose(piece),m=orderVisibilityMeasure;
-  const cr=gameRect(canvas),bubble=W('#frog-bubble'),br=bubble?.classList.contains('speaking')?bubble.getBoundingClientRect():null;
-  const clipped=(text,font,x,y,maxWidth)=>{
-   m.font=font;m.textAlign='left';m.textBaseline='alphabetic';
-   const t=m.measureText(text),scale=Math.min(1,maxWidth/Math.max(1,t.width));
-   const l=x-(t.actualBoundingBoxLeft||0)*scale,r=x+(t.actualBoundingBoxRight??t.width)*scale;
-   const top=y-(t.actualBoundingBoxAscent??15),bottom=y+(t.actualBoundingBoxDescent??3);
-   for(const u of [l,r])for(const v of [top,bottom]){
-    const pt=screenCorner(f,pose,(u/512-.5)*f.width,(.5-v/256)*f.height),q=project(pt);
-    if(dot(sub(pt,cam.eye),cam.forward)<=.2||q[0]<0||q[0]>w||q[1]<topEdge+4||q[1]>bottomEdge)return true;
-    if(br&&q[0]+cr.left>=br.left-5&&q[0]+cr.left<=br.right+5&&q[1]+cr.top>=br.top-5&&q[1]+cr.top<=br.bottom+5)return true;
-    const sx=q[0]+cr.left,sy=q[1]+cr.top,hit=theatreScreenHit(sx,sy,piece);
-    if(!hit)return true;
-    for(const id of Object.keys(stations))if(scoredStationDepth(id,sx,sy)<hit.t-.08)return true;
-   }
-   return false;
-  };
-  for(let i=0;i<Math.min(3,work.orders.length);i++){
-   const o=work.orders[i],y=39+i*72,age=Math.max(0,clock-(o.begin??clock)),shift=17*(1-clamp(age/.46,0,1))**3;
-   missing[i]=curtainAmount()<.94||stageScores||clipped(printNames[o.print]||'Shirt','800 21px system-ui',95,y+25+shift,245)||clipped(colors[o.color]?.[0]||'Shirt','650 17px system-ui',95,y+47+shift,260);
-  }
- }else for(let i=0;i<work.orders.length;i++)missing[i]=true;
+ // V228: order cards are always docked above the lower controls while playing.
+ // Keep all active orders visible, independent of the stage board and camera.
  const count=Math.min(3,work.orders.length);
- const show=workRunning()&&count>0&&missing.some(Boolean)&&!work.panel;
+ const show=workRunning()&&count>0&&!work.panel;
  for(let i=0;i<3;i++)W('#order-slot-'+i).hidden=!show||i>=count;
  queue.hidden=!show;queue.style.gridTemplateColumns='repeat('+Math.max(1,count)+', minmax(0,1fr))';
  area.hidden=!show;
