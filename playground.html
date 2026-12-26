@@ -3138,7 +3138,7 @@ function initTheatre(){
  });
  // Large wall-mounted cast-iron drive train behind the production area.
  alcove(1.53,6.76,()=>{
-  placed(0,1.72,0,0,()=>{
+  placed(0,3.15,0,0,()=>{
   const iron=C(61,56,49),bronze=C(167,116,53),edge=C(108,79,39),plate=C(40,38,35);
   // Recessed support plate, mounting brackets, and bolt heads.
   box(.05,2.28,-.01,2.70,1.96,.12,plate);
@@ -3352,7 +3352,7 @@ function initTheatre(){
  }
  // Continuous curved black velvet lining, reaching the stage deck and both wings.
  for(let i=0;i<128;i++){
-  const a=-1.02+2.04*i/128,b=-1.02+2.04*(i+1)/128;
+  const a=-.90+1.80*i/128,b=-.90+1.80*(i+1)/128;
   const pt=(t,y)=>{const r=6.94+.055*Math.cos(t*92);return [Math.sin(t)*r,y,-.55-Math.cos(t)*r];};
   quad(pt(a,.265),pt(b,.265),pt(b,6.02),pt(a,6.02),C(5,4,5),1);
  }
@@ -3362,9 +3362,9 @@ function initTheatre(){
  // Enlarged recessed wing: the stage itself supports the whole walk.
  // No partition, masking curtain or extra raised slab near Hubris.
  const wingBlack=C(3,3,4);
- box(4.85,2.95,-7.44,2.30,5.34,.08,wingBlack);
- box(6.02,2.95,-6.47,.08,5.34,1.94,wingBlack);
- box(4.85,3.05,-6.47,2.30,.13,1.94,wingBlack);
+ box(4.63,2.95,-7.44,1.86,5.34,.08,wingBlack);
+ box(5.56,2.95,-6.47,.08,5.34,1.94,wingBlack);
+ box(4.63,3.05,-6.47,1.86,.13,1.94,wingBlack);
  for(const side of [-1,1]){
   // Clear the moving velvet: no rigid tieback bars or tassels through its folds.
   box(side*5.76,2.80,-5.69,.13,5.36,.20,trim);
