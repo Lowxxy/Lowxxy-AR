@@ -4275,19 +4275,20 @@ function updateCamera(aspect){
  }
  const physicsDistance=d,physicsAimY=aimY;
 
- if(inWork){d*=.90-.08*sideFit-.15*portrait; if(portrait>0){centerY=clamp(centerY-.065*portrait,.31,.68);} viewData=view();}
+ // V227: give the full workshop a little extra breathing room, including at diagonal angles.
+ if(inWork){d*=1.12*(.90-.08*sideFit-.15*portrait); focusZ=WORK_HOME_Z; if(portrait>0){centerY=clamp(centerY-.065*portrait,.31,.68);} viewData=view();}
  workOverviewCam=inWork?{aspect,tan,d,aimY,...viewData,centerY}:null;
  if(inWork&&workZoom>0&&!painting){
   const h=canvas.clientHeight||1,[top,bottom]=hudInsets(),safeHeight=Math.max(h*.38,bottom-top-22);
   // A moderate close-up: the full character, with space above the crown
   // and below the shoes, even on a short screen with the workshop HUD.
-  const near=Math.min(d,Math.max(lobbyActive()?3.18:3.55,((lobbyActive()?.94:1.01)-portrait*(lobbyActive()?.22:.15))/(aspect*tan),(lobbyActive()?1.24:1.43)/(2*tan*safeHeight/h))),z=workZoom,follow=smooth(Math.min(1,z*2.5));
-  d=d*Math.pow(near/d,z);aimY=.83+((lobbyActive()?.69:.67)-.83)*z;pitch=cameraElev+sidePitch*(1-(lobbyActive()?1:.84)*z)-.045*portrait*sideFit*z;
-  focusX=workZoomFocus[0]*follow;focusZ=workZoomFocus[1]*follow;
-  // Keep LOWXXY nearer the lower controls on portrait displays, but
-  // reserve enough room for the full shoes and crown before moving down.
-  const desired=(top+bottom)*.5/h+portrait*.105;
-  centerY=centerY+(desired-centerY)*z;viewData=view();
+  const near=Math.min(d,Math.max(lobbyActive()?3.18:3.55,((lobbyActive()?.94:1.01)-portrait*(lobbyActive()?.22:.15))/(aspect*tan),(lobbyActive()?1.24:1.43)/(2*tan*safeHeight/h))),z=workZoom,follow=smooth(Math.min(1,z*5));
+  d=d*Math.pow(near/d,z);aimY=.83+(.60-.83)*follow;pitch=cameraElev+sidePitch*(1-(lobbyActive()?1:.84)*z)-.045*portrait*sideFit*z;
+  // Preserve the same home-aligned center at both ends of the zoom; follow
+  // LOWXXY smoothly as the overview gives way to the character close-up.
+  focusX=workZoomFocus[0]*follow;focusZ=WORK_HOME_Z+(workZoomFocus[1]-WORK_HOME_Z)*follow;
+  const desired=(top+bottom)*.5/h;
+  centerY=centerY+(desired-centerY)*follow;viewData=view();
   if(portrait>.01){
    const lo=[focusX-.55,0,focusZ-.40],hi=[focusX+.55,1.25,focusZ+.40];
    let ymin=1,ymax=-1;for(const x of [lo[0],hi[0]])for(const y of [lo[1],hi[1]])for(const zz of [lo[2],hi[2]]){const r=sub([x,y,zz],viewData.eye),dep=Math.max(.1,dot(r,viewData.forward)),v=-dot(r,viewData.up)/(dep*tan)*.5;ymin=Math.min(ymin,v);ymax=Math.max(ymax,v);}
@@ -4329,10 +4330,9 @@ function updateCamera(aspect){
   if(playgroundIntro){d=portalBaseDistance+(d-portalBaseDistance)*(1-settle);viewData=view();}
   if(worldPortal){const target=d;const old=worldPortal.cameraDistance??cam?.d??target;d=old+(target-old)*(1-Math.exp(-Math.max(.001,worldPortal.cameraDt??.016)*5));worldPortal.cameraDistance=d;viewData=view();}
  }
- if(inWork&&workZoom>0&&!painting&&!worldPortal&&!playgroundIntro){
-  const e=viewData.eye,rad=[e[0],e[2]+.55],r=Math.hypot(...rad),rear=Math.max(smooth(clamp((-rad[1]/Math.max(r,.001)-.35)/.55,0,1)),smooth(clamp((-rad[1]/Math.max(r,.001)-.54)/.13,0,1))),limit=7.15*(.86+.40*rear)-.85;
-  if(r>limit){const eye=[rad[0]*limit/r,e[1],rad[1]*limit/r-.55],forward=norm(sub([focusX,aimY,focusZ],eye)),right=norm(cross(forward,Y)),up=norm(cross(right,forward));viewData={eye,forward,right,up};}
- }
+ // The shell shader cuts away near-side walls as the camera approaches.
+ // Do not clamp the camera radius at nonzero zoom: that created a sudden
+ // sideways/vertical jump as soon as a pinch or wheel gesture started.
  const {eye,forward,right,up}=viewData;
  cam={aspect,tan,d,aimY,physicsAimY,eye,forward,right,up,centerY};halfY=physicsDistance*tan;halfX=halfY*aspect;
  const v=new Float32Array([right[0],up[0],-forward[0],0,right[1],up[1],-forward[1],0,right[2],up[2],-forward[2],0,-dot(right,eye),-dot(up,eye),dot(forward,eye),1]);
@@ -4343,7 +4343,7 @@ function canWorkshopZoom(){return ready&&cam&&(workRunning()||lobbyActive())&&!l
 function setWorkshopZoom(value){
  if(!canWorkshopZoom()||!Number.isFinite(value))return false;
  const z=clamp(value,0,1);if(z===workZoom)return false;
- if(workZoom===0)workZoomFocus=[root[0],root[2]];
+ workZoomFocus=[root[0],root[2]];
  workZoom=z;updateCamera(cam.aspect);
  if(practiceStep()==='zoom'){
   if(z>=.23&&!practice.zoomed){practice.zoomed=true;updatePracticeCoach()}
