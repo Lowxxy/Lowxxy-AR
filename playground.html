@@ -2929,9 +2929,9 @@ function initTheatre(){
   for(let i=0;i<n;i++){const a=a0+(a1-a0)*i/n,b=a0+(a1-a0)*(i+1)/n;quad(arc(a,r0,y),arc(b,r0,y),arc(b,r1,y),arc(a,r1,y),col,7);}
  }
  shellMode=true;
- arcBand(-Math.PI,Math.PI,R,0,6.25,C(38,29,28),0,96);
+ arcBand(-Math.PI,Math.PI,R,0,roof,C(38,29,28),0,96);
  // Full-height dark studio enclosure: upper walls continue beyond the widest camera view.
- arcBand(-Math.PI,Math.PI,R,6.25,roof,C(38,29,28),0,96);
+ 
  arcBand(-Math.PI,Math.PI,R-.075,.12,1.12,C(29,25,25),0,96);
  arcBand(-Math.PI,Math.PI,R-.09,.06,.14,gold,8,96);
  arcBand(-Math.PI,Math.PI,R-.10,1.10,1.18,gold,8,96);
@@ -3352,9 +3352,9 @@ function initTheatre(){
  }
  // Continuous curved black velvet lining, reaching the stage deck and both wings.
  for(let i=0;i<128;i++){
-  const a=-.90+1.80*i/128,b=-.90+1.80*(i+1)/128;
+  const a=-.68+1.36*i/128,b=-.68+1.36*(i+1)/128;
   const pt=(t,y)=>{const r=6.94+.055*Math.cos(t*92);return [Math.sin(t)*r,y,-.55-Math.cos(t)*r];};
-  quad(pt(a,.265),pt(b,.265),pt(b,6.02),pt(a,6.02),C(5,4,5),1);
+  quad(pt(a,.28),pt(b,.28),pt(b,12.05),pt(a,12.05),C(5,4,5),1);
  }
  // One substantial velvet curtain per side of the stage, with broad folds and a gathered tieback.
  const leftCurtain=piece(()=>drape(-5.58,.014,-5.42,5.53,0,-1,cloth),true,'curtain');leftCurtain.anchorX=-5.58;
@@ -3362,9 +3362,9 @@ function initTheatre(){
  // Enlarged recessed wing: the stage itself supports the whole walk.
  // No partition, masking curtain or extra raised slab near Hubris.
  const wingBlack=C(3,3,4);
- box(4.63,2.95,-7.44,1.86,5.34,.08,wingBlack);
- box(5.56,2.95,-6.47,.08,5.34,1.94,wingBlack);
- box(4.63,3.05,-6.47,1.86,.13,1.94,wingBlack);
+ box(4.63,2.95,-7.44,1.70,5.34,.08,wingBlack);
+ box(5.43,2.95,-6.60,.08,5.34,1.55,wingBlack);
+ box(4.63,5.65,-6.60,1.70,.13,1.55,wingBlack);
  for(const side of [-1,1]){
   // Clear the moving velvet: no rigid tieback bars or tassels through its folds.
   box(side*5.76,2.80,-5.69,.13,5.36,.20,trim);
@@ -3373,8 +3373,8 @@ function initTheatre(){
  // Dark upper stage masking above the moving curtains.
  // Upper enclosure is provided by the curved architectural shell, not a flat stage mask.
  // Curved upper pelmet and fabric swags over the central stage.
- for(let i=0;i<84;i++){const a=-5.63+i*11.26/84,b=-5.63+(i+1)*11.26/84;const y=x=>5.34-.55*Math.abs(Math.cos(x*1.12));const z=x=>-5.01-.32*Math.pow(x/5.68,2);quad([a,y(a),z(a)],[b,y(b),z(b)],[b,5.94,z(b)],[a,5.94,z(a)],cloth,1,[[i/7,0],[(i+1)/7,0],[(i+1)/7,1],[i/7,1]]);quad([a,y(a)-.044,z(a)+.012],[b,y(b)-.044,z(b)+.012],[b,y(b)+.012,z(b)+.012],[a,y(a)+.012,z(a)+.012],gold,8);}
- for(let i=0;i<84;i++){const a=-5.63+i*11.26/84,b=-5.63+(i+1)*11.26/84;const z=x=>-5.01-.32*Math.pow(x/5.68,2);quad([a,5.94,z(a)],[b,5.94,z(b)],[b,12,z(b)],[a,12,z(a)],cloth,1,[[i/7,0],[(i+1)/7,0],[(i+1)/7,1],[i/7,1]]);}
+ for(let i=0;i<84;i++){const a=-5.58+i*11.16/84,b=-5.58+(i+1)*11.16/84;const y=x=>5.34-.55*Math.abs(Math.cos(x*1.12));const z=x=>-5.01-.32*Math.pow(x/5.68,2);quad([a,y(a),z(a)],[b,y(b),z(b)],[b,5.94,z(b)],[a,5.94,z(a)],cloth,1,[[i/7,0],[(i+1)/7,0],[(i+1)/7,1],[i/7,1]]);quad([a,y(a)-.044,z(a)+.012],[b,y(b)-.044,z(b)+.012],[b,y(b)+.012,z(b)+.012],[a,y(a)+.012,z(a)+.012],gold,8);}
+ for(let i=0;i<84;i++){const a=-5.58+i*11.16/84,b=-5.58+(i+1)*11.16/84;const z=x=>-5.01-.32*Math.pow(x/5.68,2);quad([a,5.94,z(a)],[b,5.94,z(b)],[b,12,z(b)],[a,12,z(a)],cloth,1,[[i/7,0],[(i+1)/7,0],[(i+1)/7,1],[i/7,1]]);}
  box(0,5.95,-5.18,11.28,.10,.11,gold,8);
  // Sign retained at the center, mounted on its own deep illuminated frame.
  const sy=3.31,sz=-5.91,sw=5.55,sh=2.98;
@@ -4264,7 +4264,7 @@ function updateCamera(aspect){
  }
  const physicsDistance=d,physicsAimY=aimY;
 
- if(inWork){d*=.83-.10*sideFit-.075*portrait;viewData=view();}
+ if(inWork){d*=.83-.10*sideFit-.23*portrait; if(portrait>0){centerY=clamp(centerY-.065*portrait,.31,.68);} viewData=view();}
  workOverviewCam=inWork?{aspect,tan,d,aimY,...viewData,centerY}:null;
  if(inWork&&workZoom>0&&!painting){
   const h=canvas.clientHeight||1,[top,bottom]=hudInsets(),safeHeight=Math.max(h*.38,bottom-top-22);
