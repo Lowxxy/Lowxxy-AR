@@ -2810,7 +2810,7 @@ function initTheatre(){
  void main(){
  vec3 c=color;float kind=mod(data.z,10.);
  // Remove only the near arc of the circular room. It can never hide LOWXXY or a station.
- if(data.z>9.5){vec2 radial=normalize(world.xz-vec2(0.,-.55));vec2 facing=normalize(roomEye.xz-vec2(0.,-.55));float rear=smoothstep(.35,.90,-radial.y);float wallRadius=7.15*(.86+.40*rear);if(length(roomEye.xz-vec2(0.,-.55))>wallRadius-.08 && dot(radial,facing)>.16)discard;}
+ if(data.z>9.5){vec2 radial=normalize(world.xz-vec2(0.,-.55));vec2 facing=normalize(roomEye.xz-vec2(0.,-.55));float rear=smoothstep(.35,.90,-radial.y);float wallRadius=7.15*(.86+.40*rear);if(length(roomEye.xz-vec2(0.,-.55))>wallRadius-1.05 && dot(radial,facing)>.16)discard;}
  if(kind>.15&&kind<.45){
   if(data.x>=0.&&data.x<=1.&&data.y>=0.&&data.y<=1.){
    vec3 mark=texture2D(poster,vec2(data.x,data.y*.25+.75)).rgb;
@@ -4324,14 +4324,14 @@ function updateCamera(aspect){
   if(playgroundIntro){d=portalBaseDistance+(d-portalBaseDistance)*(1-settle);viewData=view();}
   if(worldPortal){const target=d;const old=worldPortal.cameraDistance??cam?.d??target;d=old+(target-old)*(1-Math.exp(-Math.max(.001,worldPortal.cameraDt??.016)*5));worldPortal.cameraDistance=d;viewData=view();}
  }
- if(inWork&&workZoom>.15&&!painting&&!worldPortal&&!playgroundIntro){
-  const e=viewData.eye,rad=[e[0],e[2]+.55],r=Math.hypot(...rad),rear=Math.max(smooth(clamp((-rad[1]/Math.max(r,.001)-.35)/.55,0,1)),smooth(clamp((-rad[1]/Math.max(r,.001)-.54)/.13,0,1))),limit=7.15*(.86+.40*rear)-.32;
+ if(inWork&&workZoom>0&&!painting&&!worldPortal&&!playgroundIntro){
+  const e=viewData.eye,rad=[e[0],e[2]+.55],r=Math.hypot(...rad),rear=Math.max(smooth(clamp((-rad[1]/Math.max(r,.001)-.35)/.55,0,1)),smooth(clamp((-rad[1]/Math.max(r,.001)-.54)/.13,0,1))),limit=7.15*(.86+.40*rear)-.85;
   if(r>limit){const eye=[rad[0]*limit/r,e[1],rad[1]*limit/r-.55],forward=norm(sub([focusX,aimY,focusZ],eye)),right=norm(cross(forward,Y)),up=norm(cross(right,forward));viewData={eye,forward,right,up};}
  }
  const {eye,forward,right,up}=viewData;
  cam={aspect,tan,d,aimY,physicsAimY,eye,forward,right,up,centerY};halfY=physicsDistance*tan;halfX=halfY*aspect;
  const v=new Float32Array([right[0],up[0],-forward[0],0,right[1],up[1],-forward[1],0,right[2],up[2],-forward[2],0,-dot(right,eye),-dot(up,eye),dot(forward,eye),1]);
- const f=1/tan,near=.12,far=90,p=new Float32Array([f/aspect,0,0,0,0,f,0,0,0,2*centerY-1,(far+near)/(near-far),-1,0,0,2*far*near/(near-far),0]);
+ const f=1/tan,near=.045,far=90,p=new Float32Array([f/aspect,0,0,0,0,f,0,0,0,2*centerY-1,(far+near)/(near-far),-1,0,0,2*far*near/(near-far),0]);
  camMatrix=matMul(p,v);
 }
 function canWorkshopZoom(){return ready&&cam&&(workRunning()||lobbyActive())&&!lobby.drag&&!dialogOpen&&!painting&&!work.panel&&!grab&&!grab2&&!work.boxDrag&&!work.coinDrag&&!floorShirtGrab}
@@ -7166,31 +7166,9 @@ function positionBoothUI(topEdge,bottomEdge){
  queue.hidden=!show;queue.style.gridTemplateColumns='repeat('+Math.max(1,count)+', minmax(0,1fr))';
  area.hidden=!show;
  if(show){
-  const b=stationScreenBox('booth'),aw=area.offsetWidth||Math.min(w-16,work.orders.length*75),ah=area.offsetHeight||76;
-  const minX=8,maxX=Math.max(8,w-aw-8),minY=topEdge+6,maxY=Math.max(minY,bottomEdge-ah-8);
-  let left=practice?clamp((b[0]+b[2])*.5-aw*.5,minX,maxX):maxX,top=practice?clamp(b[1]-ah-8,minY,maxY):minY;
-  // V220: reserve both projected boards and Hubris dialogue on every camera frame.
-  const obstacles=[],gap=10,r=gameRect(canvas);
-  obstacles.push([b[0]-gap,b[1]-gap,b[2]+gap,b[3]+gap]);
-  const reserve=p=>{
-   if(!p?.face)return;
-   const f=p.face,pose=sceneryPose(p),pts=[];
-   for(const x of [-f.width/2-.12,f.width/2+.12])for(const y of [-f.height/2-.12,f.height/2+.12]){
-    const pt=screenCorner(f,pose,x,y);if(dot(sub(pt,cam.eye),cam.forward)<=.2)return;pts.push(project(pt));
-   }
-   obstacles.push([Math.min(...pts.map(p=>p[0]))-gap,Math.min(...pts.map(p=>p[1]))-gap,Math.max(...pts.map(p=>p[0]))+gap,Math.max(...pts.map(p=>p[1]))+gap]);
-  };
-  reserve(lxTheatre?.pieces.find(p=>p.kind==='screen'&&p.face));
-  reserve(theatreScreenPiece());
-  const bubble=W('#frog-bubble');
-  if(bubble?.classList.contains('speaking')){const br=bubble.getBoundingClientRect();if(br.width&&br.height)obstacles.push([br.left-r.left-gap,br.top-r.top-gap,br.right-r.left+gap,br.bottom-r.top+gap]);}
-  const xs=[left,minX,maxX],ys=[top,minY,maxY];
-  for(const [l,t,rr,bb] of obstacles){xs.push(l-aw,rr);ys.push(t-ah,bb);}
-  const candidates=[];
-  for(const x of xs)for(const y of ys){const px=clamp(x,minX,maxX),py=clamp(y,minY,maxY);if(!obstacles.some(([l,t,rr,bb])=>px<rr&&px+aw>l&&py<bb&&py+ah>t))candidates.push([px,py]);}
-  candidates.sort((a,b)=>Math.hypot(a[0]-left,a[1]-top)-Math.hypot(b[0]-left,b[1]-top));
-  if(candidates.length){[left,top]=candidates[0];area.style.visibility='visible';}
-  else{area.style.visibility='hidden';} // Board readability takes priority when no safe space exists.
+  const aw=area.offsetWidth||Math.min(w-16,count*75),ah=area.offsetHeight||76;
+  const left=Math.max(8,(w-aw)/2),top=Math.max(topEdge+6,bottomEdge-ah-8);
+  area.style.visibility='visible';
   for(const card of queue.children){card.orderFlight?.cancel();card.orderFlight=null;}
   area.style.left=Math.round(left)+'px';area.style.top=Math.round(top)+'px';
  }
