@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lowxxy-ar-v321-playground-v128';
+const CACHE_NAME = 'lowxxy-ar-v335-playground-v154';
 const APP_SHELL = [
   './',
   './index.html?v=313',
