@@ -7139,7 +7139,7 @@ function positionBoothUI(topEdge,bottomEdge){
  const piece=theatreScreenPiece(),missing=[];
  if(piece){
   const f=piece.face,pose=sceneryPose(piece),m=orderVisibilityMeasure;
-  const cr=gameRect(canvas),bubble=W('#frog-bubble'),br=bubble?.classList.contains('speaking')?bubble.getBoundingClientRect():null,booth=stationScreenBox('booth');
+  const cr=gameRect(canvas),bubble=W('#frog-bubble'),br=bubble?.classList.contains('speaking')?bubble.getBoundingClientRect():null;
   const clipped=(text,font,x,y,maxWidth)=>{
    m.font=font;m.textAlign='left';m.textBaseline='alphabetic';
    const t=m.measureText(text),scale=Math.min(1,maxWidth/Math.max(1,t.width));
@@ -7149,7 +7149,9 @@ function positionBoothUI(topEdge,bottomEdge){
     const pt=screenCorner(f,pose,(u/512-.5)*f.width,(.5-v/256)*f.height),q=project(pt);
     if(dot(sub(pt,cam.eye),cam.forward)<=.2||q[0]<0||q[0]>w||q[1]<topEdge+4||q[1]>bottomEdge)return true;
     if(br&&q[0]+cr.left>=br.left-5&&q[0]+cr.left<=br.right+5&&q[1]+cr.top>=br.top-5&&q[1]+cr.top<=br.bottom+5)return true;
-    if(q[0]>=booth[0]-4&&q[0]<=booth[2]+4&&q[1]>=booth[1]-4&&q[1]<=booth[3]+4)return true;
+    const sx=q[0]+cr.left,sy=q[1]+cr.top,hit=theatreScreenHit(sx,sy,piece);
+    if(!hit)return true;
+    for(const id of Object.keys(stations))if(scoredStationDepth(id,sx,sy)<hit.t-.08)return true;
    }
    return false;
   };
@@ -7166,9 +7168,10 @@ function positionBoothUI(topEdge,bottomEdge){
  if(show){
   const b=stationScreenBox('booth'),aw=area.offsetWidth||Math.min(w-16,work.orders.length*75),ah=area.offsetHeight||76;
   const minX=8,maxX=Math.max(8,w-aw-8),minY=topEdge+6,maxY=Math.max(minY,bottomEdge-ah-8);
-  let left=practice?clamp((b[0]+b[2])*.5-aw*.5,minX,maxX):clamp((w-aw)*.5,minX,maxX),top=practice?clamp(b[1]-ah-8,minY,maxY):minY;
+  let left=practice?clamp((b[0]+b[2])*.5-aw*.5,minX,maxX):maxX,top=practice?clamp(b[1]-ah-8,minY,maxY):minY;
   // V220: reserve both projected boards and Hubris dialogue on every camera frame.
   const obstacles=[],gap=10,r=gameRect(canvas);
+  obstacles.push([b[0]-gap,b[1]-gap,b[2]+gap,b[3]+gap]);
   const reserve=p=>{
    if(!p?.face)return;
    const f=p.face,pose=sceneryPose(p),pts=[];
