@@ -26,6 +26,8 @@ body.painting-character #play-shift,body.painting-character #shift-controls{disp
 #shirt-value.royal-pop,#cash-value.royal-pop{color:#ffe6a1;animation:wallet-pop .4s ease-out}
 .free-play #royal-reward-fx,.workshop-lobby #royal-reward-fx{display:none!important}
 @media(prefers-reduced-motion:reduce){#royal-reward-fx .royal-flight{display:none!important}#shirt-value.royal-pop,#cash-value.royal-pop{animation:none}}
+#coop-cart-timer{align-self:center;color:#e1bf76;font:600 11px system-ui;background:#251c14df;border:1px solid #a77b3e80;border-radius:8px;padding:3px 9px;white-space:nowrap}#coop-cart-timer[hidden]{display:none!important}#coop-room-indicator{display:none!important}
+.painting-character .work-top,.painting-character #work-layer,.painting-character #coop-pass-ring{visibility:hidden!important}
 </style><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b0b0c">
 <title>LOWXXY Playground</title>
 <!-- LOWXXY Workshop prototype V55 — original FBX workshop assets, orders, virtual economy and King Hubris -->
@@ -965,7 +967,7 @@ body:not(.free-play):not(.workshop-lobby) header #frog-bubble:before{left:-5px!i
 </style>
 <style>
 #coop-inputs{display:grid;gap:4px;text-align:left;margin:3px 0}
-#coop-inputs[hidden],#coop-pass-ring[hidden],#coop-room-indicator[hidden],#coop-host[hidden],#coop-join[hidden],#coop-leave[hidden]{display:none!important}
+#coop-inputs[hidden],#coop-pass-ring[hidden],#coop-room-indicator[hidden],#coop-host[hidden],#coop-join[hidden],#coop-leave[hidden],#coop-paint[hidden]{display:none!important}
 #coop-inputs label{font-size:11px;color:#d3b780}#coop-inputs input{width:100%;min-width:0;padding:7px 9px;background:#211c16;color:#f0dfc0;border:1px solid #8f7448;border-radius:7px;font:inherit;box-sizing:border-box}
 #coop-message{margin:2px 0;color:#e5c78d;font:600 12px system-ui;overflow-wrap:anywhere}
 #coop-pass-ring{position:absolute;border:2px solid #ffe6a1;box-shadow:0 0 10px #ffc45d,inset 0 0 5px #ffdf8c;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;z-index:6;animation:coop-pulse .9s ease-in-out infinite alternate}
@@ -1008,7 +1010,7 @@ body:not(.free-play):not(.workshop-lobby) header #frog-bubble:before{left:-5px!i
 <video id="world-camera" muted playsinline autoplay aria-hidden="true"></video>
 <div id="world-camera-notice" role="status" aria-live="polite" hidden></div>
 <div id="shadow" hidden></div><div id="grip-overlay"><div id="walk-target" hidden aria-hidden="true"><img alt="" src="data:image/png;base64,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"></div><div id="practice-ring-one" class="practice-ring" hidden></div><div id="practice-ring-two" class="practice-ring" hidden></div><div id="grip-ring-one" class="grip-ring" hidden></div><div id="grip-ring-two" class="grip-ring second" hidden></div><button id="release-grip" hidden>Release grip</button></div><canvas id="world" aria-label="LOWXXY character: tap or drag, hold two different limbs with two fingers, or double-click a limb on desktop. In the workshop, pinch empty floor or scroll to zoom" tabindex="0"></canvas>
-<div id="lobby-bubble" aria-hidden="true" hidden><svg id="lobby-shirt-icon" viewBox="0 0 32 32" width="24" height="24" aria-hidden="true"><path d="M4 9l6-4 4 3h4l4-3 6 4-3 7-4-2v13H11V14l-4 2z" fill="#f3e9d3" stroke="#ad8a50" stroke-width="1.25" stroke-linejoin="round"/></svg><span id="lobby-heart"></span></div><div id="sale-burst" hidden aria-hidden="true"></div><div id="royal-reward-fx" aria-hidden="true"><span class="royal-label" hidden></span><span class="royal-flight" hidden><span class="money-icon">$</span></span><span class="royal-flight" hidden><span class="money-icon">$</span></span><span class="royal-flight" hidden><span class="money-icon">$</span></span><span class="royal-flight" hidden><span class="shirt-icon"></span></span><span class="royal-flight" hidden><span class="shirt-icon"></span></span></div><div id="sale-coins" aria-hidden="true"><span hidden>$</span><span hidden>$</span><span hidden>$</span></div><div id="work-fx" aria-hidden="true"><span class="work-particle" hidden></span><span class="work-particle" hidden></span><span class="work-particle" hidden></span><span class="work-particle" hidden></span><span class="work-particle" hidden></span><span class="work-particle" hidden></span><span class="work-particle" hidden></span><span class="work-particle" hidden></span><span class="work-particle" hidden></span><span class="work-particle" hidden></span><span class="work-particle" hidden></span><span class="work-particle" hidden></span><span class="work-particle" hidden></span><span class="work-particle" hidden></span><span class="work-particle" hidden></span><span class="work-particle" hidden></span><span class="work-particle" hidden></span><span class="work-particle" hidden></span></div><div class="work-top"><div id="order-strip" class="order-queue" hidden aria-label="Customer orders"><button class="customer-card" id="order-slot-0" hidden aria-pressed="false"><img id="order-pic-0" alt=""><span class="customer-copy"><strong id="order-name-0"></strong><small id="order-color-0"></small></span><span class="customer-meta"><span id="order-pay-0"></span><b id="order-time-0"></b></span><span class="timer-track"><i id="order-meter-0"></i></span></button><button class="customer-card" id="order-slot-1" hidden aria-pressed="false"><img id="order-pic-1" alt=""><span class="customer-copy"><strong id="order-name-1"></strong><small id="order-color-1"></small></span><span class="customer-meta"><span id="order-pay-1"></span><b id="order-time-1"></b></span><span class="timer-track"><i id="order-meter-1"></i></span></button><button class="customer-card" id="order-slot-2" hidden aria-pressed="false"><img id="order-pic-2" alt=""><span class="customer-copy"><strong id="order-name-2"></strong><small id="order-color-2"></small></span><span class="customer-meta"><span id="order-pay-2"></span><b id="order-time-2"></b></span><span class="timer-track"><i id="order-meter-2"></i></span></button></div><div class="progress-row"><span id="quest-hint">0 waiting</span><span id="score-value">0 served</span></div></div><div id="orbit-tutorial" aria-hidden="true"><span>↔</span><strong>Drag the floor to move the camera</strong><small>Swipe left, right, up or down</small></div>
+<div id="lobby-bubble" aria-hidden="true" hidden><svg id="lobby-shirt-icon" viewBox="0 0 32 32" width="24" height="24" aria-hidden="true"><path d="M4 9l6-4 4 3h4l4-3 6 4-3 7-4-2v13H11V14l-4 2z" fill="#f3e9d3" stroke="#ad8a50" stroke-width="1.25" stroke-linejoin="round"/></svg><span id="lobby-heart"></span></div><div id="sale-burst" hidden aria-hidden="true"></div><div id="royal-reward-fx" aria-hidden="true"><span class="royal-label" hidden></span><span class="royal-flight" hidden><span class="money-icon">$</span></span><span class="royal-flight" hidden><span class="money-icon">$</span></span><span class="royal-flight" hidden><span class="money-icon">$</span></span><span class="royal-flight" hidden><span class="shirt-icon"></span></span><span class="royal-flight" hidden><span class="shirt-icon"></span></span></div><div id="sale-coins" aria-hidden="true"><span hidden>$</span><span hidden>$</span><span hidden>$</span></div><div id="work-fx" aria-hidden="true"><span class="work-particle" hidden></span><span class="work-particle" hidden></span><span class="work-particle" hidden></span><span class="work-particle" hidden></span><span class="work-particle" hidden></span><span class="work-particle" hidden></span><span class="work-particle" hidden></span><span class="work-particle" hidden></span><span class="work-particle" hidden></span><span class="work-particle" hidden></span><span class="work-particle" hidden></span><span class="work-particle" hidden></span><span class="work-particle" hidden></span><span class="work-particle" hidden></span><span class="work-particle" hidden></span><span class="work-particle" hidden></span><span class="work-particle" hidden></span><span class="work-particle" hidden></span></div><div class="work-top"><div id="order-strip" class="order-queue" hidden aria-label="Customer orders"><button class="customer-card" id="order-slot-0" hidden aria-pressed="false"><img id="order-pic-0" alt=""><span class="customer-copy"><strong id="order-name-0"></strong><small id="order-color-0"></small></span><span class="customer-meta"><span id="order-pay-0"></span><b id="order-time-0"></b></span><span class="timer-track"><i id="order-meter-0"></i></span></button><button class="customer-card" id="order-slot-1" hidden aria-pressed="false"><img id="order-pic-1" alt=""><span class="customer-copy"><strong id="order-name-1"></strong><small id="order-color-1"></small></span><span class="customer-meta"><span id="order-pay-1"></span><b id="order-time-1"></b></span><span class="timer-track"><i id="order-meter-1"></i></span></button><button class="customer-card" id="order-slot-2" hidden aria-pressed="false"><img id="order-pic-2" alt=""><span class="customer-copy"><strong id="order-name-2"></strong><small id="order-color-2"></small></span><span class="customer-meta"><span id="order-pay-2"></span><b id="order-time-2"></b></span><span class="timer-track"><i id="order-meter-2"></i></span></button></div><div id="coop-cart-timer" hidden aria-live="off">Booth moves in 2:00</div><div class="progress-row"><span id="quest-hint">0 waiting</span><span id="score-value">0 served</span></div></div><div id="orbit-tutorial" aria-hidden="true"><span>↔</span><strong>Drag the floor to move the camera</strong><small>Swipe left, right, up or down</small></div>
 <div id="vintage-grain" aria-hidden="true"></div><div id="slow-clock" role="status" hidden></div><div id="work-layer"><div id="belt-smoke" hidden aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div><div id="bounce-ring" hidden aria-hidden="true"></div><div id="coin-buttons"></div><div id="practice-station-ring" hidden aria-hidden="true"></div><div id="full-box-ring" hidden aria-hidden="true"></div></div><div id="work-panel" hidden><div class="work-card"><div class="panel-head"><h2 id="panel-title"></h2><button id="panel-close" aria-label="Close">×</button></div><div id="panel-content"></div></div></div>
 <div id="run-over" role="dialog" aria-modal="true" aria-labelledby="run-over-title" hidden><div class="run-card"><h2 id="run-over-title">Game over!</h2><p>10 customers left unhappy.</p><span class="final-label">Cash score</span><strong id="final-score">$0</strong><p id="coop-final-breakdown" hidden></p><div class="run-stats"><div><strong id="best-score">$0</strong><small>Best score</small></div><div><strong id="run-served">0</strong><small>Served</small></div><div><strong id="run-robbed">0</strong><small>Robbed</small></div></div><button id="restart-run">PLAY AGAIN</button><button id="quit-after-run">BACK TO WORKSHOP</button></div></div>
 
@@ -1066,7 +1068,7 @@ body:not(.free-play):not(.workshop-lobby) header #frog-bubble:before{left:-5px!i
  <div class="menu-scoreboard"><div><small>Score</small><b id="menu-score">$0</b></div><div><small>Best</small><b id="menu-best">$0</b></div></div>
  <button id="menu-resume" class="primary">Continue</button>
  <div id="coop-inputs" hidden><label for="coop-code">Friend room code</label><input id="coop-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="000000" autocomplete="off"></div>
- <button id="coop-host">Host Multiplayer</button><button id="coop-join">Join Friend</button><button id="coop-leave" hidden>Leave Multiplayer</button><p id="coop-message" role="status" aria-live="polite"></p><button id="menu-advanced">Tutorial</button><button id="menu-reset">Reset LOWXXY</button><button id="menu-quit">Quit shift</button><button id="menu-ar">Return to LOWXXY AR</button>
+ <button id="coop-host">Host Multiplayer</button><button id="coop-join">Join Friend</button><button id="coop-paint" hidden>Paint LOWXXY</button><button id="coop-leave" hidden>Leave Multiplayer</button><p id="coop-message" role="status" aria-live="polite"></p><button id="menu-advanced">Tutorial</button><button id="menu-reset">Reset LOWXXY</button><button id="menu-quit">Quit shift</button><button id="menu-ar">Return to LOWXXY AR</button>
  </div></div>
 <div id="quit-dialog" class="work-dialog" role="dialog" aria-modal="true" aria-labelledby="quit-title" hidden>
  <div class="quit-card">
@@ -1132,17 +1134,265 @@ let grab2=null,pendingLimbTap=null,dialogOpen=null,guideStep=0,dialogReturnFocus
 let workZoom=0,workZoomFocus=[0,0],workOverviewCam=null,workPinch=null;
 // V230 browser co-op room client. Local animation/controls remain independent.
 const coop={active:false,room:null,role:null,peer:null,queue:[],busy:false,timer:null,serial:0,pending:null,lastSnapshot:null,ending:false,guestClock:0,lastSeen:0,eventCursor:0,peerVersion:0,prevPeer:null};
+// V231: co-op physical interactions and moving cart. Host owns the shared box and cart.
+const coopPlay={boxVisual:null,boxOwner:null,boxLast:0,dragOut:null,dragIn:null,dragCooldown:0,cartElapsed:0,cartAt:0,cartWheel:0,tomatoes:[],tomatoPlan:null,tomatoNext:30};
+function coopVec(v){return Array.isArray(v)&&v.length===3&&v.every(Number.isFinite)}
+function coopSafe(v){return [clamp(v[0],-4.1,4.1),clamp(v[1],.015,2.6),clamp(v[2],-3.4,3.0)]}
+function coopCartPose(t){
+ const cycle=Math.floor(Math.max(0,t)/120),u=clamp((t-cycle*120)/5,0,1),moving=cycle>0&&u<1;
+ const progress=cycle===0?0:cycle%2?smooth(u):1-smooth(u),a=-.60+1.32*progress;
+ const p=[-3.8*Math.cos(a),0,-.35+3.8*Math.sin(a)],angle=Math.atan2(Math.cos(a),-Math.sin(a));
+ return {p,angle,progress,moving,wheel:progress*3.8*1.32/.225};
+}
+function coopCartTick(){
+ const t=coopGuest()?coopPlay.cartElapsed+Math.min(.3,Math.max(0,(performance.now()-coopPlay.cartAt)/1000)):work.elapsed;
+ const pose=coopCartPose(t),s=stations.booth,prev=s.target.slice();s.pos.splice(0,3,...pose.p);s.angle=pose.angle;
+ s.target.splice(0,3,pose.p[0]+Math.sin(pose.angle)*1.03,0,pose.p[2]+Math.cos(pose.angle)*1.03);
+ coopPlay.cartWheel=pose.wheel;
+ if(mode==='walk'&&walk?.kind==='work:booth'&&Math.hypot(prev[0]-s.target[0],prev[2]-s.target[2])>.003&&clock-(coopPlay.retargetAt||-99)>.28){
+  coopPlay.retargetAt=clock;startWalkTo([s.target[0],baseY,s.target[2]],'work:booth');
+ }
+ const el=W('#coop-cart-timer');if(el){const remaining=Math.ceil(120-t%120);el.textContent=pose.moving?'Booth rolling…':'Booth moves in '+Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0');}
+}
+function coopCartWheels(pos,q,sc){
+ for(let j=0;j<2;j++){const c=[-.302,.184,j===0?-.3855:.1665],wq=qaxis(Z,coopPlay.cartWheel),origin=add(pos,rot(q,mul(sub(c,rot(wq,c)),sc)));drawWorkModelQ('booth-wheel-'+j,origin,qmul(q,wq),[sc,sc,sc])}
+}
+function coopBoxBusy(){return coop.active&&(coopGuest()?!!coopPlay.boxOwner:!!(work.boxDrag||work.boxFlight||work.boxReturn))}
+function coopBoxNetworkState(){
+ return {owner:work.boxDrag?.remote?'guest':work.boxDrag?'host':work.boxFlight||work.boxReturn?'flight':null,pos:boxPosition().slice(),q:boxRotation().slice()};
+}
+function coopBoxGuestHold(){const g=work.boxDrag;return coopGuest()&&g&&!g.remote?{pos:g.pos.slice()}:null}
+function coopApplyBoxView(s){
+ if(!s||!coopVec(s.pos)||!Array.isArray(s.q)||s.q.length!==4||!s.q.every(Number.isFinite))return;
+ coopPlay.boxVisual=s;coopPlay.boxOwner=s.owner;
+ if(s.owner&&s.owner!=='guest'&&work.boxDrag){const g=work.boxDrag;work.boxDrag=null;releasePointer(g.id);announce('Your friend has the box.');}
+}
+function coopBoxRemoteBegin(){
+ if(coop.role!=='host')return;
+ if(work.box<boxCapacity()||work.boxDrag||work.boxFlight||work.boxReturn){coopEmit('box-denied');return}
+ work.boxDrag={remote:true,pos:boxHome.slice()};coopPlay.boxLast=performance.now();
+}
+function coopBoxRemoteMove(s){
+ if(coop.role==='host'&&work.boxDrag?.remote&&coopVec(s?.pos)){work.boxDrag.pos=coopSafe(s.pos);coopPlay.boxLast=performance.now()}
+}
+function coopBoxRemoteEnd(e){
+ if(coop.role!=='host'||!work.boxDrag?.remote)return;
+ const p=coopVec(e.pos)?coopSafe(e.pos):work.boxDrag.pos.slice();work.boxDrag=null;
+ if(e.cancel||!coopVec(e.v)){work.boxReturn={from:p,start:clock};return}
+ let v=e.v;const speed=len(v);if(speed>8)v=mul(v,8/speed);
+ work.boxFlight={pos:p,velocity:v,start:clock,roll:0,pitch:0,spin:clamp(v[0]*.65,-4,4),sender:'guest'};
+}
+function coopBoxBurst(p,count){for(let i=0;i<count;i++){const a=i/count*Math.PI*2;work.boxBurst.push({pos:add(p,[0,.30,0]),v:[Math.cos(a)*(.8+i*.05),1.35+(i%3)*.22,Math.sin(a)*.85],born:clock,angle:a})}}
+function coopBoxBonk(p,v,count){
+ workStock(count);questEvent('box');coopBoxBurst(p,count);
+ if(current&&!grab&&!['rag','getup','trip'].includes(mode)){stopPersonality(true);interruptWorkBounce();beginRag(current,null,'Hips',mul(norm([v[0]||.2,.14,v[2]||-.18]),1.3));}
+ announce('Box landed! +'+count+' blank shirts. Oof!');renderHUD(true);
+}
+function coopBoxFriendHit(a,b){
+ if(!coop.active||coopGuest()||!coop.peer||performance.now()-coop.peerAt>1500)return false;
+ const offset=[0,stationDims('box')[1]*.45,0],p=add(coop.peer.root,[0,.10,0]);
+ if(segmentNear(add(a,offset),add(b,offset),p)>.53&&(!coopVec(coop.peer.head)||segmentNear(add(a,offset),add(b,offset),coop.peer.head)>.46))return false;
+ const f=work.boxFlight,count=work.box;if(!count||!f)return false;
+ work.box=0;work.boxFlight=null;work.boxReturn={from:f.pos.slice(),start:clock+.32};
+ coopBoxBurst(f.pos,count);coopEmit('box-award',{qty:count,p:f.pos,v:f.velocity});if(f.sender!=='guest')questEvent('box');announce('Box delivered to your friend!');renderHUD(true);return true;
+}
+// Clicking still hands off a finished shirt; moving a captured pointer instead grips the remote player.
+function coopCharacterDown(e){
+ if(!coop.active||!coop.peer||!cam||work.panel||grab||coopPlay.dragOut||performance.now()-coop.peerAt>1500)return false;
+ const r=gameRect(canvas),p=project(add(coop.peer.root,[0,.19,0])),f=project(add(coop.peer.root,[0,-.38,0])),x=e.clientX-r.left,y=e.clientY-r.top;
+ if(Math.abs(x-p[0])>Math.max(24,Math.abs(f[1]-p[1])*.53)||y<Math.min(p[1],f[1])-26||y>Math.max(p[1],f[1])+25)return false;
+ const local=pick(e.clientX,e.clientY,{touch:e.pointerType==='touch'});if(local&&local.depth<p[2]-.08)return false;
+ const name='Head',anchor=coop.peer.head||add(coop.peer.root,[0,.25,0]),depth=project(anchor)[2],world=pointerWorld(e.clientX,e.clientY,depth);
+ captureGrip(e);coopPlay.dragOut={id:e.pointerId,tx:++coop.serial,x:e.clientX,y:e.clientY,depth,offset:sub(anchor,world),target:anchor.slice(),last:anchor.slice(),at:performance.now(),velocity:V(),moved:false,name};return true;
+}
+function coopCharacterMove(e){
+ const g=coopPlay.dragOut;if(!g||e.pointerId!==g.id)return false;e.preventDefault();
+ if(!g.moved&&Math.hypot(e.clientX-g.x,e.clientY-g.y)<9)return true;
+ if(!g.moved){g.moved=true;g.started=performance.now();coopEmit('friend-grab',{tx:g.tx,target:g.target})}
+ const p=coopSafe(add(pointerWorld(e.clientX,e.clientY,g.depth),g.offset)),now=performance.now();
+ g.velocity=mix(g.velocity,mul(sub(p,g.last),1/Math.max(.02,(now-g.at)/1000)),.6);g.target=p;g.last=p.slice();g.at=now;return true;
+}
+function coopCharacterEnd(e,cancel=false){
+ const g=coopPlay.dragOut;if(!g||e.pointerId!==g.id)return false;coopPlay.dragOut=null;releasePointer(e.pointerId);
+ if(!g.moved){if(!cancel)coopHit(e);return true}
+ const v=cancel||performance.now()-g.at>180?V():g.velocity;
+ coopEmit('friend-release',{tx:g.tx,v});return true;
+}
+function coopDragState(){const g=coopPlay.dragOut;return g?.moved?{tx:g.tx,target:g.target}:null}
+function coopRemoteGrab(e){
+ if(!coopVec(e.target)||!current||dialogOpen||painting||work.ended||grab||coopPlay.dragIn||performance.now()<coopPlay.dragCooldown){coopEmit('friend-grab-result',{tx:e.tx,ok:false});return}
+ if(Math.hypot(e.target[0]-root[0],e.target[2]-root[2])>1.4){coopEmit('friend-grab-result',{tx:e.tx,ok:false});return}
+ closeWorkPanel();stopPersonality(true);interruptWorkBounce();work.pending=null;walk=null;
+ const p=current.v.Head.slice();grab={id:null,name:'Head',activated:true,pinned:false,remote:true,target:p,origin:p,last:p,velocity:V(),startClock:clock};
+ beginRag(current,'Head');coopPlay.dragIn={tx:e.tx,at:performance.now(),last:performance.now()};announce('Your friend grabbed you!');coopEmit('friend-grab-result',{tx:e.tx,ok:true});
+}
+function coopRemoteHold(s){const g=coopPlay.dragIn;if(!g||!grab?.remote||s?.tx!==g.tx||!coopVec(s.target))return;grab.target=coopSafe(s.target);g.last=performance.now()}
+function coopRemoteRelease(v=V()){
+ if(!coopPlay.dragIn)return;coopPlay.dragIn=null;coopPlay.dragCooldown=performance.now()+4000;
+ if(grab?.remote){const g=grab;grab=null;const speed=coopVec(v)?len(v):0;releaseRag(g,speed>5.4?mul(v,5.4/speed):speed?v:V())}
+}
+function coopInteractionTick(){
+ const now=performance.now(),g=coopPlay.dragIn;
+ if(g&&(!grab?.remote||now-g.last>1300||now-g.at>5500))coopRemoteRelease();
+ if(work.boxDrag?.remote&&now-coopPlay.boxLast>1800){const p=work.boxDrag.pos.slice();work.boxDrag=null;work.boxReturn={from:p,start:clock}}
+}
+// Host chooses a safe spot on each half; both clients see the same hazards.
+function coopTomatoPlan(){
+ const spots=[];for(const side of [-1,1]){
+  for(let i=0;i<100;i++){const p=[side*(1.25+Math.random()*1.65),.012,-.9+Math.random()*2.4];
+   if(Object.entries(stations).some(([id,s])=>Math.hypot(p[0]-s.pos[0],p[2]-s.pos[2])<(id==='belt'?1.1:.68)))continue;
+   if([root,coop.peer?.root].some(r=>r&&Math.hypot(p[0]-r[0],p[2]-r[2])<.55))continue;spots.push(p);break
+  }
+ }return spots
+}
+function coopTomatoLaunch(spots,from){
+ if(!Array.isArray(spots)||!coopVec(from))return;
+ coopPlay.tomatoes=spots.filter(coopVec).slice(0,2).map((p,i)=>({p,from:from.slice(),at:clock+i*.19,landed:false}));
+}
+function coopTomatoTick(){
+ const h=hubrisCameo;
+ if(!coopGuest()&&work.elapsed>=coopPlay.tomatoNext&&!h.visible&&!h.queued&&hubrisAllowed()&&!coopPlay.tomatoPlan){
+  const spots=coopTomatoPlan();if(spots.length===2){coopPlay.tomatoPlan=spots;cueHubris('tomato');h.next=clock+.4;coopEmit('tomato-cue');coopPlay.tomatoNext=work.elapsed+38+Math.random()*25}
+ }
+ if(coopPlay.tomatoPlan){if(h.visible&&h.kind==='tomato'&&h.phase>=.43){const from=[h.x-.4,h.y+1.15,h.z+.3],spots=coopPlay.tomatoPlan;coopPlay.tomatoPlan=null;coopTomatoLaunch(spots,from);coopEmit('tomato-volley',{spots,from});}else if(!h.visible&&h.queued!=='tomato')coopPlay.tomatoPlan=null;}
+ coopPlay.tomatoes=coopPlay.tomatoes.filter(a=>{
+  const age=clock-a.at;if(age>14)return false;
+  if(age>=.85&&!a.landed){a.landed=true;emitMotionFX('paint',a.p,'#d83b27',6)}
+  if(a.landed&&mode==='walk'&&!grab&&!grab2&&current&&['Left','Right'].some(side=>{const p=current.v[side+'Foot'];return p&&Math.hypot(p[0]-a.p[0],p[2]-a.p[2])<.32})){work.pending=null;emitMotionFX('paint',a.p,'#d83b27',5);startTrip('LeftLeg',rot(qaxis(Y,yaw),[.30,0,.85]));announce('Slippery tomato!');return false}
+  return true
+ });
+}
+function coopDrawTomatoes(){for(const a of coopPlay.tomatoes){if(clock<a.at)continue;const u=clamp((clock-a.at)/.85,0,1);if(u<1)drawWorkModel('hubris-tomato',add(add(mul(a.from,1-u),mul(a.p,u)),[0,2.1*4*u*(1-u),0]),u*8);else drawWorkModel('hubris-splat',a.p,0)}}
+function coopExtraEvent(e){
+ switch(e.type){
+ case 'box-begin':coopBoxRemoteBegin();return true;
+ case 'box-end':coopBoxRemoteEnd(e);return true;
+ case 'box-denied':if(coopGuest()&&work.boxDrag){const g=work.boxDrag;work.boxDrag=null;releasePointer(g.id);announce('Your friend has the box.');}return true;
+ case 'box-award':if(coopGuest()&&Number.isInteger(e.qty)&&e.qty>0&&e.qty<=20&&coopVec(e.p)&&coopVec(e.v))coopBoxBonk(e.p,e.v,e.qty);return true;
+ case 'friend-grab':coopRemoteGrab(e);return true;
+ case 'friend-release':if(coopPlay.dragIn?.tx===e.tx)coopRemoteRelease(e.v);return true;
+ case 'friend-grab-result':if(e.ok){questEvent('friend-drag')}else if(coopPlay.dragOut?.tx===e.tx){releasePointer(coopPlay.dragOut.id);coopPlay.dragOut=null;announce('Your friend is busy. Try again shortly.')}return true;
+ case 'tomato-cue':if(coopGuest()){cueHubris('tomato');hubrisCameo.next=clock+.4}return true;
+ case 'tomato-volley':if(coopGuest())coopTomatoLaunch(e.spots,e.from);return true;
+ default:return false;
+ }
+}
+
+// Each client owns its own rest-space paint volume; only appearance is shared.
+const COOP_INK_WORDS=160*144*64,COOP_INK_CHUNK=12000,COOP_INK_MAX=COOP_INK_WORDS*16;
+const coopInk={revision:0,encoded:null,sendRevision:-1,sendIndex:0,incoming:null,remoteRevision:-1,remote:null,texture:null,storage:null};
+let coopSolo=null;
+// Lossless sparse format: [start index, run length, RGBA words...] for every
+// contiguous nontransparent run. No raw 6MB volume is included in pose frames.
+function coopInkEncode(bytes){
+ if(!bytes)return '';
+ const words=new Uint32Array(bytes.buffer,bytes.byteOffset,bytes.byteLength/4),out=[];
+ for(let i=0;i<words.length;){if(!words[i]){i++;continue}const start=i;while(i<words.length&&words[i])i++;out.push(start,i-start);for(let j=start;j<i;j++)out.push(words[j])}
+ if(!out.length)return '';
+ const raw=new Uint8Array(Uint32Array.from(out).buffer);let str='';
+ for(let i=0;i<raw.length;i+=0x6000)str+=String.fromCharCode(...raw.subarray(i,i+0x6000));
+ return btoa(str);
+}
+function coopInkDecode(encoded){
+ if(encoded==='')return null;
+ if(typeof encoded!=='string'||encoded.length>COOP_INK_MAX)throw Error('Invalid character paint');
+ const raw=atob(encoded);if(raw.length%4)throw Error('Invalid character paint');
+ const bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+ const runs=new Uint32Array(bytes.buffer),out=new Uint32Array(COOP_INK_WORDS);let previous=0;
+ for(let i=0;i<runs.length;){if(i+2>runs.length)throw Error('Truncated character paint');const start=runs[i++],n=runs[i++];if(!n||start<previous||start+n>out.length||i+n>runs.length)throw Error('Invalid character paint run');out.set(runs.subarray(i,i+n),start);i+=n;previous=start+n}
+ return new Uint8Array(out.buffer);
+}
+function coopInkDB(){
+ if(!('indexedDB' in globalThis))return Promise.resolve(null);
+ if(!coopInk.storage)coopInk.storage=new Promise(resolve=>{
+  try{const req=indexedDB.open('lowxxy-character-paint-v1',1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('paint'))req.result.createObjectStore('paint')};req.onsuccess=()=>resolve(req.result);req.onerror=()=>resolve(null);req.onblocked=()=>resolve(null)}catch{resolve(null)}
+ });
+ return coopInk.storage;
+}
+function coopInkSave(encoded){
+ coopInkDB().then(db=>{if(!db)return;try{db.transaction('paint','readwrite').objectStore('paint').put(encoded,'mine')}catch{}});
+}
+function coopInkRestore(){
+ const version=coopInk.revision;
+ coopInkDB().then(db=>{if(!db)return;try{const req=db.transaction('paint','readonly').objectStore('paint').get('mine');req.onsuccess=()=>{if(coopInk.revision!==version||bodyInk||typeof req.result!=='string')return;try{const data=coopInkDecode(req.result);if(data){bodyInk=data;coopInk.encoded=req.result;coopInk.revision++;uploadAllBodyInk();if(ready&&painting)draw()}}catch{}}}catch{}});
+}
+function coopInkChanged(){
+ coopInk.revision++;coopInk.encoded=coopInkEncode(bodyInk);coopInkSave(coopInk.encoded);
+}
+function coopInkResetPeer(){
+ coopInk.sendRevision=-1;coopInk.sendIndex=0;coopInk.incoming=null;coopInk.remoteRevision=-1;coopInk.remote=null;
+ if(coopInk.texture&&gl){gl.deleteTexture(coopInk.texture);coopInk.texture=null}
+}
+function coopInkPoll(){
+ if(coopInk.encoded===null)coopInk.encoded=coopInkEncode(bodyInk);
+ if(coopInk.sendRevision!==coopInk.revision){coopInk.sendRevision=coopInk.revision;coopInk.sendIndex=0}
+ const encoded=coopInk.encoded,total=Math.max(1,Math.ceil(encoded.length/COOP_INK_CHUNK));
+ for(let j=0;j<6&&coopInk.sendIndex<total;j++){
+  if(!coopNet.conn?.open||coopNet.conn.bufferSize>3)break;
+  const index=coopInk.sendIndex;
+  if(!coopSend({kind:'paint',revision:coopInk.sendRevision,index,total,part:encoded.slice(index*COOP_INK_CHUNK,(index+1)*COOP_INK_CHUNK)}))break;
+  coopInk.sendIndex++;
+ }
+}
+function coopInkReceive(p){
+ const {revision,index,total,part}=p;
+ if(!Number.isSafeInteger(revision)||revision<0||revision<=coopInk.remoteRevision||!Number.isSafeInteger(index)||!Number.isSafeInteger(total)||total<1||total>Math.ceil(COOP_INK_MAX/COOP_INK_CHUNK)||index<0||index>=total||typeof part!=='string'||part.length>COOP_INK_CHUNK)return;
+ let msg=coopInk.incoming;
+ if(index===0){if(msg&&revision<msg.revision)return;msg=coopInk.incoming={revision,total,parts:[]}}
+ if(!msg||msg.revision!==revision||msg.total!==total||msg.parts.length!==index)return;
+ msg.parts.push(part);if(msg.parts.length!==total)return;
+ coopInk.incoming=null;
+ try{const data=coopInkDecode(msg.parts.join(''));coopInk.remote=data;coopInk.remoteRevision=revision;coopInkUploadRemote();}catch(e){console.warn('Remote paint could not be decoded',e)}
+}
+function coopInkUploadRemote(){
+ if(!coopInk.remote||!gl)return;
+ const [nx,ny,nz]=PAINT_N,W=nx*8,H=ny*8,atlas=new Uint8Array(W*H*4);
+ for(let z=0;z<nz;z++)for(let y=0;y<ny;y++){const a=(z*ny+y)*nx*4,b=((Math.floor(z/8)*ny+y)*W+(z%8)*nx)*4;atlas.set(coopInk.remote.subarray(a,a+nx*4),b)}
+ if(!coopInk.texture)coopInk.texture=gl.createTexture();
+ gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,coopInk.texture);
+ gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,W,H,0,gl.RGBA,gl.UNSIGNED_BYTE,atlas);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.activeTexture(gl.TEXTURE0);
+}
+function coopInkBindRemote(){
+ gl.uniform1i(program.bodyInk,2);gl.uniform1f(program.inkEnabled,coopInk.remote&&coopInk.texture?1:0);
+ gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,coopInk.remote&&coopInk.texture?coopInk.texture:bodyInkTexture);gl.activeTexture(gl.TEXTURE0);
+}
+function coopCaptureSolo(){
+ coopSolo={work,shiftActive,resumeAvailable,lastScore,at:clock,stationData:Object.fromEntries(Object.entries(stations).map(([id,s])=>[id,{pos:s.pos.slice(),target:s.target.slice(),label:s.label.slice(),angle:s.angle,size:s.size}]))};
+}
+function coopReturnSolo(){
+ if(!coopSolo)return;
+ const old=coopSolo;coopSolo=null;
+ cancelAnimationFrame(raf);
+ if(painting)leaveBodyPaint(false);
+ clearGrips();clearWorkshopPinch();cancelPropGrabs();clearFreeShirts();
+ for(const [id,v] of Object.entries(old.stationData)){const s=stations[id];s.pos.splice(0,3,...v.pos);s.target.splice(0,3,...v.target);s.label=v.label.slice();s.angle=v.angle;s.size=v.size}
+ beltHeading=Math.atan2(-(BELT_EXIT[0]-BELT_ENTRY[0]),-(BELT_EXIT[2]-BELT_ENTRY[2]))+stations.belt.angle;
+ beltShirtQ=qaxis(Y,stations.belt.angle+.24);flatBoxShirtQ=qmul(qaxis(Y,stations.box.angle),qaxis(X,-Math.PI/2));
+ const qi=quests.findIndex(q=>q.id==='friend-drag');if(qi>=0)quests.splice(qi,1);
+ Object.assign(coop,{active:false,role:null,peer:null,prevPeer:null,queue:[],pending:null,joinForm:false,serial:0,eventCursor:0});
+ Object.assign(coopPlay,{boxVisual:null,boxOwner:null,dragOut:null,dragIn:null,dragCooldown:0,cartAt:0,cartElapsed:0,cartWheel:0,tomatoes:[],tomatoPlan:null,tomatoNext:30});
+ coopInkResetPeer();
+ work=old.work.ended?freshRun(old.work.bestCash):old.work;lastScore=old.lastScore;shiftActive=false;resumeAvailable=!old.work.ended&&(old.shiftActive||old.resumeAvailable);workEnabled=true;
+ if(old.shiftActive)work.pauseStart=old.at;
+ work.panel=null;work.pending=null;work.jump=null;work.boxDrag=null;work.boxFlight=null;work.boxReturn=null;work.coinDrag=null;work.coins=[];
+ W('#work-menu').hidden=true;W('#quit-dialog').hidden=true;W('#run-over').hidden=true;W('#coop-final-breakdown').hidden=true;W('#coop-pass-ring').hidden=true;W('#coop-cart-timer').hidden=true;W('#run-over .final-label').textContent='Cash score';W('#best-score').parentElement.hidden=false;W('#restart-run').textContent='PLAY AGAIN';dialogOpen=null;dialogReturnFocus=null;lockDialogControls(false);
+ closeWorkPanel();resetLobby();resetPracticePose();cameraYaw=.12;cameraElev=.24;resetWorkZoom();defaultLobbyZoom();setRunControls(false);syncShiftUI();if(ready)size();workToast.hidden=true;coopMessage('');coopRoomUI();renderHUD(true);status('Ready',hintText);
+ previous=0;acc=0;workSave();if(ready&&!hidden){draw();raf=requestAnimationFrame(frameLoop)}W('#play-shift').focus?.();
+}
+
 function coopGuest(){return coop.active&&coop.role==='guest'}
 function coopEmit(type,data={}){if(coop.room)coop.queue.push({id:++coop.serial,type,...data});}
 function coopMessage(text){const el=W('#coop-message');if(el)el.textContent=text;}
 function coopRoomUI(){
  const active=coop.active,waiting=!!coop.room&&!active;
- W('#coop-host').hidden=active||waiting;W('#coop-join').hidden=active||waiting;W('#coop-leave').hidden=!active&&!waiting;
+ W('#coop-paint').hidden=!active||work.ended;W('#coop-host').hidden=active||waiting;W('#coop-join').hidden=active||waiting;W('#coop-leave').hidden=!active&&!waiting;
  W('#coop-inputs').hidden=active||waiting||!coop.joinForm;W('#menu-advanced').hidden=active;W('#menu-quit').hidden=active||!workRunning();
  if(active&&coopNet.phase!=='lost')coopMessage('Room '+coop.room+' · '+(coop.role==='host'?'White crown':'Gold crown'));
 }
 // Public PeerJS signaling, direct WebRTC data channel. No local server needed.
-const COOP_PROTOCOL='lowxxy-coop-v230';
+const COOP_PROTOCOL='lowxxy-coop-v232';
 const coopNet={attempt:0,node:null,conn:null,phase:'idle',timeout:null,loader:null};
 function coopLoadPeer(){
  if(typeof globalThis.Peer==='function')return Promise.resolve(globalThis.Peer);
@@ -1168,7 +1418,7 @@ function coopDispose(){
 function coopFail(message){
  coopDispose();coop.busy=false;
  if(coop.active){
-  coop.peer=null;coop.prevPeer=null;coop.pending=null;coopNet.phase='lost';
+  coopRemoteRelease();coop.peer=null;coop.prevPeer=null;coop.pending=null;coopNet.phase='lost';
   W('#coop-room-indicator').textContent='CO-OP · Friend disconnected';
   coopMessage(message+' Leave multiplayer to return to your saved solo game.');announce('Friend disconnected.');return;
  }
@@ -1200,7 +1450,7 @@ function coopAttach(c,role,attempt){
    }else if(role==='guest'&&p.kind==='start'&&p.room===coop.room&&coopNet.phase==='accepted')coopLaunch();
    return;
   }
-  if(p.kind==='sync')coopSync(p);
+  if(p.kind==='sync')coopSync(p);else if(p.kind==='paint')coopInkReceive(p);
  });
  c.on('close',()=>{if(current())coopFail('Friend disconnected.')});
  c.on('error',()=>{if(current())coopFail('Could not maintain the connection.')});
@@ -1250,23 +1500,23 @@ async function coopConnect(role){
 }
 function coopLeave(){
  const wasActive=coop.active;coopDispose();coop.room=null;coop.busy=false;
- if(wasActive){location.reload();return}
+ if(wasActive){coopReturnSolo();return}
  Object.assign(coop,{role:null,peer:null,queue:[],pending:null});coopMessage('');coopRoomUI();
 }
 window.addEventListener('pagehide',()=>coopDispose());
 function coopStart(){
  if(coop.active)return;
  // Preserve the single-player save, then start an independent co-op shift.
- workSave();coop.active=true;coop.starting=true;coopApplyLayout();
+ workSave();coopCaptureSolo();coopInkResetPeer();coop.active=true;coop.starting=true;quests.push({id:'friend-drag',name:'Give your friend a royal shake!',detail:'Grab and drag the other LOWXXY to interrupt their work. Ribbit!',reward:20,bonus:1});coopApplyLayout();
  if(dialogOpen)closeDialog();
- restartRun(true);coop.starting=false;size();
- W('#coop-room-indicator').hidden=false;W('#coop-room-indicator').textContent='CO-OP · '+coop.room;
+ restartRun(true);work.questIndex=quests.length-1;coop.starting=false;size();
+ W('#coop-room-indicator').hidden=true;coopCartTick();
  coopRoomUI();announce('Friend connected! Meet at the front to exchange shirts.');
 }
 function coopApplyLayout(){
  const set=(id,pos,target,angle,size)=>{const s=stations[id];s.pos.splice(0,3,...pos);s.target.splice(0,3,...target);s.angle=angle;s.size=size;s.label=[pos[0],s.label[1],pos[2]];};
  set('booth',[-2.93,0,-2.45],[-2.55,0,-1.42],.40,1.23);
- set('tramp',[-2.65,0,1.02],[-2.65,0,1.02],.09,1.26);
+ set('tramp',[-1.95,0,.65],[-1.95,0,.65],.09,1.22);
  set('design',[2.65,0,-2.42],[2.24,0,-1.58],-.39,.96);
  set('belt',[0,0,-2.28],[1.12,0,-1.65],.834,2.45);
  set('box',[0,0,.46],[0,0,1.25],0,1.30);
@@ -1295,13 +1545,13 @@ function coopSnapshot(){
  if(!coop.active||!current)return null;
  updateSkin(current);
  const p=work.prepared,carry=scoredCarryActive()?preparedShirtPose():null;
- return {root:root.slice(),r:Array.from(realBones,x=>+x.toFixed(4)),d:Array.from(dualBones,x=>+x.toFixed(4)),prepared:p?{...p}:null,carry:carry?{p:carry.p,q:carry.q,size:carry.size,color:p.color,print:p.print}:null,cash:work.cash,stock:work.stock,ended:work.ended,served:work.served,missed:work.missed,
-  ...(coop.role==='host'?{orders:work.orders.map(o=>({...o,remaining:Math.max(0,o.deadline-clock),age:Math.max(0,clock-(o.begin??clock))})),machine:{box:work.box,beltItems:work.beltItems.map(o=>({...o,fall:o.fall==null?null:Math.max(0,clock-o.fall)})),beltLevel:work.beltLevel,boxLevel:work.boxLevel,beltProduced:work.beltProduced,beltRest:work.beltRest,beltBoost:work.beltBoost,doubleShirts:work.doubleShirts}}:{})};
+ return {root:root.slice(),head:current.v.Head.slice(),friendDrag:coopDragState(),boxHold:coopBoxGuestHold(),r:Array.from(realBones,x=>+x.toFixed(4)),d:Array.from(dualBones,x=>+x.toFixed(4)),prepared:p?{...p}:null,carry:carry?{p:carry.p,q:carry.q,size:carry.size,color:p.color,print:p.print}:null,cash:work.cash,stock:work.stock,ended:work.ended,served:work.served,missed:work.missed,
+  ...(coop.role==='host'?{orders:work.orders.map(o=>({...o,remaining:Math.max(0,o.deadline-clock),age:Math.max(0,clock-(o.begin??clock))})),machine:{box:work.box,boxView:coopBoxNetworkState(),cartElapsed:work.elapsed,beltItems:work.beltItems.map(o=>({...o,fall:o.fall==null?null:Math.max(0,clock-o.fall)})),beltLevel:work.beltLevel,boxLevel:work.boxLevel,beltProduced:work.beltProduced,beltRest:work.beltRest,beltBoost:work.beltBoost,doubleShirts:work.doubleShirts}}:{})};
 }
 function coopPoll(){
  if(!coop.active||coopNet.phase!=='playing'||!coopNet.conn?.open)return;
  if(coopNet.conn.bufferSize>3)return;
- coopSend({kind:'sync',state:coopSnapshot(),events:coop.queue.slice(0,32),ack:coop.eventCursor});
+ coopSend({kind:'sync',state:coopSnapshot(),events:coop.queue.slice(0,32),ack:coop.eventCursor});coopInkPoll();
 }
 function coopSync(data){
  if(!coop.active)return;
@@ -1309,7 +1559,7 @@ function coopSync(data){
  const s=data.state;
  if(s&&Array.isArray(s.root)&&s.root.length===3&&s.root.every(Number.isFinite)&&Array.isArray(s.r)&&Array.isArray(s.d)){
   coop.peerAt=performance.now();coop.prevPeer=coop.peer;coop.peer=s;coop.poseAt=performance.now();coop.lastSeen=Date.now();
-  if(coopGuest())coopApplyShared(s);
+  if(coopGuest())coopApplyShared(s);else coopBoxRemoteMove(s.boxHold);coopRemoteHold(s.friendDrag);
  }
  for(const e of (Array.isArray(data.events)?data.events.slice(0,32):[])){if(Number.isSafeInteger(e?.id)&&e.id>coop.eventCursor){coopReceive(e);coop.eventCursor=e.id}}
  if(work.ended){W('#final-score').textContent='$'+(work.cash+(coop.peer?.cash||0)).toLocaleString('en-US');W('#coop-final-breakdown').textContent='You: $'+work.cash+' · Friend: $'+(coop.peer?.cash||0);}
@@ -1323,7 +1573,7 @@ function coopApplyShared(state){
  if(work.prepared&&!coop.pending&&!work.orders.some(o=>o.id===work.prepared.order)){const next=matchingShirtOrder(work.prepared);if(next)work.prepared.order=next.id;else{work.prepared=null;scoredGrip=null;announce('The customer left. Choose another order.');}}
  work.served=state.served;work.missed=state.missed;
  if(state.ended&&!work.ended){endRun();return}
- const m=state.machine;for(const k of ['box','beltLevel','boxLevel','beltProduced','beltRest','beltBoost','doubleShirts'])work[k]=m[k];
+ const m=state.machine;coopApplyBoxView(m.boxView);if(Number.isFinite(m.cartElapsed)){coopPlay.cartElapsed=m.cartElapsed;coopPlay.cartAt=performance.now();}for(const k of ['box','beltLevel','boxLevel','beltProduced','beltRest','beltBoost','doubleShirts'])work[k]=m[k];
  work.beltItems=m.beltItems.map(o=>({...o,fall:o.fall==null?null:clock-o.fall}));
  if(prior!==work.orders.map(o=>o.id).join(',')){if(work.panel==='Design a shirt'&&work.order&&!work.prepared)showDesign();else if(work.panel==='Customer orders')showBooth();renderHUD(true)}
 }
@@ -1339,7 +1589,7 @@ function coopHit(e){
  announce('Passing shirt…');return true;
 }
 function coopReceive(e){
- if(!coop.active||!e||typeof e.type!=='string')return;
+ if(!coop.active||!e||typeof e.type!=='string')return;if(coopExtraEvent(e))return;
  if(e.type==='pass'){
   const s=e.shirt,valid=s&&Number.isInteger(s.color)&&!!colors[s.color]&&Number.isInteger(s.print)&&!!printNames[s.print]&&work.orders.some(o=>o.id===s.order),near=Array.isArray(e.from)&&Math.hypot(root[0]-e.from[0],root[2]-e.from[2])<1.25;
   const ok=valid&&near&&!work.prepared&&!coop.pending&&!work.ended;
@@ -1362,7 +1612,7 @@ function coopReceive(e){
   coop.pending=null;
  }else if(e.type==='pay'){work.cash+=Math.max(0,e.amount||0);renderHUD(true);announce('Design reward: +$'+e.amount);}
  else if(e.type==='box-request'&&coop.role==='host'){
-  const qty=coop.peer&&Math.hypot(coop.peer.root[0]-stations.box.target[0],coop.peer.root[2]-stations.box.target[2])<.8?work.box:0;
+  const qty=!coopBoxBusy()&&coop.peer&&Math.hypot(coop.peer.root[0]-stations.box.target[0],coop.peer.root[2]-stations.box.target[2])<.8?work.box:0;
   work.box-=qty;coopEmit('box-result',{tx:e.tx,qty});renderHUD(true);
  }else if(e.type==='box-result'&&coop.pending?.type==='box'&&e.tx===coop.pending.id){coop.pending=null;if(e.qty){workStock(e.qty);announce('Collected '+e.qty+' blank shirts!')}else announce('Box is empty.')}
 }
@@ -1381,7 +1631,7 @@ function coopDeliver(blank){
  if(good)startGesture('wave');return true;
 }
 function coopBox(){
- if(coop.pending)return;
+ if(coop.pending||coopBoxBusy())return;
  if(coopGuest()){const id=++coop.serial;coop.pending={id,type:'box'};coopEmit('box-request',{tx:id});announce('Collecting shirts…');return}
  const n=work.box;work.box=0;if(n){workStock(n);announce('Collected '+n+' blank shirts!')}else announce('Box is empty.');
 }
@@ -1392,14 +1642,14 @@ function coopDrawRemote(){
   for(let i=0;i<p.r.length;i+=4){let sign=0;for(let j=0;j<4;j++)sign+=prev.r[i+j]*p.r[i+j];sign=sign<0?-1:1;
    for(let j=0;j<4;j++){const k=i+j;realBones[k]=prev.r[k]*(1-t)+p.r[k]*sign*t;dualBones[k]=prev.d[k]*(1-t)+p.d[k]*sign*t;}}
  }else{realBones.set(p.r);dualBones.set(p.d);}
- gl.useProgram(program);bindRenderMesh(bodyMesh);gl.uniform1f(program.inkEnabled,0);gl.uniform1f(gl.getUniformLocation(program,'portalActive'),0);
+ gl.useProgram(program);bindRenderMesh(bodyMesh);coopInkBindRemote();gl.uniform1f(gl.getUniformLocation(program,'portalActive'),0);
  deformBody(true,coop.role==='host');gl.bindBuffer(gl.ARRAY_BUFFER,bodyMesh.vb);gl.bufferSubData(gl.ARRAY_BUFFER,0,skinnedVertices);gl.uniformMatrix4fv(program.camera,false,camMatrix);drawInkMesh(program,rig.indexCount,vintageActive());
- realBones.set(saveR);dualBones.set(saveD);
+ realBones.set(saveR);dualBones.set(saveD);bindBodyPaint();
  if(p.carry&&colors[p.carry.color]){gl.useProgram(workGL.prog);gl.uniformMatrix4fv(workGL.camera,false,camMatrix);gl.activeTexture(gl.TEXTURE0);gl.uniform1i(workGL.image,0);shirtOnSurface(p.carry.p,p.carry.q,p.carry.size,colors[p.carry.color][2]);}
 }
 function coopRing(){
  const el=W('#coop-pass-ring');if(!el)return;
- if(!coopCanPass()||!cam){el.hidden=true;return}
+ if(painting||!coopCanPass()||!cam){el.hidden=true;return}
  const p=project([coop.peer.root[0],.035,coop.peer.root[2]]),s=canvas.clientHeight/(2*p[2]*cam.tan),width=Math.max(25,s*.65),height=Math.max(9,width*Math.sin(cameraElev+.08));
  el.hidden=false;Object.assign(el.style,{left:p[0]+'px',top:p[1]+'px',width:width+'px',height:height+'px'});
 }
@@ -3014,7 +3264,7 @@ function deformBody(remote=false,gold=coopGuest()){
   // Original rest position and material colors are interpolated at pixels.
   out[b+6]=v[a];out[b+7]=v[a+1];out[b+8]=v[a+2];
   out[b+9]=v[a+14];out[b+10]=v[a+15];out[b+11]=v[a+16];
-  if(gold&&i>=CROWN_START&&i<CROWN_END){out[b+9]*=1.0;out[b+10]*=.70;out[b+11]*=.29;}
+  if(gold&&i>=CROWN_START&&i<CROWN_END){const shade=.36+.64*Math.max(out[b+9],out[b+10],out[b+11]);out[b+9]=shade*.95;out[b+10]=shade*.64;out[b+11]=shade*.20;}
  }
  if(!remote&&crownOff()){
   const c=looseCrown,w=clamp(c.out,0,1);
@@ -4429,7 +4679,7 @@ function drawTheatreReflection(){
    if(lobbyActive()&&lobby.props[id]?.hidden)continue;
    const st=stations[id],sc=id==='box'?(lobbyActive()?(boxVisualScale(lobby.props.box)||mul(boxGagScale(),st.size)):[1,1,1].map(v=>v*st.size*boxScale())):[st.size,st.size,st.size];
    if(coop.active&&id==='belt')sc[1]*=.65;const pos=lobbyActive()?lobbyPos(id):id==='box'?boxPosition():st.pos,q=lobbyActive()?lobbyQ(id):id==='box'?boxRotation():qaxis(Y,st.angle);
-   drawWorkModelQ(id==='booth'&&lobbyActive()?'booth-base':id,pos,q,sc);
+   drawWorkModelQ(id==='booth'&&(lobbyActive()||coop.active)?'booth-base':id,pos,q,sc);if(coop.active&&id==='booth')coopCartWheels(pos,q,st.size);
   }
   if(lobbyActive()){drawWearable();for(const id of ['easel','easel-shirt','queue-left','queue-right']){const f=lobby.props[id];if(f&&!f.hidden)drawLooseProp(id,f);}}else{const st=stations.design;drawWorkModel('design',st.pos,st.angle,[st.size,st.size,st.size],V(),work.prepared?colors[work.prepared.color][2]:null);drawStudioGameRopes();}
  }
@@ -4447,12 +4697,12 @@ function initGround(){
  groundProgram=portableProgram(`
  precision highp float;attribute vec3 pos;uniform mat4 camera;varying mediump vec2 ground;void main(){ground=pos.xz;gl_Position=camera*vec4(pos,1.);}
  `,`
- precision mediump float;/*OUTPUT*/varying mediump vec2 ground;uniform vec3 shadowPos;uniform float shadowVisibility;uniform float workshop;uniform float liveWorld;uniform sampler2D floorLogo;uniform vec2 boxXZ;uniform float boxGlow;uniform float theatre;uniform float stageTick;uniform vec3 stageEye;
+ precision mediump float;/*OUTPUT*/varying mediump vec2 ground;uniform vec3 shadowPos;uniform vec4 propShadows[5];uniform vec3 friendShadow;uniform float friendVisibility;uniform float shadowVisibility;uniform float workshop;uniform float liveWorld;uniform sampler2D floorLogo;uniform vec2 boxXZ;uniform float boxGlow;uniform float theatre;uniform float stageTick;uniform vec3 stageEye;
  float oval(vec2 p,vec2 c,vec2 scale){vec2 q=(p-c)/scale;return 1.-smoothstep(.18,1.,dot(q,q));}
  void main(){vec2 p=ground;vec2 q=p/.30;vec2 g=abs(fract(q-.5)-.5);float line=1.-smoothstep(.008,.028,min(g.x,g.y));
  float fade=1.-smoothstep(mix(1.1,3.0,workshop),mix(3.8,6.5,workshop),length(p*vec2(1.,.78)));float range=1.-smoothstep(mix(2.1,3.8,workshop),mix(3.8,7.0,workshop),abs(p.y));
  float chk=mod(floor(q.x)+floor(q.y),2.);vec3 base=mix(vec3(.086,.075,.060),vec3(.099,.085,.064),chk*.7)+vec3(.16,.12,.07)*line*.45;
- vec2 rel=(p-shadowPos.xz)/vec2(.22+shadowPos.y*.13,.16+shadowPos.y*.10);float sh=exp(-dot(rel,rel)*1.4)*clamp(.7-shadowPos.y*.22,.15,.62)*shadowVisibility;
+ vec2 rel=(p-shadowPos.xz)/vec2(.22+shadowPos.y*.13,.16+shadowPos.y*.10);float sh=exp(-dot(rel,rel)*1.4)*clamp(.7-shadowPos.y*.22,.15,.62)*shadowVisibility;vec2 fr=(p-friendShadow.xz)/vec2(.22+friendShadow.y*.13,.16+friendShadow.y*.10);sh=max(sh,exp(-dot(fr,fr)*1.4)*clamp(.7-friendShadow.y*.22,.15,.62)*friendVisibility);
  if(liveWorld>.5){gl_FragColor=vec4(0.,0.,0.,sh*.77);return;}
  {
  float stageScale=mix(.72,1.,workshop);
@@ -4469,8 +4719,8 @@ function initGround(){
  // Broad station light pools and cheap soft contact shadows; no shadow-map passes.
  float light=oval(p,vec2(-1.68,-2.60),vec2(1.35,1.10))+oval(p,vec2(1.22,-2.70),vec2(.99,.89))+oval(p,vec2(1.5,.80),vec2(1.15,1.15))+oval(p,vec2(-1.48,.35),vec2(1.02,1.05));
  base+=vec3(.070,.050,.025)*min(light,1.);
- float props=max(max(oval(p,vec2(-1.68,-2.60),vec2(.94,.51)),oval(p,vec2(1.22,-2.70),vec2(.46,.52))),max(oval(p,vec2(1.5,.80),vec2(.89,.72)),oval(p,vec2(-1.48,.35),vec2(.76,.69))));
- props=max(props,oval(p,boxXZ,vec2(.49,.44)));base*=1.-props*.42;
+ float props=0.;for(int i=0;i<5;i++){vec4 v=propShadows[i];props=max(props,oval(p,v.xy,max(v.zw,vec2(.01))));}
+ base*=1.-props*.42;
  if(boxGlow>0.){
   float d=abs(length(p-boxXZ)-boxGlow);
   float halo=1.-smoothstep(.012,.076,d),ring=1.-smoothstep(.006,.019,d);
@@ -4513,8 +4763,8 @@ function initGround(){
  base+=vec3(.145,.092,.040)*min(wash,1.2);
  float spec=exp(-pow((p.x+.65)*1.25,2.)-pow((p.y-1.7)*.36,2.))+exp(-pow((p.x-2.5)*1.60,2.)-pow((p.y+.7)*.55,2.));
  base+=vec3(.057,.036,.016)*spec;
- float props=max(max(oval(p,vec2(-1.68,-2.60),vec2(.94,.51)),oval(p,vec2(1.22,-2.70),vec2(.46,.52))),max(oval(p,vec2(1.5,.80),vec2(.89,.72)),oval(p,vec2(-1.48,.35),vec2(.76,.69))));
- props=max(props,oval(p,boxXZ,vec2(.49,.44)));base*=1.-props*.50;
+ float props=0.;for(int i=0;i<5;i++){vec4 v=propShadows[i];props=max(props,oval(p,v.xy,max(v.zw,vec2(.01))));}
+ base*=1.-props*.50;
  vec2 logoP=p-vec2(0.,-.55);vec2 uv=logoP/vec2(1.04,1.04*97./144.)+.5;
  float mark=texture2D(floorLogo,clamp(uv,0.,1.)).a*step(0.,uv.x)*step(uv.x,1.)*step(0.,uv.y)*step(uv.y,1.);
  base=mix(base,vec3(.55,.39,.18),mark*.72);
@@ -4525,7 +4775,7 @@ function initGround(){
  }
  base*=1.-sh;gl_FragColor=vec4(base,fade*range*.88);}
  `,['pos']);
- groundProgram.camera=gl.getUniformLocation(groundProgram,'camera');groundProgram.shadow=gl.getUniformLocation(groundProgram,'shadowPos');groundProgram.shadowVisibility=gl.getUniformLocation(groundProgram,'shadowVisibility');groundProgram.workshop=gl.getUniformLocation(groundProgram,'workshop');groundProgram.liveWorld=gl.getUniformLocation(groundProgram,'liveWorld');
+ groundProgram.propShadows=gl.getUniformLocation(groundProgram,'propShadows[0]');groundProgram.friendShadow=gl.getUniformLocation(groundProgram,'friendShadow');groundProgram.friendVisibility=gl.getUniformLocation(groundProgram,'friendVisibility');groundProgram.camera=gl.getUniformLocation(groundProgram,'camera');groundProgram.shadow=gl.getUniformLocation(groundProgram,'shadowPos');groundProgram.shadowVisibility=gl.getUniformLocation(groundProgram,'shadowVisibility');groundProgram.workshop=gl.getUniformLocation(groundProgram,'workshop');groundProgram.liveWorld=gl.getUniformLocation(groundProgram,'liveWorld');
  for(const k of ['theatre','stageTick','stageEye'])groundProgram[k]=gl.getUniformLocation(groundProgram,k);
  groundProgram.floorLogo=gl.getUniformLocation(groundProgram,'floorLogo');groundProgram.boxXZ=gl.getUniformLocation(groundProgram,'boxXZ');groundProgram.boxGlow=gl.getUniformLocation(groundProgram,'boxGlow');
  const logoAlpha=new Uint8Array(b64buf('AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQMDAwMDAwMDAwMDAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAEIqWkpCTk5KRkJOIDAEBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMApv//////////////kQAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABABv//j6+vr6+vv6+vr5/kcAAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwQEBAQEBAQEAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACADHz/Pv9/f39/f39/f37/uATAgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACBAQEBAQEBAQEAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAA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AgAAAAAAAAAEAav/+/////7//P/SFQIBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEOFoz/+/7+//7//P/XDgIBAAAAAAAABQB+//r+/v/+/v77/2kABgAAAAAAAAIASP/9/v7+/f7/PAADAAMX0v/9//7+/P+zAAIAAAAAAAABCRZS8/79/////v/7/7QGAgEAAAAAAAQAcf/7///////+/fU2AAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADEiLB//z//v////v/nwADAQAAAAAEAGT/+/7///7+//v/kwAGAAAAAAAAAAIASf/+/v7//v7/OwADAAEX0//9//7//P+xAAIAAAAAAAAAAQ0VcP38/v7/////+/+kAAIBAAAAAgA39/3+//////77/3AABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABxI75//9///////7/2AABAAAAAQAUfv9/v///v///P/ACgUBAAAAAAAAAAEASP/+/////v//OwADAAIX0v/9//7++/+xAAIAAAAAAAAAAAEPFJD/+/7///7//vv/mgADAQABAg/Q//z///////v/qgMEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAoOX/z8/v/////9/fMpAAIAAwA89f/9//7//v/9/+ckAAIAAAAAAAAAAAEASP/+/v7+/v7/OwADAAIX0v/8/v7+/P+yAAIAAAAAAAAAAAABDx2w//z///7+/v77/4oABAEDAJ3/+//+/////f/gGwEBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMFY//+/7//////P/PDQIEACPm//3//////v38+04ABAAAAAAAAAAAAAIASP/+/v/+/v7/OwADAAIX0//9/v///P+zAAIAAAAAAAAAAAAABREqz//8/v////7++/9+AAcAXP/7/v7////++/xLAAMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADEyC///z///////v/nwADEM7/+//////+/vv/dQAEAAAAAAAAAAAAAAEASP/+/v///v7/OwADAQEX0//8/v7+/P+zAAIAAAAAAAAAAAAAAAgVQOr//f/+/v7+/vz/cgAr7v39/v7+///8/4kABQAAAAAAAAAAAAAAAAAAAAAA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AAIX0//9/////P+yAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIASf/+/v7//v//OwADAAIY0//8/v7++/+yAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAR//9/v7//f7/OwADAAIX0v/8/v7++/+yAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEASf/+/v7+/v7/OwADAAIX0v/9/v7/+/+yAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIASP/+/v7+/v7/OwADAAIX0//8/////P+zAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIASf/+/////v//PAADAAIY0v/8/v7++/+yAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQEBAAAAAAAAAAAAAAAAAAAAAAAAAAIDAwICAgEBAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIARv/+/v7+/f7/OwADAAIY0//8/v7++/+yAAIAAAAAAAAAAAAAAAAAAAAAAQEBAAAAAAAAAAAAAAAAAAAAAAIDAgICAgEBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQICAAAAAAAAAAAAAAAAAAAAAAECAQEBAQAAAAAAAAAAAAAAAAIARv/+/v7+/v7/OwADAAMY0//9//7+/P+zAAIAAAAAAAADBAQEAwMDAwIBAAAAAQAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAACBg8XAAAAAAAAAAAAAAAAAAAAAAAABj47NSohHRgLAgAAAAAAAQAAAAAAAAAAAAAAAAAAAgAAAAAAAAIDAwMDAwIAAAAAAAIASv/+/v///v//PAADAAIY1P/9/////P+zAAIAAAAAAAAAAAAAAAAAAAAABhICAAEAAAAAAAAAAAAAAAACACOjqquxtL7HzdTZ2exvAAIAAAAAAAAAAAAAAAAAAAEBB6r///nz8Ozh2tbJw7EoAAMAAAAAAAAAAAAAAAACABsmGRENAgAAAAAAAAAAAAAAAAIASf/+/////v//PAADAAIZ1P/9///++/+zAAIAAAAAAQBEZ2mCj5OltL3I1ePADwACAAAAAAAAAAAAAAIAGdj//////////////7IGAwAAAAAAAAAAAAAAAAAAAAABCxy3//3////////////ZFgACAAAAAAAAAAAAAAQAPev97uTe0cK9qpiQk1EAAgAAAAIASP/+/////v//PAADAAMY0//8/v7++/+0AAIAAAAAAgJy////////////////vAYBAQAAAAAAAAAAAgAMxf/5+/v8/Pz8/Pn/vRICAQAAAAAAAAAAAAAAAAAAAAAABRQqw//6/f39/Pz9/Pn/vwgBAgAAAAAAAAAAAwAt6//9/////////////0wBAgAAAAIASf/+/v7//v7/PAADAAMY0v/8/v7++/+zAAIAAAAAAAoNhf/3+vr7+/v7/Pz6/60CAwEAAAAAAAABAwOy//v+/v7+/v7++//FFQMCAAAAAAAAAAAAAAAAAAAAAAAAAAkVMMz/+/7+/v7+/v76/68BAgEAAAAAAAACAB7c//v9/f38/Pv7+vn3UgACAAAAAAIBSf/9/v7+/f7/OwADAAMY0//8/v7++/+zAAIAAAAAAAETG6T/+/7//v/+///++/+cAAMBAAAAAAAEAJ7/+v///v7//v/7/9UdAgMAAAAAAAAAAAAAAAAAAAAAAAAAAAELGDXY//z+/v7+/v//+/+dAAMBAAAAAAIAEs7/+/////7+//7++/9zAAYAAAAAAAIBSf/9/v7+/v7/PAADAAIY1P/9/v//+/+zAAIAAAAAAAAEEyK6//v///////7//vv/iwAEAQAAAQMAhv/6/////v////3/5SoAAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAACDhhE4P/9/////v////v/hwAEAAAAAQENxf/7//////7///77/4gABwAAAAAAAAEASf/+/////v7/PAADAAQY0v/8/v7+/P+0AAEAAAAAAAAABxUrx//8///+//7+/v76/34ABAAABQB0//v+/////v7+/P/qPQAFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAg4WTej//P///v///v77/3AABQABAgOy//r//////v7//vv/oQYIAQAAAAAAAAIASv/+/v7//v7/PAADAAMZ0v/8//7++/+zAAIAAAAAAAAAAAgTNd3//P/+/v/+//7++/9xAAQEAFf/+/7//v////79/vFEAAUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAENFlDv//z+/v/+/v7++/9dAAUCAKH/+v7+///+/v7++/+3DQUBAAAAAAAAAAEASP/9/v7+/v7/PAADAAMY0//8/v7++/+yAAIAAAAAAAAAAAAIEUfo//3//v7//v7//vz/aQAAQvn9/v7//v7+//3++VQABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABDRNd9v79//7+///+/f36TQAAkv/7/v///v///v77/8wTAQEAAAAAAAAAAAEASP/+//7+/v7/OwADAAIU0v/7/v79+/+yAAIAAAAAAAAAAAAADBJY8/78/v3+/v7+/v38/U4g7f/8/v3+/v7+/fv+ZQAFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAhEYavr+/f7+/v7+/vz+9z50//r+/v7+/v7+/vz/4SUAAwAAAAAAAAAAAAIASP/9/v7+/f3/OwADAAIX0//8/v7++/+zAAIAAAAAAAAAAAAAAg8XcP39/f7+/v7+/v/9//Pg//z+/v7+/v7++/91AAYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMTHHf8/f3+/v/+/v/9//f+/f7+//7+/v7+/f7xPwADAAAAAAAAAAAAAAIBSv/9/f7+/v7/OwADAAIZ0//8/v7++/+zAAIAAAAAAAAAAAAAAAMSGYT/+/3+/v7+/v7+/v///f7+/v7+/v77/4kBBgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEFBqB//z+/v/+/v7+/f///v7+/v7+/v79/P5cAAUAAAAAAAAAAAAAAAIBSv/9/v7+/v7/OwADAAIX0v/8/v7++/+yAAIAAAAAAAAAAAAAAAADEhug//v+/v7+/v7+/v79/v7+/v/+/vv/nAYFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBUel//7/v7+/v7+/v7+/v7+/v7+/v77/3sABQAAAAAAAAAAAAAAAAICS//+/v7+/v//OwADAAIX0v/8/v7++/+zAAIAAAAAAAAAAAAAAAAABRQnt//7/v7+///+/v/+/v7+/v7++v+tDQcCAgICAwMEBAQEBAQDAwMDAwMDAwMDAwMDAwMEBAQEBAQEBAMCAwcVIqX/+/7+/v7+/v7+//7+/v/+/vr/nQMFAAAAAAAAAAAAAAAAAAIBTP/+/v/+/v7/OwADAQIX0//8/v7++/+yAAIAAAAAAAAAAAAAAAAAAQcWL8r//P7+//7+/v/+/v7+/v79/8QVBQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADEiWy//3+/v7+//7+/v7+//7/+//BDwUBAAAAAAAAAAAAAAAAAAEBS//9/v///v7/OwADAAIW0v/8/v79+/+zAAIAAAAAAAAAAAAAAAAAAAEIFT3e//z+/v7+/v3+/v7+/vz+vxgCCAgQHy0tOUtRV2R2foKNlJyjp6mrqqmpp6Sgm5KKhH17aVdTT0QyLCAMDBAjr/79/f7+/f79/v39/v78/9IcBQMBAAAAAAAAAAAAAAAAAAIBSv/9/v7+/f3/OwADAAEX1P/8/v7++/+yAAIAAAAAAAAAAQECBAQDAQAAAQM83v79/v7+/v7+/v7+/v78v7bK2OLo8vn5///////////////////////////////////////////8+PLm4NPBxfz+/f7+/v7+/v7+/vz+0RsAAAAAAgMEAwIBAQAAAAAAAAECTP/+/v7+/f3/OwADAQEX1P/8/v3++/+yAAIAAQIDBAQBAAAAAAAAAA0dOFdtuf79/v7+/v7+/v7+/v7+/////////////vv7+/v7+/v7+vv7+vv7+/v7+/r7+/v6+vv7+vv7+/z///////////7+/v7+/v7+/v7+/vz+rVdGLRcGAAAAAAAAAAMEAwMCAAEDTP/+/v7+/f7/OwADAAEW0f/8/v7++/+yAwYCAAAAAAAABRU0VXefw971//////7+/v7+/v7+/v7+/v7+/Pv7/Pz8/f39/f79/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v7+/v79/f38/Pz8/P7+/v7+/f7+/v7+/v79/////+3WupdyTi8SAQAAAAAAAAMFUP/+/v7+/f7/OgADAAIY0//8/v7++/+tAAAABCJBbZq82PD+/////////vz8/f7+/v7+/v7+/v7+/v7+/v/+/v7+/v7+/v7+/v7+/v7+/v7+/v3+/v7+/v7+/v7+/v7+/v7+/v7+/v/+/v7+//7+/v7+/v7+/v7+/v7+/fv9/v////////vtzKiIYTwcAAAARP/9/v7+/f7/OwADAAIZ1P/8//7+/P/CWI202vT/////////+/v7/P3+/v7+//7+/v7+//7+//7+//7+///+//79/f38/Pv8/Pv8/Pz7/Pz7/Pz8/Pz7/Pv7/Pz7+/v7+/z8/Pz9/f7+/v/+//7+/v7+//7+/v7+/v7///7+/v79+/v7/P/////////v06+DjP7+/v/+/v7/OwADAAEV0v78/v7+/v/////////8+/v7/f3+/v7//v////7+/v7+/v7//////v7+//7+//7///7////////////////////////////////////////////////////+//7+/v7+/v7+//7+//7+/v7//v/+/v/+/v7//v79/Pv7+/3///////7//v/+/v79OgADAAIR0v/6/v7+/v7+/Pr7/P3+/v7+/v7+/v7+/v7+/v7+/v3+/v7+/v39/v3+/v7+/v7+/v7e3tnMxL68sqSblpCGgHx3dnd1dHR3eoCFjpebnaOwub/EydTc4+b+/v7+/v7+/v7+/fz+/v7+/v7+/v7+/f39/v7+/v7+/v7+/v79/Pv6/P7+/v7+/fz/OQADAAMNVub/+/7+/v7+/v///v7+/v7+/v7+/Pv7/P/+/v7+/v7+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AAAGFiExNjY2PEBARktOTC4AAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQJDQ0ODg0PDgwMCwkFAAAAAAAAAAAAAAAAAAABBAcIBwcGBQUGBgYFBQYCAAAAAAAAAAAAAAAAAAAAAAAAAggKCgkKCgoKCAcHBwcDAAAAAAAAAAAAAAAAAAABBw8PDQ0QDg4ODQ0OCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADBgQDAwICAQECAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBAQEBAQICAwMDAwEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA')),logoPixels=new Uint8Array(55872);
@@ -4590,7 +4840,7 @@ function updateCamera(aspect){
  }
  if(painting&&inWork){
   const h=canvas.clientHeight||1,[top,bottom]=hudInsets(),safeHeight=Math.max(h*.38,bottom-top-22);
-  focusX=homePosition()[0];focusZ=homePosition()[2];aimY=.69;pitch=cameraElev;
+  const paintSpot=bodyPaintView?.returnRoot||homePosition();focusX=paintSpot[0];focusZ=paintSpot[2];aimY=.69;pitch=cameraElev;
   // Paint-only close-up: fit the full crown, gloves and shoes inside the usable viewport.
   aimY=.60;
   d=Math.max(1.65,.48/(aspect*tan),1.16/(2*tan*safeHeight/h));
@@ -4631,7 +4881,7 @@ function updateCamera(aspect){
  const f=1/tan,near=.045,far=90,p=new Float32Array([f/aspect,0,0,0,0,f,0,0,0,2*centerY-1,(far+near)/(near-far),-1,0,0,2*far*near/(near-far),0]);
  camMatrix=matMul(p,v);
 }
-function canWorkshopZoom(){return ready&&cam&&(workRunning()||lobbyActive())&&!lobby.drag&&!dialogOpen&&!painting&&!work.panel&&!grab&&!grab2&&!work.boxDrag&&!work.coinDrag&&!floorShirtGrab}
+function canWorkshopZoom(){return ready&&cam&&(workRunning()||lobbyActive())&&!lobby.drag&&!dialogOpen&&!painting&&!work.panel&&!grab&&!grab2&&!work.boxDrag&&!work.coinDrag&&!floorShirtGrab&&!coopPlay.dragOut}
 function setWorkshopZoom(value){
  if(!canWorkshopZoom()||!Number.isFinite(value))return false;
  const z=clamp(value,0,1);if(z===workZoom)return false;
@@ -4723,7 +4973,9 @@ function drawDressingMirror(){
 
 function draw(){
  if(!current)return;drawHighfive();drawPolishSleep();updateSkin(current);if(theatreActive())gl.clearColor(.035,.027,.024,1);else gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);let theatrePoseUploaded=false;if(theatreActive()){updateHubrisCameo();drawTheatre(camMatrix,false);drawDressingMirror();drawHubrisCameo(camMatrix);theatrePoseUploaded=drawTheatreReflection();}drawWorkshopBase();
- gl.useProgram(groundProgram);bindRenderMesh(groundVAO);gl.enable(gl.BLEND);if(worldCameraActive&&!workshopActive())gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);else gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.uniformMatrix4fv(groundProgram.camera,false,camMatrix);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,groundProgram.logoTexture);gl.uniform1i(groundProgram.floorLogo,0);const bx=workshopActive()?boxPosition():[0,0,0];gl.uniform2f(groundProgram.boxXZ,bx[0],bx[2]);gl.uniform1f(groundProgram.boxGlow,fullBoxGlowRadius());gl.uniform1f(groundProgram.workshop,workshopActive()?1:0);gl.uniform1f(groundProgram.theatre,theatreActive()?1:0);gl.uniform1f(groundProgram.stageTick,clock);gl.uniform3fv(groundProgram.stageEye,cam.eye);gl.uniform1f(groundProgram.liveWorld,worldCameraActive&&!workshopActive()?1:0);let shadowVisibility=1;if(worldPortal){const a=performance.now()-worldPortal.at;if(worldPortal.phase==='dive')shadowVisibility=1-smooth(clamp(a/220,0,1));else if(worldPortal.phase==='leave')shadowVisibility=1-smooth(clamp(a/250,0,1));else if(worldPortal.phase==='loading')shadowVisibility=0;else if(worldPortal.phase==='drop')shadowVisibility=smooth(clamp((a-400)/250,0,1));}else if(playgroundIntro)shadowVisibility=smooth(clamp((introPhase(performance.now()-playgroundIntro.at)-.32)/.32,0,1));gl.uniform1f(groundProgram.shadowVisibility,shadowVisibility);gl.uniform3f(groundProgram.shadow,root[0],Math.max(0,root[1]-baseY),root[2]);gl.drawArrays(gl.TRIANGLES,0,6);gl.disable(gl.BLEND);
+ gl.useProgram(groundProgram);bindRenderMesh(groundVAO);gl.enable(gl.BLEND);if(worldCameraActive&&!workshopActive())gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);else gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.uniformMatrix4fv(groundProgram.camera,false,camMatrix);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,groundProgram.logoTexture);gl.uniform1i(groundProgram.floorLogo,0);const bx=workshopActive()?boxPosition():[0,0,0];gl.uniform2f(groundProgram.boxXZ,bx[0],bx[2]);gl.uniform1f(groundProgram.boxGlow,fullBoxGlowRadius());gl.uniform1f(groundProgram.workshop,workshopActive()?1:0);gl.uniform1f(groundProgram.theatre,theatreActive()?1:0);gl.uniform1f(groundProgram.stageTick,clock);gl.uniform3fv(groundProgram.stageEye,cam.eye);gl.uniform1f(groundProgram.liveWorld,worldCameraActive&&!workshopActive()?1:0);let shadowVisibility=1;if(worldPortal){const a=performance.now()-worldPortal.at;if(worldPortal.phase==='dive')shadowVisibility=1-smooth(clamp(a/220,0,1));else if(worldPortal.phase==='leave')shadowVisibility=1-smooth(clamp(a/250,0,1));else if(worldPortal.phase==='loading')shadowVisibility=0;else if(worldPortal.phase==='drop')shadowVisibility=smooth(clamp((a-400)/250,0,1));}else if(playgroundIntro)shadowVisibility=smooth(clamp((introPhase(performance.now()-playgroundIntro.at)-.32)/.32,0,1));gl.uniform1f(groundProgram.shadowVisibility,shadowVisibility);gl.uniform3f(groundProgram.shadow,root[0],Math.max(0,root[1]-baseY),root[2]);
+ const shadowData=[];for(const id of ['booth','design','belt','tramp','box']){const st=stations[id],p=workshopActive()?(lobbyActive()?lobbyPos(id):id==='box'?boxPosition():st.pos):[99,0,99],d=workshopActive()?stationDims(id):[.01,.01,.01],a=st.angle,c=Math.abs(Math.cos(a)),sn=Math.abs(Math.sin(a)),h=Math.max(0,p[1])*.16;shadowData.push(p[0],p[2],Math.max(.12,(d[0]*c+d[2]*sn)*.63+h),Math.max(.12,(d[2]*c+d[0]*sn)*.63+h));}gl.uniform4fv(groundProgram.propShadows,new Float32Array(shadowData));const fp=coop.active&&coop.peer?coop.peer.root:null;gl.uniform1f(groundProgram.friendVisibility,fp?1:0);gl.uniform3f(groundProgram.friendShadow,fp?fp[0]:99,fp?Math.max(0,fp[1]-baseY):0,fp?fp[2]:99);
+ gl.drawArrays(gl.TRIANGLES,0,6);gl.disable(gl.BLEND);
  if(!painting){drawWorkshop();drawFreeShirts();}else{const ring=W('#bounce-ring');if(ring)ring.hidden=true;}
  if(worldPortal?.phase==='loading'||(playgroundIntro&&introPhase(performance.now()-playgroundIntro.at)<.075)||(lobbyActive()&&lobby.insideBox&&!painting)){updateWorkshopFX();return}
  gl.useProgram(program);bindRenderMesh(bodyMesh);bindBodyPaint();
@@ -4793,8 +5045,8 @@ function down(e){
  const ft=frogTapHit(e.clientX,e.clientY);if(ft&&!grab&&!grab2&&!lobby.drag){const f=lobby.props['frog-plush'],j=lobby.frogAction;if(j?.phase==='hat'){e.preventDefault();stopPersonality(true);mode='idle';lobby.frogAction={phase:'hatRemove',at:clock,from:f.p.slice()};return}if(f.air||['outbound','return'].includes(j?.phase)){e.preventDefault();frogVolley(f);return}const hit=lobbyStationHit(e.clientX,e.clientY);if(!hit||hit.id==='frog-plush'||ft.depth<hit.depth+.05){beginLobbyProp(e,ft);return}}
  const touch=e.pointerType==='touch';document.body.classList.toggle('touch-device',touch);
  if(workPinch||beginWorkshopPinch(e))return;
- if(dialogOpen||work?.ended||!ready||orbit||work.boxDrag||work.coinDrag||floorShirtGrab||crownGrab||lobby.drag||(!touch&&e.button!==0))return;
- if(coopHit(e))return;
+ if(dialogOpen||work?.ended||!ready||orbit||(work.boxDrag&&!work.boxDrag.remote)||work.coinDrag||floorShirtGrab||crownGrab||lobby.drag||(!touch&&e.button!==0))return;
+ if(coopPlay.dragIn||coopCharacterDown(e))return;
  if(grab){
   if(grab.id===e.pointerId||grab2)return;
   if(touch&&!limbKey(grab.name)&&!grab.moved){const first=pick(grab.startX,grab.startY,{touch:true,limbOnly:true});if(first)grab=makeGrab(first,{pointerId:grab.id,clientX:grab.startX,clientY:grab.startY})}
@@ -4830,7 +5082,7 @@ function down(e){
 function move(e){
  if(painting){bodyPaintMove(e);return}
  if(work?.ended)return;
- if(moveWorkshopPinch(e))return;
+ if(coopCharacterMove(e))return;if(moveWorkshopPinch(e))return;
  if(moveLobbyProp(e)||moveCrownGrab(e)||movePropGrab(e)||moveBox(e))return;
  if(orbit&&e.pointerId===orbit.id){e.preventDefault();orbit.lastX=e.clientX;orbit.lastY=e.clientY;if(Math.hypot(e.clientX-orbit.x,e.clientY-orbit.y)<(orbit.tapSlop||6)&&!orbit.moved)return;orbit.moved=true;cameraYaw=clamp(orbit.yaw-(e.clientX-orbit.x)*.006,-.90,.90);cameraElev=clamp(orbit.elev+(e.clientY-orbit.y)*.004,workshopActive()?.10:.10,workshopActive()?.53:.50);updateCamera(cam.aspect);return}
  const g=grab?.id===e.pointerId?grab:grab2?.id===e.pointerId?grab2:null;if(!g)return;
@@ -4859,7 +5111,7 @@ function tapReaction(n,w){
 }
 function end(e,cancel=false){
  if(painting){bodyPaintEnd(e);return}
- if(endWorkshopPinch(e))return;
+ if(coopCharacterEnd(e,cancel))return;if(endWorkshopPinch(e))return;
  if(work?.ended)return;
  if(endLobbyProp(e,cancel)||endCrownGrab(e,cancel)||endPropGrab(e,cancel)||endBox(e,cancel))return;
  if(orbit&&e.pointerId===orbit.id){const orbitStartX=orbit.x,orbitStartY=orbit.y,screenTapOk=!orbit.moved&&Math.hypot(e.clientX-orbit.x,e.clientY-orbit.y)<=(orbit.tapSlop||6),moved=orbit.moved||Math.hypot(e.clientX-orbit.x,e.clientY-orbit.y)>5,changed=Math.abs(cameraYaw-orbit.yaw)>.08||Math.abs(cameraElev-orbit.elev)>.055;orbit=null;releasePointer(e.pointerId);if(!cancel&&practiceStep()==='orbit'){if(changed)practiceAction('orbit');return}if(!cancel&&screenTapOk&&practiceStep()!=='zoom'&&(tapHubrisCameo(orbitStartX,orbitStartY)||studioScreenTap(orbitStartX,orbitStartY)))return;if(!cancel&&!moved&&practiceStep()!=='zoom')groundTap(orbitStartX,orbitStartY);return}
@@ -5282,8 +5534,8 @@ function workGo(id){
  if(!ready||!workRunning()||!stations[id])return;
  if(practice&&!practiceStationAllowed(id)){announce('Follow the glowing tutorial target.');return}
  if(id==='box'){
-  if(clock<work.boxClickUntil||work.boxDrag||work.boxFlight||work.boxReturn)return;
-  if(!coop.active&&work.box>=boxCapacity()){announce('Drag the full box and flick it at LOWXXY!');return}
+  if(clock<work.boxClickUntil||coopBoxBusy()||work.boxDrag||work.boxFlight||work.boxReturn)return;
+  if(work.box>=boxCapacity()){announce('Drag the full box and flick it at LOWXXY!');return}
  }
  closeWorkPanel();
  if(grab){announce('Let go of LOWXXY first.');return}
@@ -5302,7 +5554,7 @@ function arriveWork(id){
  if(id==='box'){if(coop.active){coopBox();return}if(work.boxDrag||work.boxFlight||work.boxReturn)return;if(work.box>=boxCapacity()){announce('Full box! Drag and throw it at LOWXXY.');return}if(work.box){const count=work.box;work.box=0;workStock(count);wobbleStation('box',[.1,.1,.4],.4);announce('Collected '+count+' blank shirt'+(count===1?'':'s')+'!');practiceAction('collect')}else announce('Box is empty. The conveyor makes shirts automatically.');return}
  if(id==='tramp'){beginWorkJump();return}
  if(id==='design'){syncOrder();if(!work.order){announce('No order yet. Wait for the booth notification.');return}if(work.prepared){announce('Shirt is ready! Deliver it at the booth.');return}if(!work.stock){announce('No blank shirts. Conveyor, trampoline or King Hubris!');return}showDesign();return}
- if(id==='booth'){if(work.prepared){deliver();return}showBooth()}
+ if(id==='booth'){if(coop.active&&!atStation(id)){workGo(id);return}if(work.prepared){deliver();return}showBooth()}
 }
 function standingOnTramp(){const p=lobbyActive()?lobbyPos('tramp'):stations.tramp.pos;return workEnabled&&(!lobbyActive()||!lobby.props.tramp.air&&!lobby.drag)&&Math.hypot(root[0]-p[0],root[2]-p[2])<.23}
 function startBounce(streak){
@@ -5538,21 +5790,21 @@ function tickHubrisTomato(){
  }
 }
 function drawHubrisTomato(){
- const a=tomatoHazard;if(!a||a.at===null||!shiftActive||practice||work.ended)return;
+ if(coop.active){coopDrawTomatoes();return}const a=tomatoHazard;if(!a||a.at===null||!shiftActive||practice||work.ended)return;
  const u=clamp((clock-a.at)/.85,0,1);
  if(u<1){const p=add(add(mul(a.from,1-u),mul(a.p,u)),[0,2.1*4*u*(1-u),0]);drawWorkModel('hubris-tomato',p,u*8);}
  else drawWorkModel('hubris-splat',a.p,0);
 }
 function workTick(){
- if(dialogOpen)return;if(lobbyActive()){updateLobby();return}
+ if(coop.active)coopInteractionTick();if(dialogOpen)return;if(lobbyActive()){updateLobby();return}
  if(!workRunning()){if(workEnabled&&work.pending?.floor&&mode==='idle'&&!grab&&!dialogOpen){const target=work.pending.floor;work.pending=null;walkToFloor(target)}return}
  if(!practice){work.elapsed+=DT;if(clock-work.lastAutosave>=15){work.lastAutosave=clock;workSave()}}work.robCooldown=Math.max(0,work.robCooldown-DT);work.shirtCooldown=Math.max(0,work.shirtCooldown-DT);work.trampRest=Math.max(0,work.trampRest-DT);updateRoyalOffers();
  if(mode!=='workJump'&&(work.jump||work.coins.some(c=>c.kind==='air'))){interruptWorkBounce();work.coins=work.coins.filter(c=>c.kind!=='air')}
  if((mode==='idle'||mode==='workJump')&&standingOnTramp())work.lastTramp=clock;
  if(work.toastUntil<clock)workToast.hidden=true;
- tickSlowTime();tickGameRopes();tickHubrisTomato();
+ tickSlowTime();tickGameRopes();if(coop.active){coopCartTick();coopTomatoTick()}else tickHubrisTomato();
  if(!practice&&!coopGuest()){for(const o of work.orders.slice()){if(clock>=o.deadline)finishOrder(false,work.prepared?.order===o.id&&!matchingShirtOrder(work.prepared,o)?'Customer left! Their finished shirt was wasted.':'A customer left before their order was ready.',o);if(work.ended)return}replenishOrders()}
- updateBoxMotion();if(!coopGuest())updateBelt();
+ if(!coopGuest()){updateBoxMotion();updateBelt()}else work.boxBurst=work.boxBurst.filter(o=>clock-o.born<1.40);
  // At most one rare rescue crown; shirts only appear as trampoline rewards.
  work.coins=work.coins.filter(c=>(c.kind==='crown'||c.kind==='air'||c.kind==='clock')&&(c.held||c.until>clock));
  if(!practice&&work.missed>0&&clock>=work.nextCrownAt&&!work.coins.some(c=>c.kind==='crown')){
@@ -5809,12 +6061,14 @@ function toggleWork(){
 }
 function boxPosition(){
  if(work.boxDrag)return work.boxDrag.pos;
+ if(coopGuest()&&coopPlay.boxVisual)return coopPlay.boxVisual.pos;
  if(work.boxFlight)return work.boxFlight.pos;
  if(work.boxReturn){const t=smooth(clamp((clock-work.boxReturn.start)/.78,0,1));return add(mix(work.boxReturn.from,boxHome,t),[0,.20*Math.sin(t*Math.PI),0])}
  return boxHome;
 }
 function boxRotation(){
  if(work.boxDrag)return qaxis(Y,stations.box.angle);
+ if(coopGuest()&&coopPlay.boxVisual)return coopPlay.boxVisual.q;
  if(work.boxFlight)return qmul(qaxis(Z,work.boxFlight.roll),qmul(qaxis(X,work.boxFlight.pitch),qaxis(Y,stations.box.angle)));
  return qaxis(Y,stations.box.angle);
 }
@@ -5824,16 +6078,16 @@ function stationScreenBox(id){
  return [Math.min(...corners.map(p=>p[0])),Math.min(...corners.map(p=>p[1])),Math.max(...corners.map(p=>p[0])),Math.max(...corners.map(p=>p[1]))];
 }
 function boxHit(x,y){
- if(!workRunning()||work.box<boxCapacity()||work.boxDrag||work.boxFlight||work.boxReturn||!cam)return false;
+ if(!workRunning()||coopBoxBusy()||work.box<boxCapacity()||work.boxDrag||work.boxFlight||work.boxReturn||!cam)return false;
  const r=gameRect(canvas),b=stationScreenBox('box'),px=x-r.left,py=y-r.top;
  return Number.isFinite(scoredStationDepth('box',x,y));
 }
 function beginBoxDrag(e,owner=canvas){
- if(coop.active)return false;
+ if(coopBoxBusy())return false;
  if(!ready||!workRunning()||work.box<boxCapacity()||work.boxDrag||work.boxFlight||work.boxReturn||grab||orbit||(e.pointerType!=='touch'&&e.button!==0))return false;
  e.preventDefault();e.stopPropagation?.();owner.setPointerCapture(e.pointerId);
  const p=boxPosition().slice(),center=add(p,[0,stationDims('box')[1]*.45,0]),d=project(center)[2],world=pointerWorld(e.clientX,e.clientY,d);
- work.boxDrag={id:e.pointerId,owner,depth:d,pos:p,offset:sub(p,world),velocity:V(),last:p.slice(),at:performance.now(),x:e.clientX,y:e.clientY,moved:false};
+ work.boxDrag={id:e.pointerId,owner,depth:d,pos:p,offset:sub(p,world),velocity:V(),last:p.slice(),at:performance.now(),x:e.clientX,y:e.clientY,moved:false};if(coopGuest())coopEmit('box-begin');
  return true;
 }
 function moveBox(e){
@@ -5845,15 +6099,15 @@ function moveBox(e){
  let target=add(pointerWorld(e.clientX,e.clientY,g.depth),g.offset);
  // Drag parallel to the camera plane with depth pulled toward LOWXXY so
  // a visible on-character drop is also a real contact, not a 2D fake.
- const r=gameRect(canvas),center=project(add(root,[0,.36,0])),screenDistance=Math.hypot(e.clientX-r.left-center[0],e.clientY-r.top-center[1]);
+ const r=gameRect(canvas),nearRoot=coop.active&&coop.peer&&Math.hypot(e.clientX-r.left-project(add(coop.peer.root,[0,.36,0]))[0],e.clientY-r.top-project(add(coop.peer.root,[0,.36,0]))[1])<Math.hypot(e.clientX-r.left-project(add(root,[0,.36,0]))[0],e.clientY-r.top-project(add(root,[0,.36,0]))[1])?coop.peer.root:root,center=project(add(nearRoot,[0,.36,0])),screenDistance=Math.hypot(e.clientX-r.left-center[0],e.clientY-r.top-center[1]);
  const assist=smooth((100-screenDistance)/100)*.86;
- if(assist>0){const targetDepth=project(add(root,[0,.36,0]))[2];target=add(target,mul(cam.forward,(targetDepth-g.depth)*assist))}
+ if(assist>0){const targetDepth=project(add(nearRoot,[0,.36,0]))[2];target=add(target,mul(cam.forward,(targetDepth-g.depth)*assist))}
  target=[clamp(target[0],-4.1,4.1),clamp(target[1],.015,2.7),clamp(target[2],-3.3,3.0)];
  g.velocity=mix(g.velocity,mul(sub(target,g.last),1/d),.64);g.pos=target;g.last=target.slice();g.at=now;return true
 }
 function endBox(e,cancel=false){
  const g=work.boxDrag;if(!g||e.pointerId!==g.id)return false;
- work.boxDrag=null;g.owner.hasPointerCapture(e.pointerId)&&g.owner.releasePointerCapture(e.pointerId);work.boxClickUntil=clock+.35;
+ work.boxDrag=null;g.owner.hasPointerCapture(e.pointerId)&&g.owner.releasePointerCapture(e.pointerId);work.boxClickUntil=clock+.35;if(coopGuest()){coopEmit('box-end',{pos:g.pos,v:performance.now()-g.at>160?V():g.velocity,cancel:cancel||!g.moved});return true;}
  if(cancel||!g.moved){work.boxReturn={from:g.pos,start:clock};if(!cancel)announce('Drag the full box toward LOWXXY and let go.');return true}
  let v=performance.now()-g.at>160?V():g.velocity;const speed=len(v);if(speed>8)v=mul(v,8/speed);
  // A short flick that ends near him also gets the expected physical arc.
@@ -5884,7 +6138,7 @@ function updateBoxMotion(){
  const f=work.boxFlight;
  if(f){
   const old=f.pos.slice();f.velocity=add(mul(f.velocity,.992),[0,-5.4*DT,0]);f.pos=add(f.pos,mul(f.velocity,DT));f.roll+=f.spin*DT;f.pitch+=f.velocity[2]*DT*.42;f.spin*=.987;
-  if(boxContact(old,f.pos)){emptyBox(f);return}
+  if(boxContact(old,f.pos)){emptyBox(f);return}if(coopBoxFriendHit(old,f.pos))return;
   if(f.pos[1]<0){f.pos[1]=0;f.velocity[1]=Math.abs(f.velocity[1])*.23;f.velocity[0]*=.68;f.velocity[2]*=.68}
   if(clock-f.start>2.5||Math.abs(f.pos[0])>4.1||f.pos[2]>3.1||f.pos[2]<-3.5||(clock-f.start>.20&&len(f.velocity)<.19&&f.pos[1]<.04)){
    work.boxFlight=null;work.boxReturn={from:f.pos.slice(),start:clock};announce('Missed! The shirts are still in the box.')
@@ -5928,7 +6182,7 @@ function lockDialogControls(locked){
  }
 }
 function pauseForDialog(kind){
- if(!ready||dialogOpen)return false;if(painting)leaveBodyPaint(false);
+ if(!ready||dialogOpen)return false;if(coop.active){if(coopPlay.dragOut)coopCharacterEnd({pointerId:coopPlay.dragOut.id},true);coopRemoteRelease();if(coopGuest()&&work.boxDrag)coopEmit('box-end',{cancel:true,pos:work.boxDrag.pos,v:V()});}if(painting)leaveBodyPaint(false);
  cancelShirtDrag();dialogReturnFocus=document.activeElement;dialogOpen=kind;
  cancelAnimationFrame(raf);previous=0;acc=0;
  pendingLimbTap=null;
@@ -6163,7 +6417,7 @@ function workEvents(){
  W('#tutorial-button').addEventListener('click',()=>openTutorial(true));
  W('#work-menu-button').addEventListener('click',openWorkMenu);
  W('#menu-resume').addEventListener('click',()=>{if(coop.room&&!coop.active){coopLeave();}closeDialog()});
- W('#coop-host').addEventListener('click',()=>coopConnect('host'));W('#coop-join').addEventListener('click',()=>coopConnect('guest'));W('#coop-code').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();coopConnect('guest')}});W('#coop-leave').addEventListener('click',coopLeave);
+ W('#coop-host').addEventListener('click',()=>coopConnect('host'));W('#coop-join').addEventListener('click',()=>coopConnect('guest'));W('#coop-code').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();coopConnect('guest')}});W('#coop-leave').addEventListener('click',()=>coopLeave());W('#coop-paint').addEventListener('click',()=>{closeDialog();if(coop.active)enterBodyPaint()});
 
  W('#menu-advanced').addEventListener('click',()=>{closeDialog();openTutorial(false)});
  W('#menu-reset').addEventListener('click',()=>{closeDialog();W('#reset').click()});
@@ -7156,7 +7410,7 @@ function setupBodyPaintGL(){
  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.activeTexture(gl.TEXTURE0);
- if(bodyInk)uploadAllBodyInk();
+ if(bodyInk)uploadAllBodyInk();else coopInkRestore();
 }
 function bindBodyPaint(){
  gl.uniform1i(program.bodyInk,2);gl.uniform1f(program.inkEnabled,bodyInk?1:0);
@@ -7252,7 +7506,7 @@ function uploadBodyPaint(){
  gl.activeTexture(gl.TEXTURE0);
 }
 function finishBodyPaintStroke(){
- if(bodyPaintChange?.size){bodyPaintUndo.push(bodyPaintChange);while(bodyPaintUndo.length>8||bodyPaintUndo.reduce((a,x)=>a+x.size,0)>350000)bodyPaintUndo.shift()}
+ if(bodyPaintChange?.size){coopInkChanged();bodyPaintUndo.push(bodyPaintChange);while(bodyPaintUndo.length>8||bodyPaintUndo.reduce((a,x)=>a+x.size,0)>350000)bodyPaintUndo.shift()}
  bodyPaintChange=null;
  W('#body-paint-undo').disabled=!bodyPaintUndo.length;
 }
@@ -7260,22 +7514,22 @@ function undoBodyPaint(){
  if(!bodyInk||!bodyPaintUndo.length)return;
  const action=bodyPaintUndo.pop();
  for(const [i,c] of action){bodyInk[i]=c&255;bodyInk[i+1]=c>>>8&255;bodyInk[i+2]=c>>>16&255;bodyInk[i+3]=c>>>24;let v=i/4,x=v%PAINT_N[0],y=Math.floor(v/PAINT_N[0])%PAINT_N[1],z=Math.floor(v/(PAINT_N[0]*PAINT_N[1]));markBodyPaint(x,y,z)}
- uploadBodyPaint();W('#body-paint-undo').disabled=!bodyPaintUndo.length;draw();
+ uploadBodyPaint();coopInkChanged();W('#body-paint-undo').disabled=!bodyPaintUndo.length;draw();
 }
 function clearBodyPaint(){
  if(!bodyInk)return;
- bodyInk.fill(0);bodyPaintUndo=[];bodyPaintChange=null;bodyPaintDirty={lo:[0,0,0],hi:PAINT_N.map(x=>x-1)};uploadBodyPaint();W('#body-paint-undo').disabled=true;draw();
+ bodyInk.fill(0);bodyPaintUndo=[];bodyPaintChange=null;bodyPaintDirty={lo:[0,0,0],hi:PAINT_N.map(x=>x-1)};uploadBodyPaint();coopInkChanged();W('#body-paint-undo').disabled=true;draw();
 }
 let paintReturnLobby=false;
 function enterBodyPaint(){
- if(!canThrowShirt()||painting||!bodyVertices||!bodyIndices)return;
+ if(!(canThrowShirt()||(coop.active&&ready&&!dialogOpen&&workRunning()))||painting||!bodyVertices||!bodyIndices)return;
  paintReturnLobby=lobbyActive();
  dropCarriedShirt();resetLooseCrown();cancelShirtInspection();cancelShirtDrag();clearGrips();pendingLimbTap=null;orbit=null;rag=null;walk=null;getup=null;trip=null;mode='idle';homeRequested=false;stopPersonality(true);
- bodyPaintView={yaw:cameraYaw,elev:cameraElev};painting=true;bodyPickDirty=true;cancelAnimationFrame(raf);previous=0;acc=0;
+ bodyPaintView={yaw:cameraYaw,elev:cameraElev,returnRoot:coop.active?root.slice():null};painting=true;bodyPickDirty=true;cancelAnimationFrame(raf);previous=0;acc=0;
  // Face the current camera; put arms slightly out for access to the gloves.
- yaw=cameraHeading(homePosition());const dirs=localDirs('idle');
+ const paintSpot=bodyPaintView.returnRoot?bounds([bodyPaintView.returnRoot[0],baseY,bodyPaintView.returnRoot[2]]):homePosition();yaw=cameraHeading(paintSpot);const dirs=localDirs('idle');
  for(const s of sides){const k=sideSign(s);dirs[s+'Arm']=norm([k*.85,-.50,.07]);dirs[s+'ForeArm']=norm([k*.78,-.62,.05]);dirs[s+'Hand']=norm([k*.54,-.84,.04])}
- setCurrent(groundPose(homePosition(),localBodyQ(yaw),null,dirs,I,yaw));
+ setCurrent(groundPose(paintSpot,localBodyQ(yaw),null,dirs,I,yaw));
  document.body.classList.add('painting-character');W('#lobby-bubble').hidden=true;W('#body-paint-tools').hidden=false;W('#body-paint-undo').disabled=!bodyPaintUndo.length;size();status('Paint LOWXXY','Draw on LOWXXY. Drag empty space to turn the camera.');draw();
  // A resize during the panel change may temporarily invalidate picking. Retry on the first stroke instead of leaving paint mode.
  refreshBodyPick();
@@ -7285,9 +7539,9 @@ function leaveBodyPaint(resume=true){
  if(!painting)return;
  const g=bodyPaintPointer;bodyPaintPointer=null;if(g)releasePointer(g.id);finishBodyPaintStroke();
  painting=false;freeBodyPick();document.body.classList.remove('painting-character');W('#body-paint-tools').hidden=true;
- if(bodyPaintView){cameraYaw=bodyPaintView.yaw;cameraElev=bodyPaintView.elev;bodyPaintView=null}
+ const returnRoot=bodyPaintView?.returnRoot;if(bodyPaintView){cameraYaw=bodyPaintView.yaw;cameraElev=bodyPaintView.elev;bodyPaintView=null}
  if(paintReturnLobby){paintReturnLobby=false;}
- if(ready)size();else if(cam)updateCamera(cam.aspect);yaw=cameraHeading(homePosition());setCurrent(groundPose(homePosition(),localBodyQ(yaw),null,null,I,yaw));stopPersonality(true);lastInteraction=clock;status('Free play','Swipe a shirt or paint LOWXXY. Drag empty floor to orbit.');
+ if(ready)size();else if(cam)updateCamera(cam.aspect);const back=returnRoot?bounds([returnRoot[0],baseY,returnRoot[2]]):homePosition();yaw=cameraHeading(back);setCurrent(groundPose(back,localBodyQ(yaw),null,null,I,yaw));stopPersonality(true);lastInteraction=clock;status(coop.active?'Ready':'Free play',coop.active?hintText:'Swipe a shirt or paint LOWXXY. Drag empty floor to orbit.');
  previous=0;acc=0;if(ready)draw();if(resume&&!hidden&&!dialogOpen&&ready&&!work.ended){cancelAnimationFrame(raf);raf=requestAnimationFrame(frameLoop)}
 }
 function bodyPaintDown(e){
@@ -7372,7 +7626,8 @@ function drawWorkshop(){
   const tilt=w?[.20*osc*w.dir[2],0,-.20*osc*w.dir[0]]:V(),stretch=id==='tramp'?[1+.09*osc,1-.22*osc,1+.09*osc]:[1,1-.025*Math.abs(osc),1];
   if(id==='tramp'&&work.jump){const age=clock-work.jump.start,press=Math.max(0,1-Math.abs(age-BOUNCE_TIME)/.16);stretch[1]*=1-.31*press;stretch[0]*=1+.055*press;stretch[2]*=1+.055*press}
   const scale=mul(stretch,s.size*(id==='box'?boxScale():1));if(coop.active&&id==='belt')scale[1]*=.65;
-  if(id==='box'&&(work.boxDrag||work.boxFlight||work.boxReturn))drawWorkModelQ(id,boxPosition(),boxRotation(),scale);
+  if(id==='box'&&(coop.active||work.boxDrag||work.boxFlight||work.boxReturn))drawWorkModelQ(id,boxPosition(),boxRotation(),scale);
+  else if(coop.active&&id==='booth'){const q=qaxis(Y,s.angle);drawWorkModelQ('booth-base',s.pos,q,scale);coopCartWheels(s.pos,q,s.size);}
   else drawWorkModel(id,s.pos,s.angle,scale,tilt,id==='design'&&work.prepared?colors[work.prepared.color][2]:null);
   if(id==='belt')drawBeltAttachments(s.pos,qmul(qaxis(Z,tilt[2]),qmul(qaxis(X,tilt[0]),qaxis(Y,s.angle+tilt[1]))),scale,clamp(work.beltLevel,0,3),work.doubleShirts,work.beltBoost>0);
  }
@@ -7449,8 +7704,8 @@ function positionBoothUI(topEdge,bottomEdge){
  const show=workRunning()&&count>0&&!work.panel;
  for(let i=0;i<3;i++)W('#order-slot-'+i).hidden=!show||i>=count;
  queue.hidden=!show;queue.style.gridTemplateColumns='repeat('+Math.max(1,count)+', minmax(0,1fr))';
- area.hidden=!show;
- if(show){
+ const cartVisible=coop.active&&workRunning()&&!work.panel;W('#coop-cart-timer').hidden=!cartVisible;area.hidden=!show&&!cartVisible;
+ if(show||cartVisible){
   const aw=area.offsetWidth||Math.min(w-16,count*75),ah=area.offsetHeight||76;
   const left=Math.max(8,(w-aw)/2),top=Math.max(topEdge+6,bottomEdge-ah-8);
   area.style.visibility='visible';
