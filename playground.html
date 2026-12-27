@@ -1560,16 +1560,17 @@ function coopReturnSolo(){
 
 function coopGuest(){return coop.active&&coop.role==='guest'}
 function coopShift(){return coop.active&&!coop.inLobby}
+function coopTutorialHold(){return coopShift()&&coop.peer?.stage==='shift'&&coop.peer.round===coop.round&&coop.peer.guideOpen===true}
 function coopEmit(type,data={}){if(coop.room)coop.queue.push({id:++coop.serial,type,stage:coop.inLobby?'lobby':'shift',round:coop.round||0,...data});}
 function coopMessage(text){const el=W('#coop-message');if(el)el.textContent=text;}
 function coopRoomUI(){
  const active=coop.active,waiting=!!coop.room&&!active;
  W('#coop-paint').hidden=!active||work.ended;W('#coop-host').hidden=active||waiting;W('#coop-join').hidden=active||waiting;W('#coop-leave').hidden=!active&&!waiting;
- W('#coop-inputs').hidden=active||waiting||!coop.joinForm;W('#menu-advanced').hidden=active;W('#menu-quit').hidden=!workRunning();W('#menu-quit').textContent=active?'End team shift':'Quit shift';
+ W('#coop-inputs').hidden=active||waiting||!coop.joinForm;W('#menu-advanced').hidden=false;W('#menu-advanced').textContent=active?'Multiplayer tutorial':'Tutorial';W('#menu-quit').hidden=!workRunning();W('#menu-quit').textContent=active?'End team shift':'Quit shift';
  if(active&&coopNet.phase==='playing')coopMessage('Room '+coop.room+' · '+(coop.role==='host'?'White crown':'Gold crown')+(coop.inLobby?' · Playground':''));
 }
 // Public PeerJS signaling, direct WebRTC data channel. No local server needed.
-const COOP_PROTOCOL='lowxxy-coop-v241';
+const COOP_PROTOCOL='lowxxy-coop-v242';
 const COOP_SYNC_MS=60;
 const coopNet={attempt:0,node:null,conn:null,phase:'idle',timeout:null,loader:null,retryTimer:null,create:null,peerId:null,partner:null,session:null,failures:0,wireSerial:0,wireIn:null,sceneSerial:0,sceneOut:null,sceneIn:null,sceneKey:null,sceneAt:0};
 function coopLoadPeer(){
@@ -1927,7 +1928,7 @@ function coopTeamHandle(e){
   else if(e.action==='deal'&&e.offer===work.dealOfferUntil){const o=orderById(e.order);if(o){work.order=o;ok=frogDeal(e.deal);if(prior&&work.orders.includes(prior))work.order=prior}}
   else if(e.action==='prepare'&&!coopCartMoving()){
    const o=orderById(e.order);
-   if(o&&o.deadline>clock&&work.stock>0&&work.prepared?.order!==o.id&&(!coopTeam.guestReserved||!orderById(coopTeam.guestReserved))&&!coop.peer?.prepared&&Number.isInteger(e.color)&&colors[e.color]&&Number.isInteger(e.print)&&printNames[e.print]){
+   if(o&&o.deadline>clock&&work.stock>0&&work.prepared?.order!==o.id&&(coopTeam.guestReserved==null||!orderById(coopTeam.guestReserved))&&!coop.peer?.prepared&&!coop.peer?.dropped&&Number.isInteger(e.color)&&colors[e.color]&&Number.isInteger(e.print)&&printNames[e.print]){
     work.stock--;shirt={order:o.id,color:e.color,print:e.print,designer:'guest'};coopTeam.guestReserved=o.id;ok=true;renderHUD(true);
    }
   }
@@ -1935,9 +1936,9 @@ function coopTeamHandle(e){
  coopEmit('team-result',{tx:e.tx,action:e.action,ok:!!ok,shirt,team:coopTeamState()});
 }
 function coopTeamResult(e){
- if(coopTeam.pending?.tx!==e.tx)return;coopTeam.pending=null;coopTeamApply(e.team);
+ if(coopTeam.pending?.tx!==e.tx)return;const dropAt=coopTeam.pending.dropAt;coopTeam.pending=null;coopTeamApply(e.team);
  if(!e.ok){announce('That offer or shirt was already taken. Try again.');return}
- if(e.action==='prepare'&&e.shirt){work.prepared=e.shirt;closeWorkPanel();stopPersonality(true);updateScoredCarry();announce('Shirt ready! Meet your friend.');}
+ if(e.action==='prepare'&&e.shirt){if(dropAt||!scoredDropReady()&&!work.panel){scoredDropCreate(e.shirt,dropAt||scoredDropPlace());return}work.prepared=e.shirt;closeWorkPanel();stopPersonality(true);updateScoredCarry();announce('Shirt ready! Meet your friend.');}
  else {announce('Team purchase complete!');if(work.panel===BELT_PANEL)showBeltShop();else if(work.panel==='King Hubris')showFrog();}
  renderHUD(true);
 }
@@ -2119,7 +2120,7 @@ function coopBeginShift(fromHost=false,round=null){
  coop.inLobby=false;coop.starting=true;coopApplyLayout();
  restartRun(true);work.cash=48;work.stock=6;work.questIndex=quests.length-1;coop.starting=false;renderHUD(true);size();
  W('#coop-room-indicator').hidden=true;coopCartTick();coopRoomUI();coopPoll();
- announce('Co-op shift started! Meet at the front to exchange shirts.');return true;
+ announce('Co-op shift started! Meet at the front to exchange shirts.');if(!coopGuideSeen()){openTutorial(true);coopPoll()}return true;
 }
 
 function coopApplyLayout(){
@@ -2154,7 +2155,7 @@ function coopSnapshot(){
  if(!coop.active||!current)return null;
  updateSkin(current);
  const p=work.prepared,carry=scoredCarryActive()?preparedShirtPose():null;
- return {stage:coop.inLobby?'lobby':'shift',round:coop.round||0,result:!coopGuest()?coop.result:null,root:root.slice(),outside:worldCameraActive&&!workEnabled,portalPlane:coopPortalPlane(),portalScale:coopPortalScale(),crown:coopCrownState(),insideBox:coop.inLobby&&!!lobby.insideBox,wearable:coop.inLobby?coopWearableState():null,airRewards:coopShift()?work.coins.filter(c=>c.kind==='air').map(c=>({p:coinPlace(c),id:c.id})):[],hubris:!coopGuest()?coopHubrisState():null,lobbyDrag:null,lobbyProps:coop.inLobby?coopWorldPropsState():null,lobbyShirts:coop.inLobby?coopLobbyShirtState():null,lobbyMachine:coop.inLobby&&!coopGuest()?coopLobbyMachineState():null,lobbyArt:coop.inLobby&&artHasInk?(dialogOpen==='shirt-art'?coopArt.latest:coopLocalArtKey(currentShirtTexture())):null,lobbyEditing:coop.inLobby&&dialogOpen==='shirt-art',designPreview:!coop.inLobby&&work.panel==='Design a shirt'?{color:work.selectedColor,print:work.selectedPrint}:null,passReady:!work.prepared&&!coop.pending&&!work.panel&&!dialogOpen&&!painting&&!grab&&!work.ended,hitPoints:['Head','Hips','Spine','LeftHand','RightHand','LeftLeg','RightLeg'].map(n=>current.v[n]).filter(coopVec),trampUsing:coopPlay.trampOwner===coop.role&&coopTrampIntent(),head:current.v.Head.slice(),friendDrag:coopDragState(),boxHold:coopBoxGuestHold(),r:Array.from(realBones,x=>+x.toFixed(4)),d:Array.from(dualBones,x=>+x.toFixed(4)),prepared:p?{...p}:null,carry:carry?{p:carry.p,q:carry.q,size:carry.size,color:p.color,print:p.print}:null,cash:work.cash,stock:work.stock,ended:work.ended,served:work.served,missed:work.missed,
+ return {stage:coop.inLobby?'lobby':'shift',round:coop.round||0,result:!coopGuest()?coop.result:null,guideOpen:dialogOpen==='tutorial',dropped:!coop.inLobby&&work.dropped?{...work.dropped,pose:scoredDropPose(work.dropped)}:null,root:root.slice(),outside:worldCameraActive&&!workEnabled,portalPlane:coopPortalPlane(),portalScale:coopPortalScale(),crown:coopCrownState(),insideBox:coop.inLobby&&!!lobby.insideBox,wearable:coop.inLobby?coopWearableState():null,airRewards:coopShift()?work.coins.filter(c=>c.kind==='air').map(c=>({p:coinPlace(c),id:c.id})):[],hubris:!coopGuest()?coopHubrisState():null,lobbyDrag:null,lobbyProps:coop.inLobby?coopWorldPropsState():null,lobbyShirts:coop.inLobby?coopLobbyShirtState():null,lobbyMachine:coop.inLobby&&!coopGuest()?coopLobbyMachineState():null,lobbyArt:coop.inLobby&&artHasInk?(dialogOpen==='shirt-art'?coopArt.latest:coopLocalArtKey(currentShirtTexture())):null,lobbyEditing:coop.inLobby&&dialogOpen==='shirt-art',designPreview:!coop.inLobby&&work.panel==='Design a shirt'?{color:work.selectedColor,print:work.selectedPrint}:null,passReady:!work.prepared&&!work.dropped&&!coop.pending&&!work.panel&&!dialogOpen&&!painting&&!grab&&!work.ended,hitPoints:['Head','Hips','Spine','LeftHand','RightHand','LeftLeg','RightLeg'].map(n=>current.v[n]).filter(coopVec),trampUsing:coopPlay.trampOwner===coop.role&&coopTrampIntent(),head:current.v.Head.slice(),friendDrag:coopDragState(),boxHold:coopBoxGuestHold(),r:Array.from(realBones,x=>+x.toFixed(4)),d:Array.from(dualBones,x=>+x.toFixed(4)),prepared:p?{...p}:null,carry:carry?{p:carry.p,q:carry.q,size:carry.size,color:p.color,print:p.print}:null,cash:work.cash,stock:work.stock,ended:work.ended,served:work.served,missed:work.missed,
   ...(coop.role==='host'?{orders:work.orders.map(o=>({...o,remaining:Math.max(0,o.deadline-clock),age:Math.max(0,clock-(o.begin??clock))})),machine:{team:coopTeamState(),box:work.box,boxView:coopBoxNetworkState(),cartElapsed:work.elapsed,trampOwner:coopPlay.trampOwner,beltItems:coopBeltCanMove()?work.beltItems.map(o=>({...o,fall:o.fall==null?null:Math.max(0,clock-o.fall)})):[],beltMoving:coopBeltCanMove(),beltPaused:!!(dialogOpen||painting||hidden),beltLevel:work.beltLevel,boxLevel:work.boxLevel,beltProduced:work.beltProduced,beltRest:work.beltRest,beltBoost:work.beltBoost,doubleShirts:work.doubleShirts}}:{})};
 }
 function coopBacklog(){const c=coopNet.conn;return Math.max(Number(c?.dataChannel?.bufferedAmount)||0,Number(c?._dc?.bufferedAmount)||0,(Number(c?.bufferSize)||0)*16000)}
@@ -2178,7 +2179,7 @@ function coopSceneReceive(p){
 function coopPoll(){
  if(!coop.active||coopNet.phase!=='playing'||!coopNet.conn?.open)return;
  const since=Date.now()-coop.lastSeen;if(since>10000){coopRecover('Connection stalled.');return}if(since>3500)coopLinkStatus('CO-OP · Waiting for friend…');else if(W('#coop-room-indicator').textContent==='CO-OP · Waiting for friend…')coopLinkStatus('');
- if(coopBacklog()>48000)return;
+ if(coopBacklog()>48000)return;const guideHold=coopTutorialHold();if(guideHold)coopLinkStatus('CO-OP · Your friend is reading the tutorial');else if(W('#coop-room-indicator').textContent==='CO-OP · Your friend is reading the tutorial')coopLinkStatus('');
  try{
   const state=coopSnapshot();if(!coopSend({kind:'sync',state,events:coop.queue.slice(0,32),ack:coop.eventCursor}))return;
   if(coopBacklog()<12000)coopScenePoll();
@@ -2218,7 +2219,7 @@ function coopApplyShared(state){
  if(prior!==work.orders.map(o=>o.id).join(',')){if(work.panel==='Design a shirt'&&work.order&&!work.prepared)showDesign();else if(work.panel==='Customer orders')showBooth();renderHUD(true)}
 }
 function coopNear(){return coop.active&&coop.peer&&!coop.peer.insideBox&&!coop.peer.outside&&performance.now()-(coop.peerAt||0)<1500&&Math.hypot(root[0]-coop.peer.root[0],root[2]-coop.peer.root[2])<1.05&&Math.abs(root[1]-coop.peer.root[1])<.65;}
-function coopCanPass(){return coopShift()&&coopNear()&&!coop.pending&&!coop.peer.prepared&&!!work.prepared&&['idle','walk','impact'].includes(mode)&&!grab&&!work.panel&&!dialogOpen&&!painting;}
+function coopCanPass(){return coopShift()&&coopNear()&&!coop.pending&&!coop.peer.prepared&&!coop.peer.dropped&&!coopTutorialHold()&&!!work.prepared&&['idle','walk','impact'].includes(mode)&&!grab&&!work.panel&&!dialogOpen&&!painting;}
 function coopHit(e){
  if(!coopCanPass()||!cam)return false;
  const p=project(add(coop.peer.root,[0,.19,0])),f=project(add(coop.peer.root,[0,-.38,0])),r=gameRect(canvas),x=e.clientX-r.left,y=e.clientY-r.top;
@@ -2253,13 +2254,27 @@ function coopReceive(e){
  if(e.type==='lobby-prop'){return}
  if(coop.inLobby&&!['friend-grab','friend-release','friend-grab-result'].includes(e.type))return;
  if(coopExtraEvent(e))return;
+ if(e.type==='dropped-take'){
+  const d=work.dropped,near=coop.peer&&d&&Math.hypot(coop.peer.root[0]-d.p[0],coop.peer.root[2]-d.p[2])<.85;
+  const ok=!!(d&&d.id===e.dropId&&near&&orderById(d.shirt.order));
+  if(ok){work.dropped=null;if(!coopGuest())coopTeam.guestReserved=d.shirt.order;renderHUD(true);}
+  coopEmit('dropped-grant',{tx:e.tx,dropId:e.dropId,ok,shirt:ok?d.shirt:null});return
+ }
+ if(e.type==='dropped-grant'){
+  const g=coop.pending;if(g?.type!=='drop-take'||g.id!==e.tx)return;coop.pending=null;
+  if(e.ok&&e.shirt&&colors[e.shirt.color]&&printNames[e.shirt.print]&&orderById(e.shirt.order)){
+   work.dropReceived=e.dropId;if(!coopGuest())coopTeam.guestReserved=null;
+   if(g.dropAt||!scoredDropReady())scoredDropCreate(e.shirt,g.dropAt||scoredDropPlace());
+   else{work.prepared={...e.shirt};work.order=orderById(e.shirt.order)||work.order;announce('Shirt recovered!');renderHUD(true);}
+  }else announce('Your friend already collected that shirt.');return
+ }
  if(e.type==='pass'){
   const s=e.shirt,valid=s&&Number.isInteger(s.color)&&!!colors[s.color]&&Number.isInteger(s.print)&&!!printNames[s.print]&&work.orders.some(o=>o.id===s.order),near=Array.isArray(e.from)&&Math.hypot(root[0]-e.from[0],root[2]-e.from[2])<1.25;
-  const ok=valid&&near&&!work.prepared&&!coop.pending&&!work.ended&&!grab&&!painting&&!dialogOpen&&!work.panel;
+  const ok=valid&&near&&scoredDropReady()&&!work.prepared&&!work.dropped&&!coop.pending&&!work.ended&&!grab&&!painting&&!dialogOpen&&!work.panel;
   if(ok){if(!coopGuest())coopTeam.guestReserved=null;coopPlay.passSuppressed=s.order;coopPlay.autoPassAt=performance.now()+1000;work.prepared={...s};work.order=orderById(s.order)||work.order;closeWorkPanel();stopPersonality(true);updateScoredCarry();renderHUD(true);announce('Shirt received! Take it to the booth.');startGesture('wave')}
   coopEmit('pass-ack',{tx:e.tx,ok});
  }else if(e.type==='pass-ack'&&coop.pending?.type==='pass'&&e.tx===coop.pending.id){
-  if(e.ok){if(!coopGuest())coopTeam.guestReserved=work.prepared?.order??null;work.prepared=null;scoredGrip=null;startGesture('wave');announce('Shirt handed to your friend!');renderHUD(true)}else announce('Friend cannot receive the shirt yet.');
+  if(e.ok){if(!coopGuest())coopTeam.guestReserved=work.prepared?.order??null;work.prepared=null;scoredGrip=null;startGesture('wave');announce('Shirt handed to your friend!');renderHUD(true)}else{const p=coop.pending.dropAt;if(p&&work.prepared)scoredDropCreate(work.prepared,p);else announce('Friend cannot receive the shirt yet.');}
   coop.pending=null;
  }else if(e.type==='deliver'&&coop.role==='host'){
   const s=e.shirt,o=work.orders.find(o=>o.id===s?.order&&o.deadline>clock);
@@ -2271,7 +2286,7 @@ function coopReceive(e){
   coopEmit('delivery-ack',{tx:e.tx,ok:true,good,pay});
  }else if(e.type==='delivery-ack'&&coop.pending?.type==='deliver'&&e.tx===coop.pending.id){
   if(e.ok){if(!coop.pending.blank)work.prepared=null;scoredGrip=null;announce(e.good?'Order delivered! +$'+e.pay:'Customer left.');if(e.good)startGesture('wave');renderHUD(true)}
-  else announce('That customer is no longer waiting, or move closer to the booth.');
+  else{const p=coop.pending.dropAt;if(p&&work.prepared)scoredDropCreate(work.prepared,p);else announce('That customer is no longer waiting, or move closer to the booth.');}
   coop.pending=null;
  }else if(e.type==='pay'){work.cash+=Math.max(0,e.amount||0);renderHUD(true);announce('Design reward: +$'+e.amount);}
  else if(e.type==='box-request'&&coop.role==='host'){
@@ -2280,6 +2295,7 @@ function coopReceive(e){
  }else if(e.type==='box-result'&&coop.pending?.type==='box'&&e.tx===coop.pending.id){coop.pending=null;if(e.qty){announce('Collected '+e.qty+' team blank shirts!')}else announce('Box is empty.')}
 }
 function coopDeliver(blank){
+ if(!scoredHandsFree()||coopTutorialHold())return true;
  if(coopCartMoving()){announce('Booth rolling. Deliver when it stops.');return true;}
  if(coop.pending){announce('Wait for the transfer to finish.');return true;}
  if(!atStation('booth')){workGo('booth');return true;}
@@ -2568,7 +2584,7 @@ function hitDirection(n,w){
  return norm(add([forward[0],0,forward[2]],mul(right,dx||lastDir*.12)));
 }
 function startImpact(n,w,power=1){
- dropCarriedShirt();const limb=/Arm|Hand/.test(n),isLeg=/Leg|Foot|Toe/.test(n),head=n==='Head'||n==='Neck',side=n.startsWith('Left')?'Left':n.startsWith('Right')?'Right':null;
+ dropScoredShirt();dropCarriedShirt();const limb=/Arm|Hand/.test(n),isLeg=/Leg|Foot|Toe/.test(n),head=n==='Head'||n==='Neck',side=n.startsWith('Left')?'Left':n.startsWith('Right')?'Right':null;
  const d=hitDirection(n,w);lastDir=d[0]>0?1:-1;
  // Repeated leg hits or a sharp kick deliberately transition to ragdoll.
  if(isLeg&&(clock-lastLegHit<.48||power>1.5)){
@@ -2809,6 +2825,7 @@ function updateWalk(){
   if(w.kind==='lobby-clock'){startClockPickup();return}
    if(w.kind==='lobby-money'){startMoneyToss();return}
   if(w.kind.startsWith('lobby:')){arriveLobby(w.kind.slice(6));return}
+  if(w.kind==='drop-shirt'){scoredDropPickup();return}
   if(w.kind==='inspect-shirt'){startShirtInspection();return}
   if(w.kind==='fetch-crown'){startCrownPickup();return}
   if(w.kind==='chase-crown'){status('Come back!', 'He’s chasing his crown!');return}
@@ -2845,6 +2862,7 @@ function groundTap(x,y){
 }
 function poseCore(q,r,n){return add(r,rot(q,sub(coreRest[n],rest.Hips)))}
 function beginRag(p,held=null,impactName=null,velocity=V()){
+ dropScoredShirt();
  if(lobby?.paintCarry)dropPaintCarry();
  const particles={};
  for(const n of ragNames){
@@ -3076,7 +3094,7 @@ function physicsRag(){
 }
 function activateGrab(){
  if(!grab||grab.activated)return;
- grab.activated=true;
+ dropScoredShirt();grab.activated=true;
  if(mode==='rag'){rag.held=grab.name;rag.held2=null;rag.release=null;rag.contactSince=null;status('Caught','You caught LOWXXY. Drag to lift him.');return;}
  if(mode==='getup'||mode==='trip'||mode==='jump'||mode==='workJump'||mode==='lobbyJump'||mode==='lobbyStunt'){if(mode==='lobbyJump')lobby.jump=null;interruptWorkBounce();beginRag(current,grab.name);status('Caught','You caught LOWXXY. Drag to lift him.');return;}
  grab.baseRoot=root.slice();grab.basePose=current;grab.yaw=yawOf(current.q);grab.lift=0;mode='drag';status('Grabbed','Pull, lift, or flick the selected limb.');
@@ -5652,7 +5670,7 @@ function draw(){
  gl.useProgram(program);bindRenderMesh(bodyMesh);bindBodyPaint();
  if(!theatrePoseUploaded){deformBody();gl.bindBuffer(gl.ARRAY_BUFFER,bodyMesh.vb);gl.bufferSubData(gl.ARRAY_BUFFER,0,skinnedVertices);}gl.uniformMatrix4fv(program.camera,false,camMatrix);const portal=playgroundIntro||worldPortal;const clipOn=portal&&(playgroundIntro?introPhase(performance.now()-portal.at)<.635:(portal.phase==='dive'||portal.phase==='leave'));gl.uniform1f(gl.getUniformLocation(program,'portalActive'),clipOn?1:0);if(clipOn){if(portal.phase==='leave')gl.uniform4f(gl.getUniformLocation(program,'portalPlane'),0,1,0,portal.cut);else gl.uniform4f(gl.getUniformLocation(program,'portalPlane'),...portal.dir,dot(portal.from,portal.dir));}drawInkMesh(program,rig.indexCount,vintageActive());gl.uniform1f(gl.getUniformLocation(program,'portalActive'),0);if(coop.active){coopDrawRemote();coopRing()}updateWorkshopFX();
 }
-function frameLoop(ts){if(!ready||hidden||dialogOpen||painting)return;if(coop.active&&(coopNet.phase!=='playing'||Date.now()-coop.lastSeen>3500)){previous=ts;acc=0;draw();drawGripOverlay();raf=requestAnimationFrame(frameLoop);return;}if(worldPortal){clock+=Math.min(previous?Math.max(0,(ts-previous)/1000):0,.05);updateWorldPortal(ts);draw();previous=ts;acc=0;raf=requestAnimationFrame(frameLoop);return;}if(playgroundIntro){clock+=Math.min(previous?Math.max(0,(ts-previous)/1000):0,.05);updatePlaygroundIntro(ts);draw();previous=ts;acc=0;raf=requestAnimationFrame(frameLoop);return;}if(loadActionPending){previous=0;acc=0;raf=requestAnimationFrame(frameLoop);return}if(work.ended){previous=0;acc=0;draw();drawGripOverlay();return}const interval=mode==='idle'&&!grab&&!orbit&&!shirtDrag&&!crownOff()&&!freeShirts.some(s=>!s.settled)?30:15;if(previous&&ts-previous<interval){raf=requestAnimationFrame(frameLoop);return}const elapsedFrame=previous?ts-previous:0;trackWorkVisualBudget(elapsedFrame,interval);const delta=previous?Math.min(elapsedFrame/1000,.055):0;previous=ts;acc+=delta;while(acc>=DT&&!work.ended){clock+=DT;physics();workTick();updateFreeShirts();acc-=DT}followWorkshopZoom(delta);followKnockCamera(delta);draw();drawGripOverlay();if(work.ended){previous=0;acc=0}else raf=requestAnimationFrame(frameLoop)}
+function frameLoop(ts){if(!ready||hidden||dialogOpen||painting)return;if(coop.active&&(coopNet.phase!=='playing'||Date.now()-coop.lastSeen>3500||coopTutorialHold())){previous=ts;acc=0;draw();drawGripOverlay();raf=requestAnimationFrame(frameLoop);return;}if(worldPortal){clock+=Math.min(previous?Math.max(0,(ts-previous)/1000):0,.05);updateWorldPortal(ts);draw();previous=ts;acc=0;raf=requestAnimationFrame(frameLoop);return;}if(playgroundIntro){clock+=Math.min(previous?Math.max(0,(ts-previous)/1000):0,.05);updatePlaygroundIntro(ts);draw();previous=ts;acc=0;raf=requestAnimationFrame(frameLoop);return;}if(loadActionPending){previous=0;acc=0;raf=requestAnimationFrame(frameLoop);return}if(work.ended){previous=0;acc=0;draw();drawGripOverlay();return}const interval=mode==='idle'&&!grab&&!orbit&&!shirtDrag&&!crownOff()&&!freeShirts.some(s=>!s.settled)?30:15;if(previous&&ts-previous<interval){raf=requestAnimationFrame(frameLoop);return}const elapsedFrame=previous?ts-previous:0;trackWorkVisualBudget(elapsedFrame,interval);const delta=previous?Math.min(elapsedFrame/1000,.055):0;previous=ts;acc+=delta;while(acc>=DT&&!work.ended){clock+=DT;physics();workTick();updateFreeShirts();acc-=DT}followWorkshopZoom(delta);followKnockCamera(delta);draw();drawGripOverlay();if(work.ended){previous=0;acc=0}else raf=requestAnimationFrame(frameLoop)}
 function pick(x,y,opts={}){
  if(!current||!cam||(lobbyActive()&&lobby.insideBox))return null;const box=gameRect(canvas),m=[x-box.left,y-box.top];let best=null,bestScore=Infinity;
  const choices=[['Head',.23],['Hips',.14],['Neck',.10],...sides.flatMap(s=>[[s+'ForeArm',.087],[s+'Hand',.087],[s+'HandTip',.095],[s+'Leg',.085],[s+'Foot',.103],[s+'ToeBase',.09],[s+'Arm',.07]])];
@@ -5691,7 +5709,7 @@ function flushLimbTap(force=false){
 }
 function engageGrips(){
  if(!grab)return;
- grab.activated=true;grab.petting=false;if(grab2){grab2.activated=true;grab2.petting=false}
+ dropScoredShirt();grab.activated=true;grab.petting=false;if(grab2){grab2.activated=true;grab2.petting=false}
  stopPersonality(true);interruptWorkBounce();
  if(mode!=='rag')beginRag(current,grab.name);
  rag.held=grab.name;rag.held2=grab2?.name||null;rag.release=null;rag.contactSince=null;
@@ -5710,6 +5728,7 @@ function releaseLocked(){
  if(!grab?.pinned)return;const g=grab; clearGrips();releaseRag(g,V());
 }
 function down(e){
+ if(coopTutorialHold())return;
  if(painting){bodyPaintDown(e);return}
  if(hitHighfive(e))return;
  if(idleAction?.type==='highfive')stopPersonality(true);
@@ -5733,6 +5752,8 @@ function down(e){
  if(practiceStep()==='orbit'){captureGrip(e);orbit={id:e.pointerId,x:e.clientX,y:e.clientY,yaw:cameraYaw,elev:cameraElev,moved:false,tapSlop:e.pointerType==='touch'?12:6};return}
  if(boxHit(e.clientX,e.clientY)&&beginBoxDrag(e)){pendingLimbTap=null;return}
  const h=pick(e.clientX,e.clientY,{touch});
+ const dropped=scoredDropPick(e.clientX,e.clientY);
+ if(dropped&&(!h||dropped.depth<h.depth+.04)&&Object.keys(stations).every(id=>scoredStationDepth(id,e.clientX,e.clientY)>=dropped.depth-.04)){pendingLimbTap=null;scoredDropWalk(dropped);return}
  const lobbyHit=lobbyActive()?lobbyStationHit(e.clientX,e.clientY):null;
  if(lobbyActive()&&mode==='lobbyJump'&&lobby.jump){const ring=W('#bounce-ring'),r=ring?.getBoundingClientRect();const onRing=ring&&!ring.hidden&&r&&Math.pow((e.clientX-r.left-r.width/2)/Math.max(12,r.width/2+8),2)+Math.pow((e.clientY-r.top-r.height/2)/Math.max(12,r.height/2+8),2)<=1;if(onRing){e.preventDefault();tapLobbyBounce();return}}
  const beltPick=lobbyActive()?pickLobbyBeltShirt(e.clientX,e.clientY):null;
@@ -5915,7 +5936,7 @@ function tickSlowTime(){
  if(!practice){for(const o of work.orders)o.deadline+=extra;work.nextOrderAt+=extra}
  work.slowTime=Math.max(0,work.slowTime-slowed);syncSlowTimeVisual();
 }
-function freshRun(best=0){return {ended:false,finalCash:null,bestCash:best,cash:24,stock:3,box:0,served:0,missed:0,robbed:0,robCooldown:0,belt:true,beltTime:0,beltItems:[],beltProduced:0,beltRest:0,beltLevel:0,boxLevel:0,doubleShirts:false,beltBoost:0,elapsed:0,lastAutosave:clock,boxDrag:null,boxFlight:null,boxReturn:null,boxBurst:[],boxClickUntil:0,orders:[],order:null,prepared:null,nextOrderAt:clock,coins:[],coinDrag:null,pickupPose:null,nextCrownAt:clock+firstCrownDelay(),nextClockAt:clock+firstClockDelay(),slowTime:0,serial:0,questIndex:randomOther(quests.length),questActive:true,questDone:0,questMotion:null,questReadyAt:0,questOfferUntil:QUEST_TASK_DURATION,dealIndex:randomOther(FROG_DEALS.length),dealOfferUntil:dealOfferDuration(),shirtBuys:0,shirtCooldown:0,trampRest:0,jump:null,lastTramp:-99,panel:null,selectedColor:0,selectedPrint:0,toastUntil:0,pending:null,lastRoot:null,lastY:0,wobble:{},lastHUD:-99}}
+function freshRun(best=0){return {ended:false,finalCash:null,bestCash:best,cash:24,stock:3,box:0,served:0,missed:0,robbed:0,robCooldown:0,belt:true,beltTime:0,beltItems:[],beltProduced:0,beltRest:0,beltLevel:0,boxLevel:0,doubleShirts:false,beltBoost:0,elapsed:0,lastAutosave:clock,boxDrag:null,boxFlight:null,boxReturn:null,boxBurst:[],boxClickUntil:0,orders:[],order:null,prepared:null,dropped:null,dropSerial:0,dropReceived:null,nextOrderAt:clock,coins:[],coinDrag:null,pickupPose:null,nextCrownAt:clock+firstCrownDelay(),nextClockAt:clock+firstClockDelay(),slowTime:0,serial:0,questIndex:randomOther(quests.length),questActive:true,questDone:0,questMotion:null,questReadyAt:0,questOfferUntil:QUEST_TASK_DURATION,dealIndex:randomOther(FROG_DEALS.length),dealOfferUntil:dealOfferDuration(),shirtBuys:0,shirtCooldown:0,trampRest:0,jump:null,lastTramp:-99,panel:null,selectedColor:0,selectedPrint:0,toastUntil:0,pending:null,lastRoot:null,lastY:0,wobble:{},lastHUD:-99}}
 let work=freshRun();
 function workshopActive(){return workEnabled}
 function workRunning(){return workEnabled&&(shiftActive||!!practice)&&!work.ended}
@@ -5993,6 +6014,7 @@ function workRead(){
    }
    work.order=work.orders.find(o=>o.id===saved.selectedOrder)||work.orders[0]||null;
    const a=saved.prepared;if(a&&work.orders.some(o=>o.id===a.order)&&Number.isInteger(a.color)&&colors[a.color]&&Number.isInteger(a.print)&&printNames[a.print])work.prepared={order:a.order,color:a.color,print:a.print};
+   if(!work.prepared&&scoredDropValid(saved.dropped)&&orderById(saved.dropped.shirt.order)){work.dropped={...saved.dropped,at:clock-1};work.dropSerial=work.dropped.id;}
   }
  }}catch(e){}
  try{const best=Number(localStorage.getItem(BEST_SCORE_KEY));if(Number.isFinite(best)&&best>=0)work.bestCash=Math.max(work.bestCash,Math.floor(best))}catch(e){}
@@ -6006,7 +6028,7 @@ function workSave(){if(practice||coop.active)return true;try{
  const pickupTime=shiftActive?clock:(work.pauseStart??clock);
  o.crownDelay=Math.max(0,work.nextCrownAt-pickupTime);o.clockDelay=Math.max(0,work.nextClockAt-pickupTime);o.slowTime=work.slowTime;
  o.orders=work.orders.map(a=>({id:a.id,color:a.color,print:a.print,duration:a.duration,remaining:Math.max(0,a.deadline-(shiftActive?clock:(work.pauseStart??clock))),basePay:a.basePay,pay:a.pay,stalled:a.stalled,upsold:a.upsold}));
- o.selectedOrder=work.order?.id??null;o.prepared=work.prepared;localStorage.setItem('lowxxy_workshop_v1',JSON.stringify(o));return true
+ o.selectedOrder=work.order?.id??null;o.prepared=work.prepared;o.dropped=work.dropped;localStorage.setItem('lowxxy_workshop_v1',JSON.stringify(o));return true
 }catch(e){return false}}
 
 function workWalkSpeed(){if(practice)return 1.8;return clamp(1.45+work.elapsed/620+work.served*.025,1.45,2.25)}
@@ -6072,7 +6094,7 @@ function finishOrder(good,msg,o=work.order,options={}){
  return true
 }
 function deliver(blank=false){
- if(work.ended)return;
+ if(work.ended||!scoredHandsFree()||coopTutorialHold())return;
  if(coop.active){coopDeliver(blank);return;}
  if(practice&&blank){announce('Print the matching shirt first.');return}
  // Check the actual printed color/design against ALL live orders.
@@ -6092,7 +6114,7 @@ function prepareShirt(){
  if(work.ended)return;
  if(coop.active&&(coop.pending||coopTeam.pending)){announce("Wait for the shirt transfer.");return}
  const o=work.order;if(!o||!work.orders.includes(o)||clock>=o.deadline){announce('Choose a waiting customer first.');return}
- if(work.prepared){announce('Deliver the existing shirt first.');return}
+ if(work.prepared||work.dropped||coop.pending?.type==='drop-take'){announce('Deliver or recover the existing shirt first.');return}
  if(coop.active&&(coop.peer?.prepared?.order===o.id||(!coopGuest()&&coopTeam.guestReserved===o.id))){announce('Your friend has that order. Choose another customer.');return;}
  if(work.stock<1){announce('You need a blank shirt!');return}
  if(!colors[work.selectedColor]||!printNames[work.selectedPrint]){announce('Choose a color and print.');return}
@@ -6213,6 +6235,7 @@ function startCoinWalk(c){
 }
 function atStation(id){return Math.hypot(root[0]-stations[id].target[0],root[2]-stations[id].target[2])<.16}
 function workGo(id){
+ if(coopTutorialHold()){announce('Your friend is reading the tutorial.');return}
  if(!ready||!workRunning()||!stations[id])return;
  if(coop.active&&['booth','design'].includes(id)&&coopCartMoving()){announce('King Hubris is rearranging the workshop.');return;}if(practice&&!practiceStationAllowed(id)){announce('Follow the glowing tutorial target.');return}
  if(id==='box'){
@@ -6236,7 +6259,7 @@ function arriveWork(id){
  }
  if(id==='box'){if(coop.active){coopBox();return}if(work.boxDrag||work.boxFlight||work.boxReturn)return;if(work.box>=boxCapacity()){announce('Full box! Drag and throw it at LOWXXY.');return}if(work.box){const count=work.box;work.box=0;workStock(count);wobbleStation('box',[.1,.1,.4],.4);announce('Collected '+count+' blank shirt'+(count===1?'':'s')+'!');practiceAction('collect')}else announce('Box is empty. The conveyor makes shirts automatically.');return}
  if(id==='tramp'){beginWorkJump();return}
- if(id==='design'){if(coopCartMoving()){announce('The easel is moving.');return;}syncOrder();if(!work.order){announce('No order yet. Wait for the booth notification.');return}if(work.prepared){announce('Shirt is ready! Deliver it at the booth.');return}if(!work.stock){announce('No blank shirts. Conveyor, trampoline or King Hubris!');return}showDesign();return}
+ if(id==='design'){if(coopCartMoving()){announce('The easel is moving.');return;}syncOrder();if(!work.order){announce('No order yet. Wait for the booth notification.');return}if(work.prepared||work.dropped){announce(work.dropped?'Recover your dropped shirt first.':'Shirt is ready! Deliver it at the booth.');return}if(!work.stock){announce('No blank shirts. Conveyor, trampoline or King Hubris!');return}showDesign();return}
  if(id==='booth'){if(coopCartMoving()){announce('Booth rolling. Orders are paused.');return;}if(coop.active&&!atStation(id)){workGo(id);return}if(work.prepared){deliver();return}showBooth()}
 }
 function standingOnTramp(){const p=lobbyActive()?lobbyPos('tramp'):stations.tramp.pos;return workEnabled&&(!coopShift()||coopPlay.trampOwner===coop.role)&&(!lobbyActive()||!lobby.props.tramp.air&&!lobby.drag)&&Math.hypot(root[0]-p[0],root[2]-p[2])<.23}
@@ -6503,7 +6526,7 @@ function workTick(){
   if(spot){const watch=spawnCoin(add(spot,[0,.85,0]),'clock',20);watch.v=[0,-.15,0];work.nextClockAt=clock+nextClockDelay();announce('A rare pocket watch dropped!');workSave()}
   else work.nextClockAt=clock+5;
  }
- updateCollectibles();
+ scoredDropTick();updateCollectibles();
  if(work.pending?.waiting&&mode==='idle'&&!grab&&!work.panel){const c=work.coins.find(c=>c.id===work.pending.coin);work.pending=null;if(c)startCoinWalk(c)}
  if(work.pending?.station&&mode==='idle'&&!grab&&!work.panel){const id=work.pending.station;work.pending=null;workGo(id)}
  if(work.pending?.floor&&mode==='idle'&&!grab&&!work.panel){const target=work.pending.floor;work.pending=null;walkToFloor(target)}
@@ -6838,7 +6861,23 @@ function updateBoxMotion(){
 }
 
 const TUTORIAL_KEY='lowxxy_workshop_tutorial_v3';
-let guideSeenThisSession=false;
+let guideSeenThisSession=false,coopGuideSeenThisSession=false,coopGuideMode=false;
+const COOP_GUIDE_KEY='lowxxy_coop_tutorial_v1';
+const COOP_GUIDE=[
+ ['LOWXXY','Two LOWXXYs, one workshop!','The host wears the white crown. Your friend wears the gold crown. You share the same workshop, cash, shirt stock, orders and upgrades. Each player controls their own camera.'],
+ ['LOWXXY','Look around!','Drag the empty floor to rotate. Pinch or scroll to zoom. Tap the floor to move. The conveyor divides the room: use the opening at the front to switch sides.'],
+ ['LOWXXY','Collect blank shirts!','Tap the conveyor box to collect blanks for the team. When full, drag and throw the box onto yourself or your friend. Only one player can use the trampoline at a time; tap on green for more shirts.'],
+ ['LOWXXY','Design your orders!','Select an order from the bottom or the board. At the easel, match the requested color and design, then print. Your finished shirt is held in your hands.'],
+ ['LOWXXY','Pass the shirt!','Meet your friend at the front opening. A gold ring marks when you are close enough. Tap your friend or stay close to pass a finished shirt automatically. Either player can design or deliver.'],
+ ['LOWXXY','Careful with that shirt!','Picking up, throwing or knocking over a player drops their finished shirt on the floor. Tap it to walk over and recover it. Your friend can pick it up too.'],
+ ['King Hubris','A little royal sabotage!','Grab and toss your friend to complete my royal challenge. Watch for my tomatoes on either side of the conveyor! Royal deals and machine upgrades apply to BOTH of you.'],
+ ['King Hubris','Time to rearrange!','Watch the countdown near the bottom. I swap the booth and design station when it runs out. Customer timers pause while the stations move.'],
+ ['LOWXXY','Finish the shift together!','Deliver matching shirts at the booth. Watch customer timers and missed orders. When the shift ends you return to the playground together. Tap the big screen to see the team score.'],
+ ['LOWXXY','Ready, pal?','You can swap roles anytime. Open the pause menu and choose Multiplayer tutorial whenever you need a refresher. Have fun!']
+];
+function coopGuideSeen(){if(coopGuideSeenThisSession)return true;try{return localStorage.getItem(COOP_GUIDE_KEY)==='1'}catch(e){return false}}
+function rememberCoopGuide(){coopGuideSeenThisSession=true;try{localStorage.setItem(COOP_GUIDE_KEY,'1')}catch(e){}}
+
 const PRACTICE_GUIDE=[
  {id:'orbit',speaker:'LOWXXY',title:'Look around!',text:'Drag the empty floor to rotate.'},
  {id:'zoom',speaker:'LOWXXY',title:'Zoom in!',text:'Zoom closer to LOWXXY.'},
@@ -6848,7 +6887,7 @@ const PRACTICE_GUIDE=[
  {id:'clockcoin',speaker:'LOWXXY',title:'Time warp!',text:'Grab the watch. Customers slow down for 30s.'},
  {id:'order',speaker:'LOWXXY',title:'Customer incoming!',text:'Tap an order or check the big order screen. Match its color and design!'},
  {id:'design',speaker:'LOWXXY',title:'Make it match!',text:'Tap the easel. Match the order.'},
- {id:'deliver',speaker:'LOWXXY',title:'Cash time!',text:'Tap the booth to deliver your shirt.'},
+ {id:'deliver',speaker:'LOWXXY',title:'Cash time!',text:'Tap the booth to deliver your shirt. If you drop it, tap the shirt on the floor to recover it.'},
  {id:'tramp',speaker:'LOWXXY',title:'Bounce for shirts!',text:'Tap the trampoline, then tap on GREEN to keep your streak. Miss a beat? Start over!'},
  {id:'upgrade',speaker:'LOWXXY',title:'Power up!',text:'Tap the conveyor. Buy Speed I.'},
  {id:'rob',speaker:'King Hubris',title:'Or do it MY way…',text:'Tap my face at the top left or my little workshop screen. I’ve got a deal for you!' },
@@ -6898,6 +6937,13 @@ function closeDialog(){
  if(ready&&!hidden&&!work.ended){cancelAnimationFrame(raf);raf=requestAnimationFrame(frameLoop)}
 }
 function showGuideStep(){
+ if(coopGuideMode){
+  const [speaker,title,dialogue]=COOP_GUIDE[guideStep],king=speaker==='King Hubris';
+  W('#guide-card').classList.toggle('hubris',king);W('#guide-lowxxy').hidden=king;W('#guide-hubris').hidden=!king;
+  W('#guide-speaker').textContent=speaker;W('#guide-step-count').textContent='Multiplayer · '+(guideStep+1)+' / '+COOP_GUIDE.length;
+  W('#guide-heading').textContent=title;W('#guide-dialogue').textContent=dialogue;W('#guide-next').textContent=guideStep===COOP_GUIDE.length-1?'Let’s play!':'Next';
+  W('#guide-card').scrollTop=0;return
+ }
  W('#guide-card').classList.toggle('hubris',false);W('#guide-lowxxy').hidden=false;W('#guide-hubris').hidden=true;
  W('#guide-speaker').textContent='LOWXXY';W('#guide-step-count').textContent='Practice shift';
  W('#guide-heading').textContent='Let’s run the workshop together!';
@@ -6906,10 +6952,10 @@ function showGuideStep(){
 }
 function openTutorial(quick=false){
  if(!workEnabled||practice||!pauseForDialog('tutorial'))return false;
- guideStep=0;quickGuide=quick===true;W('#tutorial-dialog').hidden=false;showGuideStep();W('#guide-next').focus();return true;
+ guideStep=0;coopGuideMode=coop.active;quickGuide=quick===true;W('#tutorial-dialog').hidden=false;showGuideStep();W('#guide-next').focus();return true;
 }
-function finishTutorial(){if(practice){finishPractice();return}if(dialogOpen!=='tutorial')return;rememberGuide();closeDialog()}
-function nextGuide(){if(dialogOpen==='tutorial')beginPractice()}
+function finishTutorial(){if(practice){finishPractice();return}if(dialogOpen!=='tutorial')return;if(coopGuideMode)rememberCoopGuide();else rememberGuide();coopGuideMode=false;closeDialog();if(coop.active)coopPoll()}
+function nextGuide(){if(dialogOpen!=='tutorial')return;if(coopGuideMode){if(guideStep+1<COOP_GUIDE.length){guideStep++;showGuideStep()}else finishTutorial();return}beginPractice()}
 function resetPracticePose(){
  resetLooseCrown();clearGrips();pendingLimbTap=null;orbit=null;rag=null;getup=null;walk=null;trip=null;mode='idle';
  homeRequested=false;angryPending=false;annoyance=0;mood='playful';headTapTimes=[];lastMoodContact=clock;lastInteraction=clock;lastLegHit=-100;lastHeavyHit=-100;nextIdleAt=clock+7;
@@ -7112,7 +7158,7 @@ function workEvents(){
  W('#menu-reset').addEventListener('click',()=>{closeDialog();W('#reset').click()});
  W('#menu-quit').addEventListener('click',()=>{closeDialog();openQuit()});
  W('#menu-ar').addEventListener('click',()=>{workSave();returnToAR()});
- W('#guide-next').addEventListener('click',()=>loadPlaygroundAction('Preparing your tutorial…',nextGuide,()=>ready&&dialogOpen==='tutorial'));
+ W('#guide-next').addEventListener('click',()=>coopGuideMode?nextGuide():loadPlaygroundAction('Preparing your tutorial…',nextGuide,()=>ready&&dialogOpen==='tutorial'));
  W('#practice-exit').addEventListener('click',finishPractice);W('#practice-skip').addEventListener('click',skipPracticeStep);W('#practice-next').addEventListener('click',()=>{finishPractice();if(!workEnabled)toggleWork();if(!shiftActive)startShift()});
  W('#guide-skip').addEventListener('click',finishTutorial);
  W('#quit-button').addEventListener('click',openQuit);
@@ -8367,6 +8413,7 @@ function drawWorkshop(){
  for(const o of work.boxBurst){const t=clock-o.born,p=add(o.pos,add(mul(o.v,t),[0,-1.9*t*t,0]));p[1]=Math.max(.05,p[1]);drawWorkModel('shirt',p,o.angle+t*3,[.86,.86,.86],[t*1.5,0,t*.5])}
  for(const c of work.coins){const p=coinPlace(c);if(c.kind==='clock'){drawWorkModel('clock',p,cameraHeading(p)+.26*Math.sin(clock*2+c.id),[1.12,1.12,1.12]);continue}drawWorkModel(c.kind==='crown'?'crown':'shirt',p,clock*.90+c.id,c.kind==='crown'?[1.12,1.12,1.12]:[1,1,1],V(),c.kind==='air'?null:[1,.85,.32])}
  if(coopShift()&&Array.isArray(coop.peer?.airRewards))for(const a of coop.peer.airRewards){if(coopVec(a.p))drawWorkModel('shirt',a.p,clock*.9+a.id,V(1,1,1));}
+ for(const {d,pose} of scoredDropItems())shirtOnSurface(pose.p,pose.q,pose.size,colors[d.shirt.color][2],coopPresetArt(d.shirt.print));
  const readyShirt=preparedShirtPose();
  if(readyShirt)shirtOnSurface(readyShirt.p,readyShirt.q,readyShirt.size,colors[work.prepared.color][2],coopShift()?coopPresetArt(work.prepared.print):null);
  updateWorkLabels()
@@ -8486,6 +8533,7 @@ function updateBeltSmoke(){
 }
 function workClickAt(x,y){
  if(!workRunning()||!cam)return false;
+ const dropped=scoredDropPick(x,y);if(dropped&&Object.keys(stations).every(id=>scoredStationDepth(id,x,y)>=dropped.depth-.04))return scoredDropWalk(dropped);
  const coin=pickCoin(x,y);if(coin){startCoinWalk(coin.item);return true}
  let best=null,depth=Infinity;for(const id of Object.keys(stations)){const t=scoredStationDepth(id,x,y);if(t<depth){best=id;depth=t}}
  if(best){workGo(best);return true}return false
@@ -9154,7 +9202,76 @@ function finishInspectionForMove(){
  return true
 }
 let inspectionInterruptions=0,scoredGrip=null;
-function scoredCarryActive(){return workRunning()&&!!work.prepared&&['idle','walk','impact'].includes(mode)&&!grab}
+function scoredDropPlace(){
+ // Anchor on the original side of the conveyor, before the character moves.
+ const p=bounds([root[0],baseY,root[2]]);return [p[0],.035,p[2]]
+}
+function scoredHandsFree(){return workRunning()&&!grab&&!grab2&&!dialogOpen&&!painting&&['idle','walk','impact'].includes(mode)}
+function scoredDropReady(){
+ return scoredHandsFree()&&!work.panel
+}
+function scoredDropCreate(shirt,pos){
+ if(!shirt||!workRunning())return false;
+ const p=pos||scoredDropPlace();
+ work.dropped={id:++work.dropSerial,shirt:{...shirt},p:p.slice(),from:clamp(root[1]-.035,.15,.85),at:clock,angle:yaw};
+ // A dropped shirt never follows the player or counts as a carried order.
+ work.prepared=null;scoredGrip=null;work.pending=null;
+ announce('Shirt dropped! Tap it to pick it back up.');renderHUD(true);workSave();return true
+}
+function dropScoredShirt(){
+ if(!workRunning())return false;
+ const p=scoredDropPlace();work.pending=null;
+ // Do not clone an in-flight handoff or delivery. If declined, drop at the original spot.
+ if(coop.active&&coop.pending&&['pass','deliver','drop-take'].includes(coop.pending.type)){
+  coop.pending.dropAt??=p;scoredGrip=null;return true
+ }
+ if(coop.active&&coopTeam.pending?.action==='prepare')coopTeam.pending.dropAt??=p;
+ if(!work.prepared)return false;
+ return scoredDropCreate(work.prepared,p)
+}
+function scoredDropPose(d){
+ const t=clamp((clock-d.at)/.38,0,1),p=d.p.slice();p[1]+=(d.from||0)*(1-t*t);
+ const q=qmul(qaxis(Y,d.angle||0),qaxis(X,-Math.PI*.5*smooth(t)));
+ return {p,q,size:1.67}
+}
+function scoredDropValid(d){return !!(d&&Number.isSafeInteger(d.id)&&d.shirt&&colors[d.shirt.color]&&printNames[d.shirt.print]&&coopVec(d.p))}
+function scoredDropRemote(){
+ const d=coopShift()&&coop.peer?.stage==='shift'&&coop.peer.round===coop.round?coop.peer.dropped:null;
+ return scoredDropValid(d)&&orderById(d.shirt.order)&&!(work.dropReceived===d.id)?d:null
+}
+function scoredDropItems(){
+ const list=[];if(scoredDropValid(work.dropped))list.push({d:work.dropped,pose:scoredDropPose(work.dropped),remote:false});
+ const d=scoredDropRemote();if(d&&coopVec(d.pose?.p)&&Array.isArray(d.pose?.q)&&d.pose.q.length===4&&d.pose.q.every(Number.isFinite))list.push({d,pose:d.pose,remote:true});return list
+}
+function scoredDropPick(x,y){
+ if(!workRunning()||!cam)return null;
+ const r=gameRect(canvas),dims=workAssets.models.shirt.size;let best=null;
+ for(const it of scoredDropItems()){
+  const {p,q,size}=it.pose,pts=[];
+  for(const a of [-1,1])for(const b of [-1,1])pts.push(project(add(p,rot(q,[a*dims[0]*size*.5,b*dims[1]*size*.5,0]))));
+  const cx=pts.map(v=>v[0]),cy=pts.map(v=>v[1]),depth=project(p)[2],mx=x-r.left,my=y-r.top;
+  if(depth>0&&mx>=Math.min(...cx)-13&&mx<=Math.max(...cx)+13&&my>=Math.min(...cy)-13&&my<=Math.max(...cy)+13&&(!best||depth<best.depth))best={...it,depth}
+ }return best
+}
+function scoredDropWalk(it){
+ if(!scoredDropReady()||work.prepared||coop.pending||coopTeam.pending||it.remote&&work.dropped){announce('Finish your current shirt first.');return true}
+ closeWorkPanel();stopPersonality(true);work.pending={drop:it.d.id,remote:it.remote};
+ startWalkTo([it.d.p[0],baseY,it.d.p[2]],'drop-shirt');return true
+}
+function scoredDropPickup(){
+ const g=work.pending;work.pending=null;if(!g||g.drop==null||!scoredDropReady()||work.prepared)return;
+ const d=g.remote?scoredDropRemote():work.dropped;if(!d||d.id!==g.drop||Math.hypot(root[0]-d.p[0],root[2]-d.p[2])>.55)return;
+ if(g.remote){if(work.dropped||coop.pending)return;const tx=++coop.serial;coop.pending={id:tx,type:'drop-take',dropId:d.id};coopEmit('dropped-take',{tx,dropId:d.id});return}
+ work.dropped=null;work.prepared={...d.shirt};work.order=orderById(d.shirt.order)||work.order;
+ announce('Shirt recovered!');renderHUD(true);workSave()
+}
+function scoredDropTick(){
+ const d=work.dropped;if(d&&!orderById(d.shirt.order)){
+  const next=matchingShirtOrder(d.shirt);if(next)d.shirt.order=next.id;else{work.dropped=null;workSave()}
+ }
+ if(work.dropReceived!=null&&coop.peer?.dropped?.id!==work.dropReceived)work.dropReceived=null;
+}
+function scoredCarryActive(){return workRunning()&&!!work.prepared&&!coop.pending?.dropAt&&['idle','walk','impact'].includes(mode)&&!grab}
 function updateScoredCarry(){
  if(!scoredCarryActive()){scoredGrip=null;return}
  const p=poseCopy(current),face=qaxis(Y,yaw),size=1.67,front=rot(face,Z),q=qmul(face,qaxis(X,-.07)),reach=coop.active&&coop.pending?.type==='pass'?.06*smooth((clock-coop.pending.at)/.22):0,center=add(root,add(mul(front,.35+reach),[0,-.035+.008*Math.sin(clock*13),0]));
