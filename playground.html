@@ -1539,7 +1539,7 @@ function coopCaptureSolo(){
 }
 function coopReturnSolo(){
  if(!coopSolo)return;
- const old=coopSolo;coopSolo=null;
+ const old=coopSolo,showScores=coop.inLobby&&!!coop.result;coopSolo=null;
  cancelAnimationFrame(raf);
  if(painting)leaveBodyPaint(false);
  clearGrips();clearWorkshopPinch();cancelPropGrabs();clearFreeShirts();
@@ -1549,29 +1549,29 @@ function coopReturnSolo(){
  const qi=quests.findIndex(q=>q.id==='friend-drag');if(qi>=0)quests.splice(qi,1);
  Object.assign(coop,{active:false,inLobby:false,role:null,peer:null,prevPeer:null,queue:[],pending:null,joinForm:false,serial:0,eventCursor:0});
  Object.assign(coopPlay,{boxVisual:null,boxOwner:null,dragOut:null,dragIn:null,dragCooldown:0,cartAt:0,cartElapsed:0,cartWheel:0,cartWasMoving:false,easelMoving:false,autoPassAt:0,closeSince:0,passSuppressed:null,trampOwner:null,trampAt:0,trampPending:null,grabGlowUntil:0,tomatoes:[],tomatoPlan:null,tomatoNext:30});
- coopInkResetPeer();coopShirtArtReset();
+ coopInkResetPeer();coopShirtArtReset();coop.round=0;coop.result=null;coop.teamBest=0;coop.finishing=false;
  work=old.work.ended?freshRun(old.work.bestCash):old.work;lastScore=old.lastScore;shiftActive=false;resumeAvailable=!old.work.ended&&(old.shiftActive||old.resumeAvailable);workEnabled=true;
  if(old.shiftActive)work.pauseStart=old.at;
  work.panel=null;work.pending=null;work.jump=null;work.boxDrag=null;work.boxFlight=null;work.boxReturn=null;work.coinDrag=null;work.coins=[];
- W('#work-menu').hidden=true;W('#quit-dialog').hidden=true;W('#run-over').hidden=true;W('#coop-final-breakdown').hidden=true;W('#coop-pass-ring').hidden=true;W('#coop-grab-halo').hidden=true;W('#coop-cart-timer').hidden=true;W('#run-over .final-label').textContent='Cash score';W('#best-score').parentElement.hidden=false;W('#restart-run').textContent='PLAY AGAIN';dialogOpen=null;dialogReturnFocus=null;lockDialogControls(false);
- closeWorkPanel();resetLobby();resetPracticePose();cameraYaw=0;cameraElev=.24;resetWorkZoom();defaultLobbyZoom();setRunControls(false);syncShiftUI();if(ready)size();workToast.hidden=true;coopMessage('');coopRoomUI();renderHUD(true);status('Ready',hintText);
+ W('#work-menu').hidden=true;W('#quit-dialog').hidden=true;W('#run-over').hidden=true;W('#coop-final-breakdown').hidden=true;W('#coop-room-indicator').hidden=true;W('#coop-pass-ring').hidden=true;W('#coop-grab-halo').hidden=true;W('#coop-cart-timer').hidden=true;W('#run-over .final-label').textContent='Cash score';W('#best-score').parentElement.hidden=false;W('#restart-run').textContent='PLAY AGAIN';dialogOpen=null;dialogReturnFocus=null;lockDialogControls(false);
+ closeWorkPanel();resetLobby();stageScores=showScores;resetPracticePose();cameraYaw=0;cameraElev=.24;resetWorkZoom();defaultLobbyZoom();setRunControls(false);syncShiftUI();if(ready)size();workToast.hidden=true;coopMessage('');coopRoomUI();renderHUD(true);status('Ready',hintText);
  previous=0;acc=0;workSave();if(ready&&!hidden){draw();raf=requestAnimationFrame(frameLoop)}W('#play-shift').focus?.();
 }
 
 function coopGuest(){return coop.active&&coop.role==='guest'}
 function coopShift(){return coop.active&&!coop.inLobby}
-function coopEmit(type,data={}){if(coop.room)coop.queue.push({id:++coop.serial,type,stage:coop.inLobby?'lobby':'shift',...data});}
+function coopEmit(type,data={}){if(coop.room)coop.queue.push({id:++coop.serial,type,stage:coop.inLobby?'lobby':'shift',round:coop.round||0,...data});}
 function coopMessage(text){const el=W('#coop-message');if(el)el.textContent=text;}
 function coopRoomUI(){
  const active=coop.active,waiting=!!coop.room&&!active;
  W('#coop-paint').hidden=!active||work.ended;W('#coop-host').hidden=active||waiting;W('#coop-join').hidden=active||waiting;W('#coop-leave').hidden=!active&&!waiting;
- W('#coop-inputs').hidden=active||waiting||!coop.joinForm;W('#menu-advanced').hidden=active;W('#menu-quit').hidden=active||!workRunning();
- if(active&&coopNet.phase!=='lost')coopMessage('Room '+coop.room+' · '+(coop.role==='host'?'White crown':'Gold crown')+(coop.inLobby?' · Playground':''));
+ W('#coop-inputs').hidden=active||waiting||!coop.joinForm;W('#menu-advanced').hidden=active;W('#menu-quit').hidden=!workRunning();W('#menu-quit').textContent=active?'End team shift':'Quit shift';
+ if(active&&coopNet.phase==='playing')coopMessage('Room '+coop.room+' · '+(coop.role==='host'?'White crown':'Gold crown')+(coop.inLobby?' · Playground':''));
 }
 // Public PeerJS signaling, direct WebRTC data channel. No local server needed.
-const COOP_PROTOCOL='lowxxy-coop-v239';
+const COOP_PROTOCOL='lowxxy-coop-v240';
 const COOP_SYNC_MS=60;
-const coopNet={attempt:0,node:null,conn:null,phase:'idle',timeout:null,loader:null};
+const coopNet={attempt:0,node:null,conn:null,phase:'idle',timeout:null,loader:null,retryTimer:null,create:null,peerId:null,partner:null,session:null,failures:0,wireSerial:0,wireIn:null,sceneSerial:0,sceneOut:null,sceneIn:null,sceneKey:null,sceneAt:0};
 function coopLoadPeer(){
  if(typeof globalThis.Peer==='function')return Promise.resolve(globalThis.Peer);
  if(coopNet.loader)return coopNet.loader;
@@ -1588,56 +1588,116 @@ function coopLoadPeer(){
 }
 function coopCode(){const a=new Uint32Array(1);crypto.getRandomValues(a);return String(100000+a[0]%900000)}
 function coopPeerID(code){return COOP_PROTOCOL+'-'+code}
-function coopDispose(){
- ++coopNet.attempt;clearTimeout(coopNet.timeout);clearInterval(coop.timer);coop.timer=null;
+function coopDispose(delay=0){
+ ++coopNet.attempt;clearTimeout(coopNet.timeout);clearTimeout(coopNet.retryTimer);clearInterval(coop.timer);coop.timer=null;
  const c=coopNet.conn,n=coopNet.node;coopNet.conn=null;coopNet.node=null;coopNet.phase='idle';
- try{c?.close()}catch{}try{n?.destroy()}catch{}
+ Object.assign(coopNet,{retryTimer:null,create:null,peerId:null,partner:null,session:null,failures:0,wireSerial:0,wireIn:null,sceneOut:null,sceneIn:null,sceneKey:null,sceneAt:0});
+ const close=()=>{try{c?.close()}catch{}try{n?.destroy()}catch{}};if(delay)setTimeout(close,delay);else close();
+}
+function coopLinkStatus(text){
+ const el=W('#coop-room-indicator');el.textContent=text;el.hidden=!text;
+}
+function coopScheduleRetry(){
+ clearTimeout(coopNet.retryTimer);if(!coop.active||coopNet.phase!=='recovering')return;
+ const attempt=coopNet.attempt;
+ coopNet.retryTimer=setTimeout(()=>{coopNet.retryTimer=null;
+  if(attempt!==coopNet.attempt||!coop.active||coopNet.phase!=='recovering')return;
+  const n=coopNet.node;
+  if(!n||n.destroyed){if(coopNet.create)coopNet.create();else coopScheduleRetry();return}
+  if(n.disconnected){try{n.reconnect()}catch{}coopScheduleRetry();return}
+  if(coop.role==='guest'&&!coopNet.conn){try{coopAttach(n.connect(coopPeerID(coop.room),{reliable:true,serialization:'json',label:COOP_PROTOCOL,metadata:{protocol:COOP_PROTOCOL}}),coop.role,attempt)}catch{coopScheduleRetry()}}
+  else coopScheduleRetry();
+ },1300);
+}
+function coopRecover(message){
+ if(!coop.active)return;
+ if(coopNet.phase==='recovering'&&!coopNet.conn&&coopNet.retryTimer)return;
+ const c=coopNet.conn;coopNet.conn=null;clearTimeout(coopNet.timeout);coopNet.phase='recovering';coopNet.wireIn=null;coopNet.sceneIn=null;coopNet.sceneOut=null;coopNet.sceneKey=null;coopNet.sceneAt=0;
+ coopRemoteRelease();try{c?.close()}catch{}
+ coopLinkStatus('CO-OP · Reconnecting…');coopMessage(message+' Reconnecting to the same room…');
+ coopScheduleRetry();
 }
 function coopFail(message){
+ if(coop.active){coopRecover(message);return}
  coopDispose();coop.busy=false;
- if(coop.active){
-  coopRemoteRelease();coop.peer=null;coop.prevPeer=null;coop.pending=null;coopNet.phase='lost';
-  W('#coop-room-indicator').textContent='CO-OP · Friend disconnected';
-  coopMessage(message+' Leave multiplayer to return to your saved solo game.');announce('Friend disconnected.');return;
- }
  Object.assign(coop,{room:null,role:null,peer:null,queue:[],pending:null,joinForm:coop.role==='guest'});
  coopRoomUI();coopMessage(message);
 }
 function coopSend(packet){
  const c=coopNet.conn;if(!c?.open)return false;
- try{c.send({...packet,protocol:COOP_PROTOCOL});return true}catch(e){coopFail('Connection interrupted.');return false}
+ try{
+  const full={...packet,protocol:COOP_PROTOCOL},str=JSON.stringify(full);
+  // Keep each data-channel message below common mobile WebRTC limits.
+  if(str.length<=7000)c.send(full);
+  else{
+   const id=++coopNet.wireSerial,total=Math.ceil(str.length/5500);
+   if(total>256)return false;
+   for(let i=0;i<total;i++)c.send({kind:'wire',protocol:COOP_PROTOCOL,id,index:i,total,part:str.slice(i*5500,(i+1)*5500)});
+  }
+  coopNet.failures=0;return true
+ }catch(e){
+  if(!c.open||++coopNet.failures>=3)coopFail('Connection interrupted.');
+  else console.warn('Waiting for multiplayer channel',e);
+  return false
+ }
+}
+function coopDispatch(p){
+ if(p.kind==='wire'){
+  if(!Number.isSafeInteger(p.id)||!Number.isInteger(p.total)||p.total<1||p.total>256||!Number.isInteger(p.index)||p.index<0||p.index>=p.total||typeof p.part!=='string'||p.part.length>5500)return;
+  if(p.index===0)coopNet.wireIn={id:p.id,total:p.total,parts:[]};
+  const b=coopNet.wireIn;if(!b||b.id!==p.id||b.total!==p.total||b.parts.length!==p.index)return;
+  b.parts.push(p.part);if(b.parts.length!==b.total)return;coopNet.wireIn=null;
+  try{const d=JSON.parse(b.parts.join(''));if(d.protocol===COOP_PROTOCOL&&d.kind!=='wire')coopDispatch(d)}catch(e){console.warn('Invalid multiplayer fragment',e)}return;
+ }
+ if(p.kind==='leave'){coopLeave(false);return}
+ if(p.kind==='sync')coopSync(p);else if(p.kind==='paint')coopInkReceive(p);else if(p.kind==='shirt-art')coopShirtArtReceive(p);else if(p.kind==='scene-part')coopSceneReceive(p);
+}
+function coopResumeLink(){
+ clearTimeout(coopNet.timeout);clearTimeout(coopNet.retryTimer);coopNet.phase='playing';coopNet.failures=0;coopNet.sceneKey=null;coopNet.sceneAt=0;coop.lastSeen=Date.now();
+ // Restart interrupted artwork from a complete revision.
+ coopInk.sendIndex=0;coopArt.pending=Array.from(coopArt.local,([id,v])=>({id,url:v.url,index:0}));
+ coopLinkStatus('');coopRoomUI();coopPoll();
 }
 function coopAttach(c,role,attempt){
  if(attempt!==coopNet.attempt||coopNet.conn){try{c.close()}catch{}return}
  coopNet.conn=c;coopNet.phase='handshake';
  clearTimeout(coopNet.timeout);
- coopNet.timeout=setTimeout(()=>{if(attempt===coopNet.attempt&&!coop.active)coopFail('Could not connect to your friend. Try again.')},20000);
+ coopNet.timeout=setTimeout(()=>{if(attempt===coopNet.attempt)coopFail('Could not connect to your friend.')},coop.active?8000:20000);
  const current=()=>attempt===coopNet.attempt&&coopNet.conn===c;
  let opened=false;
- function open(){if(!current()||opened)return;opened=true;if(role==='guest')coopSend({kind:'hello',room:coop.room});}
+ function open(){if(!current()||opened)return;opened=true;if(role==='guest')coopSend({kind:coop.active?'resume':'hello',room:coop.room,session:coopNet.session});}
  c.on('open',open);
  c.on('data',p=>{
   if(!current()||!p||p.protocol!==COOP_PROTOCOL)return;
-  if(!coop.active){
-   if(role==='host'&&p.kind==='hello'&&p.room===coop.room&&coopNet.phase==='handshake'){
-    coopNet.phase='accepted';coopSend({kind:'accept',room:coop.room});
-   }else if(role==='guest'&&p.kind==='accept'&&p.room===coop.room&&coopNet.phase==='handshake'){
-    coopNet.phase='accepted';coopSend({kind:'ready',room:coop.room});
-   }else if(role==='host'&&p.kind==='ready'&&p.room===coop.room&&coopNet.phase==='accepted'){
-    if(coopSend({kind:'start',room:coop.room}))coopLaunch();
-   }else if(role==='guest'&&p.kind==='start'&&p.room===coop.room&&coopNet.phase==='accepted')coopLaunch();
-   return;
-  }
-  if(p.kind==='sync')coopSync(p);else if(p.kind==='paint')coopInkReceive(p);else if(p.kind==='shirt-art')coopShirtArtReceive(p);
+  try{
+   if(!coop.active){
+    if(role==='host'&&p.kind==='hello'&&p.room===coop.room&&coopNet.phase==='handshake'){
+     coopNet.partner=c.peer||null;coopNet.session=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
+     coopNet.phase='accepted';coopSend({kind:'accept',room:coop.room,session:coopNet.session});
+    }else if(role==='guest'&&p.kind==='accept'&&p.room===coop.room&&coopNet.phase==='handshake'&&typeof p.session==='string'){
+     coopNet.session=p.session;coopNet.partner=c.peer||null;coopNet.phase='accepted';coopSend({kind:'ready',room:coop.room,session:coopNet.session});
+    }else if(role==='host'&&p.kind==='ready'&&p.room===coop.room&&p.session===coopNet.session&&coopNet.phase==='accepted'){
+     if(coopSend({kind:'start',room:coop.room}))coopLaunch();
+    }else if(role==='guest'&&p.kind==='start'&&p.room===coop.room&&coopNet.phase==='accepted')coopLaunch();
+    return;
+   }
+   if(coopNet.phase==='handshake'){
+    if(role==='host'&&p.kind==='resume'&&p.room===coop.room&&p.session===coopNet.session){
+     if(coopSend({kind:'resume-ok',room:coop.room,session:coopNet.session}))coopResumeLink();
+    }else if(role==='guest'&&p.kind==='resume-ok'&&p.room===coop.room&&p.session===coopNet.session)coopResumeLink();
+    return;
+   }
+   if(coopNet.phase==='playing'){coopDispatch(p)}
+  }catch(e){console.warn('Multiplayer packet skipped; next state will resync',e)}
  });
- c.on('close',()=>{if(current())coopFail('Friend disconnected.')});
+ c.on('close',()=>{if(current())coopFail('Friend connection interrupted.')});
  c.on('error',()=>{if(current())coopFail('Could not maintain the connection.')});
  if(c.open)open();
 }
 function coopLaunch(){
  clearTimeout(coopNet.timeout);coopNet.phase='playing';coop.busy=false;
  coopStart();if(!coop.active)return;
- coop.timer=setInterval(coopPoll,COOP_SYNC_MS);coopPoll();
+ coop.lastSeen=Date.now();coop.timer=setInterval(coopPoll,COOP_SYNC_MS);coopPoll();
 }
 async function coopConnect(role){
  if(coop.busy||coop.room)return;
@@ -1651,18 +1711,19 @@ async function coopConnect(role){
   function create(){
    if(attempt!==coopNet.attempt)return;
    const options={secure:true,debug:0};
-   const node=role==='host'?new PeerClass(coopPeerID(coop.room),options):new PeerClass(options);
-   coopNet.node=node;coopNet.phase='signaling';
+   const node=role==='host'?new PeerClass(coopPeerID(coop.room),options):coopNet.peerId?new PeerClass(coopNet.peerId,options):new PeerClass(options);
+   coopNet.node=node;coopNet.phase=coop.active?'recovering':'signaling';
    const valid=()=>attempt===coopNet.attempt&&coopNet.node===node;
    clearTimeout(coopNet.timeout);
    coopNet.timeout=setTimeout(()=>{if(valid()&&!coop.active)coopFail('Connection service timed out. Try again.')},25000);
-   node.on('open',()=>{
-    if(!valid())return;
+   node.on('open',id=>{
+    if(!valid())return;coopNet.peerId=id||node.id||coopNet.peerId;
+    if(coop.active){clearTimeout(coopNet.timeout);coopNet.phase='recovering';coopScheduleRetry();return;}
     if(role==='host'){clearTimeout(coopNet.timeout);coopNet.phase='waiting';coopMessage('Your room code: '+coop.room+' · Waiting for friend…');}
     else{coopMessage('Joining room '+coop.room+'…');coopAttach(node.connect(coopPeerID(coop.room),{reliable:true,serialization:'json',label:COOP_PROTOCOL,metadata:{protocol:COOP_PROTOCOL}}),role,attempt)}
    });
    node.on('connection',c=>{
-    if(!valid()||role!=='host'||coopNet.conn||coopNet.phase!=='waiting'||c.label!==COOP_PROTOCOL||c.metadata?.protocol!==COOP_PROTOCOL){try{c.close()}catch{}return}
+    if(!valid()||role!=='host'||coopNet.conn||(!['waiting','recovering'].includes(coopNet.phase))||(coop.active&&coopNet.partner&&c.peer!==coopNet.partner)||c.label!==COOP_PROTOCOL||c.metadata?.protocol!==COOP_PROTOCOL){try{c.close()}catch{}return}
     coopAttach(c,role,attempt);
    });
    node.on('error',e=>{
@@ -1672,16 +1733,16 @@ async function coopConnect(role){
     coopFail(e.type==='peer-unavailable'?'Room not found or unavailable. Check the code and ask your friend to host.':'Multiplayer connection failed. Try again or use a different network.');
    });
    node.on('disconnected',()=>{if(valid()&&!coopNet.conn?.open)coopFail('Connection service disconnected. Try again.')});
-   node.on('close',()=>{if(valid())coopFail('Connection closed.')});
-  }create();
+   node.on('close',()=>{if(valid()){coopNet.node=null;coopFail('Connection closed.')}});
+  }coopNet.create=create;create();
  }catch(e){if(attempt===coopNet.attempt)coopFail(e.message||'Multiplayer connection failed.')}
 }
-function coopLeave(){
- const wasActive=coop.active;coopDispose();coop.room=null;coop.busy=false;
+function coopLeave(notify=true){
+ const wasActive=coop.active;if(notify&&wasActive)coopSend({kind:'leave'});coopDispose(notify&&wasActive?200:0);coop.room=null;coop.busy=false;
  if(wasActive){coopReturnSolo();return}
  Object.assign(coop,{role:null,peer:null,queue:[],pending:null});coopMessage('');coopRoomUI();
 }
-window.addEventListener('pagehide',()=>coopDispose());
+window.addEventListener('pagehide',e=>{if(!e.persisted)coopDispose()});
 // Each sandbox shirt retains the immutable design revision that created it.
 const coopArt={byTexture:new Map(),local:new Map(),remote:new Map(),incoming:new Map(),pending:[],easelKey:null,latest:null,preset:new Map()};
 function coopShirtArtReset(){
@@ -1969,7 +2030,7 @@ function coopCrownState(){return crownOff()?{p:looseCrown.p.slice(),q:looseCrown
 function coopStart(){
  if(coop.active)return;
  // Join the original free-play workshop first, not the timed co-op map.
- workSave();coopCaptureSolo();coopInkResetPeer();coopShirtArtReset();coop.active=true;coop.inLobby=true;coop.starting=true;
+ workSave();coopCaptureSolo();coop.round=0;coop.result=null;coop.teamBest=0;coop.finishing=false;coopInkResetPeer();coopShirtArtReset();coop.active=true;coop.inLobby=true;coop.starting=true;
  quests.push({id:'friend-drag',name:'A little royal sabotage!',detail:'Working together, are we? Grab your partner and toss them around! Let’s see how well you work together now! Ribbit!',reward:20,bonus:1});
  if(dialogOpen)closeDialog();
  if(painting)leaveBodyPaint(false);
@@ -1996,10 +2057,32 @@ function coopLobbyApply(o,held){
  if(o.id==='booth'){f.p[1]=0;f.air=false;f.wheelRoll=Number.isFinite(o.wheelRoll)?o.wheelRoll:0;for(const part of Object.values(lobby.props))if(part.station==='booth'&&!part.loose){part.p=add(f.p,rot(f.q,part.queueOffset||mul(part.center,part.scale)));part.q=f.q.slice()}}
 }
 function coopLobbyRelease(id){if(coop.active&&coop.inLobby){const prop=coopLobbyPropState(id);if(prop)coopEmit('lobby-prop',{prop})}}
-function coopBeginShift(fromHost=false){
+function coopFinishShift(){
+ if(!coop.active||coop.inLobby||coopGuest()||coop.finishing)return;
+ coop.finishing=true;const result={round:coop.round||0,cash:Math.max(0,Math.floor(work.cash)),served:work.served||0,missed:work.missed||0,robbed:work.robbed||0,best:Math.max(coop.teamBest||0,Math.floor(work.cash))};
+ coopEmit('finish-shift',{result});work.ended=true;queueMicrotask(()=>{if(coop.active&&!coop.inLobby&&coop.round===result.round)coopReturnHub(result)});
+}
+function coopReturnHub(result){
+ if(!coop.active||coop.inLobby||!result||result.round!==(coop.round||0)||!Number.isFinite(result.cash))return false;
+ coop.result={round:result.round,cash:Math.max(0,Math.floor(result.cash)),served:Math.max(0,Math.floor(result.served||0)),missed:Math.max(0,Math.floor(result.missed||0)),robbed:Math.max(0,Math.floor(result.robbed||0)),best:Math.max(0,Math.floor(result.best||result.cash))};coop.teamBest=coop.result.best;coopResetRealWorld();
+ if(painting)leaveBodyPaint(false);if(dialogOpen)closeDialog();cancelPropGrabs();clearGrips();clearWorkshopPinch();coopRemoteRelease();if(coopPlay.dragOut){releasePointer(coopPlay.dragOut.id);coopPlay.dragOut=null}
+ cancelAnimationFrame(raf);clearFreeShirts();closeWorkPanel();
+ if(coopSolo?.stationData)for(const [id,v] of Object.entries(coopSolo.stationData)){const st=stations[id];st.pos.splice(0,3,...v.pos);st.target.splice(0,3,...v.target);st.label=v.label.slice();st.angle=v.angle;st.size=v.size}
+ beltHeading=Math.atan2(-(BELT_EXIT[0]-BELT_ENTRY[0]),-(BELT_EXIT[2]-BELT_ENTRY[2]))+stations.belt.angle;beltShirtQ=qaxis(Y,stations.belt.angle+.24);flatBoxShirtQ=qmul(qaxis(Y,stations.box.angle),qaxis(X,-Math.PI/2));
+ Object.assign(coopPlay,{boxVisual:null,boxOwner:null,dragIn:null,dragOut:null,cartAt:0,cartElapsed:0,cartWheel:0,cartWasMoving:false,easelMoving:false,trampOwner:null,trampPending:null,passSuppressed:null,tomatoes:[],tomatoPlan:null,tomatoNext:30});
+ coopTeamReset();coopWorldReset();coopNet.sceneOut=null;coopNet.sceneIn=null;coopNet.sceneKey=null;coop.pending=null;coop.inLobby=true;coop.starting=false;coop.finishing=false;
+ work=freshRun(coopSolo?.work?.bestCash??work.bestCash);shiftActive=false;resumeAvailable=false;workEnabled=true;
+ resetLobby();resetPracticePose();cameraYaw=0;cameraElev=.24;resetWorkZoom();defaultLobbyZoom();stageScores=true;stageLinks=false;
+ if(coop.peer)coop.peer={...coop.peer,insideBox:false,outside:false,portalPlane:null,portalScale:1};
+ W('#run-over').hidden=true;W('#quit-dialog').hidden=true;W('#work-menu').hidden=true;W('#coop-pass-ring').hidden=true;W('#coop-grab-halo').hidden=true;W('#coop-cart-timer').hidden=true;dialogOpen=null;dialogReturnFocus=null;lockDialogControls(false);setRunControls(false);workToast.hidden=true;
+ syncShiftUI();coopRoomUI();renderHUD(true);if(ready)size();announce('Team score: $'+coop.result.cash.toLocaleString('en-US')+' · Both players returned to the playground.');
+ previous=0;acc=0;if(!hidden)raf=requestAnimationFrame(frameLoop);return true;
+}
+function coopResetRealWorld(){if(typeof worldPortal!=='undefined'&&worldPortal){worldPortal=null;stage.style.pointerEvents=''}if(typeof playgroundIntro!=='undefined'&&playgroundIntro){playgroundIntro=null;stage.style.pointerEvents=''}if(typeof worldCameraActive!=='undefined'&&(worldCameraActive||worldCameraPending))stopWorldCamera(false)}
+function coopBeginShift(fromHost=false,round=null){
  if(!coop.active||!coop.inLobby||coopNet.phase!=='playing'||(!fromHost&&coopGuest())||(fromHost&&!coopGuest()))return false;
  // A host snapshot can also trigger the transition, so it is idempotent.
- if(!fromHost)coopEmit('start-shift');
+ if(!fromHost){if(coop.peer?.stage!=='lobby'||(coop.peer.round||0)!==(coop.round||0)){announce('Wait for your friend to return to the playground.');return false}coop.round=(coop.round||0)+1;coopEmit('start-shift',{round:coop.round});}else{if(!Number.isSafeInteger(round)||round<=(coop.round||0))return false;coop.round=round;}coopTeamReset();coopWorldReset();coopNet.sceneOut=null;coopNet.sceneIn=null;coopNet.sceneKey=null;coopResetRealWorld();
  if(painting)leaveBodyPaint(false);
  if(dialogOpen)closeDialog();
  coopRemoteRelease();if(coopPlay.dragOut){releasePointer(coopPlay.dragOut.id);coopPlay.dragOut=null}
@@ -2043,30 +2126,54 @@ function coopSnapshot(){
  if(!coop.active||!current)return null;
  updateSkin(current);
  const p=work.prepared,carry=scoredCarryActive()?preparedShirtPose():null;
- return {stage:coop.inLobby?'lobby':'shift',root:root.slice(),outside:worldCameraActive&&!workEnabled,portalPlane:coopPortalPlane(),portalScale:coopPortalScale(),crown:coopCrownState(),insideBox:coop.inLobby&&!!lobby.insideBox,wearable:coop.inLobby?coopWearableState():null,airRewards:coopShift()?work.coins.filter(c=>c.kind==='air').map(c=>({p:coinPlace(c),id:c.id})):[],hubris:!coopGuest()?coopHubrisState():null,lobbyDrag:null,lobbyProps:coop.inLobby?coopWorldPropsState():null,lobbyShirts:coop.inLobby?coopLobbyShirtState():null,lobbyMachine:coop.inLobby&&!coopGuest()?coopLobbyMachineState():null,lobbyScene:coop.inLobby&&!coopGuest()?coopSceneState():null,lobbyArt:coop.inLobby&&artHasInk?(dialogOpen==='shirt-art'?coopArt.latest:coopLocalArtKey(currentShirtTexture())):null,lobbyEditing:coop.inLobby&&dialogOpen==='shirt-art',designPreview:!coop.inLobby&&work.panel==='Design a shirt'?{color:work.selectedColor,print:work.selectedPrint}:null,passReady:!work.prepared&&!coop.pending&&!work.panel&&!dialogOpen&&!painting&&!grab&&!work.ended,hitPoints:['Head','Hips','Spine','LeftHand','RightHand','LeftLeg','RightLeg'].map(n=>current.v[n]).filter(coopVec),trampUsing:coopPlay.trampOwner===coop.role&&coopTrampIntent(),head:current.v.Head.slice(),friendDrag:coopDragState(),boxHold:coopBoxGuestHold(),r:Array.from(realBones,x=>+x.toFixed(4)),d:Array.from(dualBones,x=>+x.toFixed(4)),prepared:p?{...p}:null,carry:carry?{p:carry.p,q:carry.q,size:carry.size,color:p.color,print:p.print}:null,cash:work.cash,stock:work.stock,ended:work.ended,served:work.served,missed:work.missed,
+ return {stage:coop.inLobby?'lobby':'shift',round:coop.round||0,result:!coopGuest()?coop.result:null,root:root.slice(),outside:worldCameraActive&&!workEnabled,portalPlane:coopPortalPlane(),portalScale:coopPortalScale(),crown:coopCrownState(),insideBox:coop.inLobby&&!!lobby.insideBox,wearable:coop.inLobby?coopWearableState():null,airRewards:coopShift()?work.coins.filter(c=>c.kind==='air').map(c=>({p:coinPlace(c),id:c.id})):[],hubris:!coopGuest()?coopHubrisState():null,lobbyDrag:null,lobbyProps:coop.inLobby?coopWorldPropsState():null,lobbyShirts:coop.inLobby?coopLobbyShirtState():null,lobbyMachine:coop.inLobby&&!coopGuest()?coopLobbyMachineState():null,lobbyArt:coop.inLobby&&artHasInk?(dialogOpen==='shirt-art'?coopArt.latest:coopLocalArtKey(currentShirtTexture())):null,lobbyEditing:coop.inLobby&&dialogOpen==='shirt-art',designPreview:!coop.inLobby&&work.panel==='Design a shirt'?{color:work.selectedColor,print:work.selectedPrint}:null,passReady:!work.prepared&&!coop.pending&&!work.panel&&!dialogOpen&&!painting&&!grab&&!work.ended,hitPoints:['Head','Hips','Spine','LeftHand','RightHand','LeftLeg','RightLeg'].map(n=>current.v[n]).filter(coopVec),trampUsing:coopPlay.trampOwner===coop.role&&coopTrampIntent(),head:current.v.Head.slice(),friendDrag:coopDragState(),boxHold:coopBoxGuestHold(),r:Array.from(realBones,x=>+x.toFixed(4)),d:Array.from(dualBones,x=>+x.toFixed(4)),prepared:p?{...p}:null,carry:carry?{p:carry.p,q:carry.q,size:carry.size,color:p.color,print:p.print}:null,cash:work.cash,stock:work.stock,ended:work.ended,served:work.served,missed:work.missed,
   ...(coop.role==='host'?{orders:work.orders.map(o=>({...o,remaining:Math.max(0,o.deadline-clock),age:Math.max(0,clock-(o.begin??clock))})),machine:{team:coopTeamState(),box:work.box,boxView:coopBoxNetworkState(),cartElapsed:work.elapsed,trampOwner:coopPlay.trampOwner,beltItems:coopBeltCanMove()?work.beltItems.map(o=>({...o,fall:o.fall==null?null:Math.max(0,clock-o.fall)})):[],beltMoving:coopBeltCanMove(),beltLevel:work.beltLevel,boxLevel:work.boxLevel,beltProduced:work.beltProduced,beltRest:work.beltRest,beltBoost:work.beltBoost,doubleShirts:work.doubleShirts}}:{})};
 }
 function coopBacklog(){const c=coopNet.conn;return Math.max(Number(c?.dataChannel?.bufferedAmount)||0,Number(c?._dc?.bufferedAmount)||0,(Number(c?.bufferSize)||0)*16000)}
+function coopScenePoll(){
+ if(!coop.inLobby||coopGuest()||coopBacklog()>12000)return;
+ const now=performance.now(),key=coop.round+':'+curtainMove.at+':'+curtainMove.to+':'+(lxTheatre?.pieces||[]).map(p=>p.damage||p.fall?(p.id+':'+p.damage+':'+(p.fall?.at??'')+':'+p.hit):'').filter(Boolean).join('|');
+ if(!coopNet.sceneOut&&(key!==coopNet.sceneKey||now-coopNet.sceneAt>3500)){
+  const scene=coopSceneState();if(!scene)return;
+  const raw=JSON.stringify(scene);coopNet.sceneOut={id:++coopNet.sceneSerial,round:coop.round||0,total:Math.ceil(raw.length/5000),index:0,raw,key};
+ }
+ const b=coopNet.sceneOut;if(!b)return;
+ if(coopSend({kind:'scene-part',id:b.id,round:b.round,index:b.index,total:b.total,part:b.raw.slice(b.index*5000,(b.index+1)*5000)})){b.index++;if(b.index===b.total){coopNet.sceneKey=b.key;coopNet.sceneAt=now;coopNet.sceneOut=null}}
+}
+function coopSceneReceive(p){
+ if(!coop.inLobby||!coopGuest()||p.round!==(coop.round||0)||!Number.isInteger(p.id)||!Number.isInteger(p.total)||p.total<1||p.total>512||!Number.isInteger(p.index)||p.index<0||p.index>=p.total||typeof p.part!=='string'||p.part.length>5000)return;
+ if(p.index===0)coopNet.sceneIn={id:p.id,total:p.total,parts:[],at:performance.now()};
+ const b=coopNet.sceneIn;if(!b||b.id!==p.id||b.total!==p.total||b.parts.length!==p.index)return;
+ b.parts.push(p.part);if(b.parts.length!==b.total)return;coopNet.sceneIn=null;
+ try{const scene=JSON.parse(b.parts.join('')),age=(performance.now()-b.at)/1000;if(scene.curtain)scene.curtain.age+=age;for(const q of scene.pieces||[]){q.hitAge+=age;q.spark=Math.max(0,q.spark-age);if(q.fall)q.fall.age+=age}coopSceneApply(scene)}catch(e){console.warn('Scene sync skipped',e)}
+}
 function coopPoll(){
  if(!coop.active||coopNet.phase!=='playing'||!coopNet.conn?.open)return;
+ const since=Date.now()-coop.lastSeen;if(since>10000){coopRecover('Connection stalled.');return}if(since>3500)coopLinkStatus('CO-OP · Waiting for friend…');else if(W('#coop-room-indicator').textContent==='CO-OP · Waiting for friend…')coopLinkStatus('');
  if(coopBacklog()>48000)return;
- coopSend({kind:'sync',state:coopSnapshot(),events:coop.queue.slice(0,32),ack:coop.eventCursor});if(coopBacklog()<12000&&!coop.queue.length){coopInkPoll();if(coopBacklog()<12000)coopShirtArtPoll();}
+ try{
+  const state=coopSnapshot();if(!coopSend({kind:'sync',state,events:coop.queue.slice(0,32),ack:coop.eventCursor}))return;
+  if(coopBacklog()<12000)coopScenePoll();
+  if(coopBacklog()<12000&&!coop.queue.length){coopInkPoll();if(coopBacklog()<12000)coopShirtArtPoll();}
+ }catch(e){if(!coopNet.lastWarning||performance.now()-coopNet.lastWarning>2000){coopNet.lastWarning=performance.now();console.warn('Multiplayer snapshot skipped; next update will retry',e)}}
 }
 function coopPoseFrom(prev,p,t){if(!prev||prev.r.length!==p.r.length||prev.d.length!==p.d.length)return p;const r=[],d=[];for(let i=0;i<p.r.length;i+=4){let sign=0;for(let j=0;j<4;j++)sign+=prev.r[i+j]*p.r[i+j];sign=sign<0?-1:1;for(let j=0;j<4;j++){const k=i+j;r[k]=prev.r[k]*(1-t)+p.r[k]*sign*t;d[k]=prev.d[k]*(1-t)+p.d[k]*sign*t}}return {r,d}}
 function coopSync(data){
  if(!coop.active)return;
  if(Number.isSafeInteger(data.ack)&&data.ack>=0&&data.ack<=coop.serial)coop.queue=coop.queue.filter(e=>e.id>data.ack);
  const s=data.state;
- if(s&&Array.isArray(s.root)&&s.root.length===3&&s.root.every(Number.isFinite)&&Array.isArray(s.r)&&Array.isArray(s.d)&&s.r.length===s.d.length&&s.r.length>0&&s.r.length%4===0&&s.r.every(Number.isFinite)&&s.d.every(Number.isFinite)){
+ if(s&&Array.isArray(s.root)&&s.root.length===3&&s.root.every(Number.isFinite)&&Array.isArray(s.r)&&Array.isArray(s.d)&&s.r.length===s.d.length&&s.r.length>0&&s.r.length%4===0&&(typeof realBones==='undefined'||!realBones||s.r.length===realBones.length)&&s.r.every(Number.isFinite)&&s.d.every(Number.isFinite)){
   coop.lastSeen=Date.now();
-  if(s.stage===(coop.inLobby?'lobby':'shift')||(coopGuest()&&coop.inLobby&&s.stage==='shift')){const now=performance.now(),gap=now-(coop.poseAt||now-COOP_SYNC_MS),same=coop.peer?.stage===s.stage;coop.poseFrom=same?coopPoseFrom(coop.poseFrom||coop.prevPeer,coop.peer,clamp(gap/(coop.poseSpan||COOP_SYNC_MS),0,1)):s;coop.poseSpan=clamp(gap,COOP_SYNC_MS*.8,145);coop.peerAt=now;coop.prevPeer=coop.peer;coop.peer=s;coop.poseAt=now;}
-  if(coopGuest()&&coop.inLobby&&s.stage==='shift')coopBeginShift(true);
+  if(coopGuest()&&s.stage==='lobby'&&s.result?.round===(coop.round||0)&&!coop.inLobby)coopReturnHub(s.result);
+  if(coopGuest()&&coop.inLobby&&s.stage==='shift'&&Number.isSafeInteger(s.round)&&s.round>(coop.round||0))coopBeginShift(true,s.round);
+  if((s.round||0)===(coop.round||0)&&(s.stage===(coop.inLobby?'lobby':'shift')||(coopGuest()&&coop.inLobby&&s.stage==='shift'))){const now=performance.now(),gap=now-(coop.poseAt||now-COOP_SYNC_MS),same=coop.peer?.stage===s.stage;coop.poseFrom=same?coopPoseFrom(coop.poseFrom||coop.prevPeer,coop.peer,clamp(gap/(coop.poseSpan||COOP_SYNC_MS),0,1)):s;coop.poseSpan=clamp(gap,COOP_SYNC_MS*.8,145);coop.peerAt=now;coop.prevPeer=coop.peer;coop.peer=s;coop.poseAt=now;}
+
   // Ignore an in-flight playground snapshot once the host has begun the shift.
-  if(coopShift()&&s.stage==='shift'){if(coopGuest())coopApplyShared(s);else coopBoxRemoteMove(s.boxHold)}
-  if(coop.inLobby&&s.stage==='lobby'){coopWorldPropsApply(s.lobbyProps);if(coopGuest()){coopLobbyMachineApply(s.lobbyMachine);coopSceneApply(s.lobbyScene);}}
-  if(s.stage===(coop.inLobby?'lobby':'shift')){coopRemoteHold(s.friendDrag);if(coopGuest())coopHubrisApply(s.hubris);}
+  if(coopShift()&&s.stage==='shift'&&(s.round||0)===(coop.round||0)){if(coopGuest())coopApplyShared(s);else coopBoxRemoteMove(s.boxHold)}
+  if(coop.inLobby&&s.stage==='lobby'&&(s.round||0)===(coop.round||0)){coopWorldPropsApply(s.lobbyProps);if(coopGuest()){coopLobbyMachineApply(s.lobbyMachine);}}
+  if((s.round||0)===(coop.round||0)&&s.stage===(coop.inLobby?'lobby':'shift')){coopRemoteHold(s.friendDrag);if(coopGuest())coopHubrisApply(s.hubris);}
  }
- for(const e of (Array.isArray(data.events)?data.events.slice(0,32):[])){if(Number.isSafeInteger(e?.id)&&e.id>coop.eventCursor){coopReceive(e);coop.eventCursor=e.id}}
+ for(const e of (Array.isArray(data.events)?data.events.slice(0,32):[])){if(Number.isSafeInteger(e?.id)&&e.id>coop.eventCursor){try{coopReceive(e)}catch(err){console.warn('Multiplayer event skipped',err)}coop.eventCursor=e.id}}
  if(work.ended){W('#final-score').textContent='$'+work.cash.toLocaleString('en-US');W('#coop-final-breakdown').textContent='Shared team wallet';}
 }
 function coopApplyShared(state){
@@ -2077,7 +2184,7 @@ function coopApplyShared(state){
  work.order=work.orders.find(o=>o.id===id)||work.orders[0]||null;
  if(work.prepared&&!coop.pending&&!work.orders.some(o=>o.id===work.prepared.order)){const next=matchingShirtOrder(work.prepared);if(next)work.prepared.order=next.id;else{work.prepared=null;scoredGrip=null;announce('The customer left. Choose another order.');}}
  work.served=state.served;work.missed=state.missed;coopTeamApply(state.machine.team);
- if(state.ended&&!work.ended){endRun();return}
+ if(state.ended&&!work.ended){return}
  const m=state.machine;coopApplyBoxView(m.boxView);if(m.trampOwner===null||m.trampOwner==='host'||m.trampOwner==='guest'){if(m.trampOwner!==coopPlay.trampOwner){coopPlay.trampOwner=m.trampOwner;coopPlay.trampAt=performance.now();}}if(Number.isFinite(m.cartElapsed)){coopPlay.cartElapsed=m.cartElapsed;work.elapsed=m.cartElapsed;coopPlay.cartAt=performance.now();}for(const k of ['box','beltLevel','boxLevel','beltProduced','beltRest','beltBoost','doubleShirts'])work[k]=m[k];
  coopBeltApply(m);
  if(prior!==work.orders.map(o=>o.id).join(',')){if(work.panel==='Design a shirt'&&work.order&&!work.prepared)showDesign();else if(work.panel==='Customer orders')showBooth();renderHUD(true)}
@@ -2092,8 +2199,10 @@ function coopHit(e){
 }
 function coopReceive(e){
  if(!coop.active||!e||typeof e.type!=='string')return;
- if(e.type==='start-shift'){if(coopGuest())coopBeginShift(true);return}
- if(e.stage&&e.stage!==(coop.inLobby?'lobby':'shift'))return;
+ if(e.type==='start-shift'){if(coopGuest())coopBeginShift(true,e.round);return}
+ if(e.type==='finish-shift'){if(coopGuest()&&e.result?.round===(coop.round||0)&&!coop.inLobby)coopReturnHub(e.result);return}
+ if(e.type==='end-request'){if(!coopGuest()&&!coop.inLobby&&e.round===(coop.round||0))coopFinishShift();return}
+ if(e.stage&&e.stage!==(coop.inLobby?'lobby':'shift')||Number.isSafeInteger(e.round)&&e.round!==(coop.round||0))return;
  if(e.type==='tomato-hit'){if(coopShift()&&!coopGuest()&&coopVec(e.p))coopPlay.tomatoes=coopPlay.tomatoes.filter(a=>Math.hypot(a.p[0]-e.p[0],a.p[2]-e.p[2])>.1);return}
  if(e.type==='team-action'){if(coopShift()&&!coopGuest())coopTeamHandle(e);return}
  if(e.type==='team-result'){if(coopShift()&&coopGuest())coopTeamResult(e);return}
@@ -4701,7 +4810,7 @@ function initTheatre(){
  function drawStageScores(){
   ctx.fillStyle='#100e0c';ctx.fillRect(0,0,512,256);
   ctx.fillStyle='#31261b';ctx.fillRect(0,0,512,38);
-  ctx.textAlign='left';ctx.fillStyle='#ffe6b0';ctx.font='800 23px system-ui';ctx.fillText('WORKSHOP SCORES',16,27);
+  ctx.textAlign='left';ctx.fillStyle='#ffe6b0';ctx.font='800 23px system-ui';ctx.fillText(coop.active?'TEAM SCORES':'WORKSHOP SCORES',16,27);
   ctx.textAlign='right';ctx.font='700 15px system-ui';ctx.fillText('BACK ×',495,25);
   const format=v=>Number.isFinite(v)?'$'+Math.max(0,Math.floor(v)).toLocaleString('en-US'):'—';
   const score=(x,label,value)=>{
@@ -4709,7 +4818,8 @@ function initTheatre(){
    ctx.textAlign='center';ctx.fillStyle='#d7bc82';ctx.font='800 18px system-ui';ctx.fillText(label,x+119,76);
    ctx.fillStyle='#ffe9b6';ctx.font='900 40px system-ui';ctx.fillText(format(value),x+119,128,218);
   };
-  score(12,'HIGH SCORE',work.bestCash);score(262,'LAST SCORE',lastScore);
+  score(12,coop.active?'TEAM BEST':'HIGH SCORE',coop.active?coop.teamBest:work.bestCash);score(262,coop.active?'TEAM SCORE':'LAST SCORE',coop.active?coop.result?.cash:lastScore);
+  if(coop.active){ctx.fillStyle='#201a14';ctx.fillRect(12,162,488,86);ctx.strokeStyle='#765d35';ctx.strokeRect(12,162,488,86);ctx.fillStyle='#ffe9b6';ctx.textAlign='center';ctx.font='800 20px system-ui';ctx.fillText(coop.result?'Served '+coop.result.served+' · Missed '+coop.result.missed:'Play a team shift to see your score',256,199);ctx.font='700 15px system-ui';ctx.fillText('Play again from the playground',256,229);return;}
   const goal=5000,best=Math.max(0,Math.floor(work.bestCash||0)),progress=Math.min(1,best/goal);
   ctx.fillStyle='#201a14';ctx.fillRect(12,162,488,86);ctx.strokeStyle='#765d35';ctx.strokeRect(12,162,488,86);
   ctx.textAlign='left';ctx.fillStyle='#ffe6b0';ctx.font='800 17px system-ui';ctx.fillText('$5,000 CLUB',24,183);
@@ -4751,7 +4861,7 @@ function initTheatre(){
  }
  function refreshPoster(){
   const active=workRunning(),orders=active?work.orders:[];
-  const key=active?'orders:'+orders.map(o=>[o.id,o.print,o.color,o.pay,Math.ceil(Math.max(0,o.deadline-clock)),work.order===o,work.prepared?.order===o.id,Math.min(5,Math.floor(Math.max(0,clock-(o.begin??clock))*10))].join(',')).join('|'):'lobby:'+stageLinks+':'+stageScores+':'+work.bestCash+':'+lastScore;
+  const key=active?'orders:'+orders.map(o=>[o.id,o.print,o.color,o.pay,Math.ceil(Math.max(0,o.deadline-clock)),work.order===o,work.prepared?.order===o.id,Math.min(5,Math.floor(Math.max(0,clock-(o.begin??clock))*10))].join(',')).join('|'):'lobby:'+stageLinks+':'+stageScores+':'+work.bestCash+':'+lastScore+':'+(coop.active?JSON.stringify(coop.result):'solo');
   const fullKey=key+(active?':hubris:'+currentRoyalDeal().id+':'+dealClockText()+':'+work.cash+':'+royalDealDisabled(currentRoyalDeal(),work.order):'');
   if(!posterDirty&&fullKey===posterKey)return;posterKey=fullKey;posterDirty=false;makePoster();
  }
@@ -5346,14 +5456,14 @@ function updateCamera(aspect){
  const physicsDistance=d,physicsAimY=aimY;
 
  // V227: give the full workshop a little extra breathing room, including at diagonal angles.
- if(inWork){const phone=Math.min(canvas.clientWidth||999,canvas.clientHeight||999)<=550;d*=phone?.86:1.015;if(phone){aimY=.73;pitch=clamp(pitch-.055,.12,coop.active?1.23:.37);}viewData=view();}
+ if(inWork){const phone=Math.min(canvas.clientWidth||999,canvas.clientHeight||999)<=550;d*=phone?.86:1.015;if(phone){aimY=.73;pitch=clamp(pitch-.055,.12,.37);}viewData=view();}
  workOverviewCam=inWork?{aspect,tan,d,aimY,...viewData,centerY}:null;
  if(inWork&&workZoom>0&&!painting){
   const h=canvas.clientHeight||1,[top,bottom]=hudInsets(),safeHeight=Math.max(h*.38,bottom-top-22);
   // A moderate close-up: the full character, with space above the crown
   // and below the shoes, even on a short screen with the workshop HUD.
   const near=Math.min(d,Math.max(lobbyActive()?3.18:3.55,((lobbyActive()?.94:1.01)-portrait*(lobbyActive()?.22:.15))/(aspect*tan),(lobbyActive()?1.24:1.43)/(2*tan*safeHeight/h))),z=workZoom,follow=smooth(Math.min(1,z*5));
-  d=d*Math.pow(near/d,z);aimY=aimY+(.60-aimY)*follow;pitch=cameraElev+sidePitch*(1-(lobbyActive()?1:.84)*z)-.045*portrait*sideFit*z;if(Math.min(canvas.clientWidth||999,canvas.clientHeight||999)<=550)pitch=Math.min(coop.active?1.23:.42,pitch);
+  d=d*Math.pow(near/d,z);aimY=aimY+(.60-aimY)*follow;pitch=cameraElev+sidePitch*(1-(lobbyActive()?1:.84)*z)-.045*portrait*sideFit*z;if(Math.min(canvas.clientWidth||999,canvas.clientHeight||999)<=550)pitch=Math.min(.42,pitch);
   // Preserve the same home-aligned center at both ends of the zoom; follow
   // LOWXXY smoothly as the overview gives way to the character close-up.
   focusX=workZoomFocus[0]*follow;focusZ=WORK_HOME_Z+(workZoomFocus[1]-WORK_HOME_Z)*follow;
@@ -5509,7 +5619,7 @@ function draw(){
  gl.useProgram(program);bindRenderMesh(bodyMesh);bindBodyPaint();
  if(!theatrePoseUploaded){deformBody();gl.bindBuffer(gl.ARRAY_BUFFER,bodyMesh.vb);gl.bufferSubData(gl.ARRAY_BUFFER,0,skinnedVertices);}gl.uniformMatrix4fv(program.camera,false,camMatrix);const portal=playgroundIntro||worldPortal;const clipOn=portal&&(playgroundIntro?introPhase(performance.now()-portal.at)<.635:(portal.phase==='dive'||portal.phase==='leave'));gl.uniform1f(gl.getUniformLocation(program,'portalActive'),clipOn?1:0);if(clipOn){if(portal.phase==='leave')gl.uniform4f(gl.getUniformLocation(program,'portalPlane'),0,1,0,portal.cut);else gl.uniform4f(gl.getUniformLocation(program,'portalPlane'),...portal.dir,dot(portal.from,portal.dir));}drawInkMesh(program,rig.indexCount,vintageActive());gl.uniform1f(gl.getUniformLocation(program,'portalActive'),0);if(coop.active){coopDrawRemote();coopRing()}updateWorkshopFX();
 }
-function frameLoop(ts){if(!ready||hidden||dialogOpen||painting)return;if(worldPortal){clock+=Math.min(previous?Math.max(0,(ts-previous)/1000):0,.05);updateWorldPortal(ts);draw();previous=ts;acc=0;raf=requestAnimationFrame(frameLoop);return;}if(playgroundIntro){clock+=Math.min(previous?Math.max(0,(ts-previous)/1000):0,.05);updatePlaygroundIntro(ts);draw();previous=ts;acc=0;raf=requestAnimationFrame(frameLoop);return;}if(loadActionPending){previous=0;acc=0;raf=requestAnimationFrame(frameLoop);return}if(work.ended){previous=0;acc=0;draw();drawGripOverlay();return}const interval=mode==='idle'&&!grab&&!orbit&&!shirtDrag&&!crownOff()&&!freeShirts.some(s=>!s.settled)?30:15;if(previous&&ts-previous<interval){raf=requestAnimationFrame(frameLoop);return}const elapsedFrame=previous?ts-previous:0;trackWorkVisualBudget(elapsedFrame,interval);const delta=previous?Math.min(elapsedFrame/1000,.055):0;previous=ts;acc+=delta;while(acc>=DT&&!work.ended){clock+=DT;physics();workTick();updateFreeShirts();acc-=DT}followWorkshopZoom(delta);followKnockCamera(delta);draw();drawGripOverlay();if(work.ended){previous=0;acc=0}else raf=requestAnimationFrame(frameLoop)}
+function frameLoop(ts){if(!ready||hidden||dialogOpen||painting)return;if(coop.active&&(coopNet.phase!=='playing'||Date.now()-coop.lastSeen>3500)){previous=ts;acc=0;draw();drawGripOverlay();raf=requestAnimationFrame(frameLoop);return;}if(worldPortal){clock+=Math.min(previous?Math.max(0,(ts-previous)/1000):0,.05);updateWorldPortal(ts);draw();previous=ts;acc=0;raf=requestAnimationFrame(frameLoop);return;}if(playgroundIntro){clock+=Math.min(previous?Math.max(0,(ts-previous)/1000):0,.05);updatePlaygroundIntro(ts);draw();previous=ts;acc=0;raf=requestAnimationFrame(frameLoop);return;}if(loadActionPending){previous=0;acc=0;raf=requestAnimationFrame(frameLoop);return}if(work.ended){previous=0;acc=0;draw();drawGripOverlay();return}const interval=mode==='idle'&&!grab&&!orbit&&!shirtDrag&&!crownOff()&&!freeShirts.some(s=>!s.settled)?30:15;if(previous&&ts-previous<interval){raf=requestAnimationFrame(frameLoop);return}const elapsedFrame=previous?ts-previous:0;trackWorkVisualBudget(elapsedFrame,interval);const delta=previous?Math.min(elapsedFrame/1000,.055):0;previous=ts;acc+=delta;while(acc>=DT&&!work.ended){clock+=DT;physics();workTick();updateFreeShirts();acc-=DT}followWorkshopZoom(delta);followKnockCamera(delta);draw();drawGripOverlay();if(work.ended){previous=0;acc=0}else raf=requestAnimationFrame(frameLoop)}
 function pick(x,y,opts={}){
  if(!current||!cam||(lobbyActive()&&lobby.insideBox))return null;const box=gameRect(canvas),m=[x-box.left,y-box.top];let best=null,bestScore=Infinity;
  const choices=[['Head',.23],['Hips',.14],['Neck',.10],...sides.flatMap(s=>[[s+'ForeArm',.087],[s+'Hand',.087],[s+'HandTip',.095],[s+'Leg',.085],[s+'Foot',.103],[s+'ToeBase',.09],[s+'Arm',.07]])];
@@ -5612,7 +5722,7 @@ function move(e){
  if(work?.ended)return;
  if(coopCharacterMove(e))return;if(moveWorkshopPinch(e))return;
  if(moveLobbyProp(e)||moveCrownGrab(e)||movePropGrab(e)||moveBox(e))return;
- if(orbit&&e.pointerId===orbit.id){e.preventDefault();orbit.lastX=e.clientX;orbit.lastY=e.clientY;if(Math.hypot(e.clientX-orbit.x,e.clientY-orbit.y)<(orbit.tapSlop||6)&&!orbit.moved)return;orbit.moved=true;cameraYaw=clamp(orbit.yaw-(e.clientX-orbit.x)*.006,-.90,.90);cameraElev=clamp(orbit.elev+(e.clientY-orbit.y)*.004,workshopActive()?.10:.10,workshopActive()?(coop.active?1.22:.53):.50);updateCamera(cam.aspect);return}
+ if(orbit&&e.pointerId===orbit.id){e.preventDefault();orbit.lastX=e.clientX;orbit.lastY=e.clientY;if(Math.hypot(e.clientX-orbit.x,e.clientY-orbit.y)<(orbit.tapSlop||6)&&!orbit.moved)return;orbit.moved=true;cameraYaw=clamp(orbit.yaw-(e.clientX-orbit.x)*.006,-.90,.90);cameraElev=clamp(orbit.elev+(e.clientY-orbit.y)*.004,workshopActive()?.10:.10,workshopActive()?.53:.50);updateCamera(cam.aspect);return}
  const g=grab?.id===e.pointerId?grab:grab2?.id===e.pointerId?grab2:null;if(!g)return;
  e.preventDefault();const w=pointerWorld(e.clientX,e.clientY,g.depth),now=performance.now(),dt=Math.max((now-g.t)/1000,.012);
  g.velocity=mix(g.velocity,mul(sub(w,g.last),1/dt),.64);g.last=w;g.t=now;g.target=add(w,g.offset);
@@ -5791,8 +5901,8 @@ function syncShiftUI(){
  W('#shift-description').textContent=resumeAvailable?'Your shift is saved. Play here or resume.':'Tap the stations · pinch to zoom.';if(!lobby)lobbyHideUI();
  W('#play-shift').disabled=coop.active&&coop.inLobby&&coopGuest();
  if(coop.active&&coop.inLobby){
-  W('#shift-title').textContent='Multiplayer playground';
-  W('#shift-description').textContent=coopGuest()?'Hang out until your friend starts the game.':'Hang out together, then press Play to start the shift.';
+  W('#shift-title').textContent=coop.result?'Team score: $'+coop.result.cash.toLocaleString('en-US'):'Multiplayer playground';
+  W('#shift-description').textContent=coop.result?'Team served '+coop.result.served+' · missed '+coop.result.missed+' · '+(coopGuest()?'Waiting for host.':'Play again when ready.'):coopGuest()?'Hang out until your friend starts the game.':'Hang out together, then press Play to start the shift.';
   W('#play-shift').textContent=coopGuest()?'Waiting for host':'Play';
   W('#play-shift').dataset.dockLabel=coopGuest()?'Waiting for host':'Play';
  }
@@ -6461,6 +6571,7 @@ function showRunOver(){
 }
 function endRun(){
  if(practice)return;
+ if(coop.active){if(!coopGuest())coopFinishShift();return;}
  if(work.ended&&work.finalCash!==null)return;
  cancelPropGrabs();work.missed=MISS_LIMIT;work.ended=true;work.finalCash=work.cash;shiftActive=false;resumeAvailable=false;lastScore=work.cash;syncShiftUI();
  work.bestCash=Math.max(work.bestCash,work.finalCash);
@@ -6475,13 +6586,13 @@ function restartRun(force=false){
  document.body.classList.remove('free-play');
  W('#run-over').hidden=true;setRunControls(false);closeWorkPanel();workToast.hidden=true;
  clearGrips();pendingLimbTap=null;orbit=null;rag=null;getup=null;walk=null;trip=null;mode='idle';homeRequested=false;angryPending=false;annoyance=0;mood='playful';headTapTimes=[];lastMoodContact=clock;lastInteraction=clock;lastLegHit=-100;lastHeavyHit=-100;
- cameraYaw=0;cameraElev=coopShift()?.58:.24;resetWorkZoom();yaw=cameraHeading(homePosition());stopPersonality(true);
+ cameraYaw=0;cameraElev=.24;resetWorkZoom();yaw=cameraHeading(homePosition());stopPersonality(true);
  setCurrent(groundPose(homePosition(),localBodyQ(yaw),null,null,I,yaw));
  syncShiftUI();status('Ready',hintText);replenishOrders();renderHUD(true);workSave();previous=0;acc=0;if(!hidden)raf=requestAnimationFrame(frameLoop);
 }
 function renderHUD(force=false){
  if(!workEnabled||(!force&&clock-work.lastHUD<.14))return;work.lastHUD=clock;
- W('#cash-value').textContent=work.cash;W('#shirt-value').textContent=work.stock;W('#best-hud').textContent='$'+work.bestCash.toLocaleString('en-US');
+ W('#cash-value').textContent=work.cash;W('#shirt-value').textContent=work.stock;W('#best-hud').textContent='$'+(coop.active?coop.teamBest||0:work.bestCash).toLocaleString('en-US');
  renderMissMeter();W('#score-value').textContent=work.served+' served'+(work.robbed?' · '+work.robbed+' robbed':'');
  W('#quest-hint').textContent=practice?'Practice · no timers':work.orders.length+' waiting';updateHubrisBubble();W('#frog-button').classList.toggle('active-quest',work.questActive);W('#frog-bubble').classList.toggle('active-quest',work.questActive);
  renderOrderCards();
@@ -6885,13 +6996,13 @@ function drawPracticeRings(){
 }
 function openWorkMenu(){
  if(!workEnabled||practice||!pauseForDialog('work-menu'))return;
- W('#menu-score').textContent='$'+work.cash.toLocaleString('en-US');W('#menu-best').textContent='$'+work.bestCash.toLocaleString('en-US');
+ W('#menu-score').textContent='$'+work.cash.toLocaleString('en-US');W('#menu-best').textContent='$'+(coop.active?coop.teamBest||0:work.bestCash).toLocaleString('en-US');
  W('#menu-quit').hidden=!workRunning();W('#menu-ar').hidden=!hasARHome()||coop.active;coopRoomUI();W('#work-menu').hidden=false;W('#menu-resume').focus?.();
 }
 function openQuit(){
  if(practice||!workRunning()||!pauseForDialog('quit'))return;
  W('#quit-title').textContent='Are you sure you want to quit?';
- W('#quit-description').textContent='End this shift and keep your best score. You can play again right here.';
+ W('#quit-description').textContent=coop.active?'End the shared shift and return both players to the playground to see your team score.':'End this shift and keep your best score. You can play again right here.';
  W('#quit-cash').textContent='$'+work.cash.toLocaleString('en-US');W('#quit-summary').hidden=false;
  W('#quit-confirm').textContent='Yes';W('#quit-confirm').hidden=false;
  W('#quit-cancel').textContent='No';W('#quit-dialog').hidden=false;W('#quit-cancel').focus();
@@ -6910,7 +7021,7 @@ function returnToAR(){
  if(window.LXLoading){window.LXLoading.show(scanner?'Returning to the scanner…':'Returning to LOWXXY AR…',go,'LOWXXY AR');window.LXLoading.paint().then(go).catch(go)}else go();
 }
 function stopShiftToLobby(){
- if(coop.active){coopLeave();return;}
+ if(coop.active){if(coop.inLobby)return;if(coopGuest()){coopEmit('end-request',{round:coop.round});if(dialogOpen)closeDialog();announce('Waiting for the host to finish the shift…');}else coopFinishShift();return;}
  cancelPropGrabs();const score=work.finalCash??work.cash,best=Math.max(work.bestCash,score);
  lastScore=score;shiftActive=false;resumeAvailable=false;work=freshRun(best);discoveryUntil=0;discoveryNext=clock+7;W('#discovery-tip').hidden=true;workEnabled=true;
  cancelAnimationFrame(raf);clearFreeShirts();resetLobby();closeWorkPanel();

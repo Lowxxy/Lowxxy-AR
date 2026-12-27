@@ -1,26 +1,29 @@
-LOWXXY WORKSHOP — V239
-GitHub Pages replacement for V238.
+LOWXXY WORKSHOP — V240
+GitHub Pages replacement for V239.
 
-Extract this ZIP and replace playground.html in the existing GitHub repository.
-Both players must refresh and use V239 before hosting/joining.
+Extract the ZIP and replace playground.html in your existing GitHub repository.
+Both phones must refresh and use V240 to join the same room.
 
 Changes:
-- Only the character inside the shirt box is hidden; the other avatar's
-  rendering continues. The friend can tap the occupied box to request exit.
-- Overhead cooperative camera, symmetric left/right rotation at all zooms,
-  with wider vertical orbit allowance on phone.
-- Pose interpolation adapts to packet spacing and validates incoming poses.
-- Motion packets take priority over image/paint transfers; network backpressure
-  limits queued bytes.
-- Host decides scene destruction, including fall parameters; guest applies
-  the authoritative result. Persistent props share spill, damage, hat and wobble
-  states, and return logic no longer runs for a non-owner.
-- Box and cart movement interpolate; preserve stack count during a guest spill.
-- Art keys preserve artwork that was originally supplied by the other player.
+- A temporary link error keeps the friend’s last valid pose visible rather
+  than clearing the avatar. Both clients try to rejoin the same authenticated
+  room automatically without restarting the game. Shared simulation pauses
+  while reconnecting; explicit Leave Multiplayer still exits the room.
+- Large network messages are fragmented into bounded chunks. Host-authoritative
+  scenery destruction sends separately and applies atomically on the guest.
+- Camera zoom, orbit, elevation limits and default angle match solo mode.
+  Each player maintains their own camera; map geometry still affects framing.
+- At team game over or a confirmed End team shift, the host records the
+  combined score and both players return to the ordinary playground.
+  The royal board shows team best, last team score and served/missed totals.
+  Host can start another round without creating a new room.
+- Leaving multiplayer restores the original saved individual score and
+  individual scoreboard view. Team scores are retained within the active room,
+  not added to individual best scores.
+- Round identifiers reject delayed finish/start or gameplay events.
 
-Validation: JavaScript syntax, mocked two-player room and event transport,
-team purchases, prop ownership, shirt transfers, box visibility path,
-pose interpolation, camera symmetry in both phone orientations and scene
-replication tests passed. Actual browser/WebGL and two-phone network testing
-could not be completed in this environment. Latency and remaining cosmetic
-differences are not guaranteed eliminated.
+Validation: JavaScript syntax, simulated large-message and reconnect traffic,
+reliable queued event delivery, scene transfer with 75 broken pieces, shared
+hub return, next-round/stale packet handling, and camera math passed.
+Live two-phone WebRTC/WebGL testing was not performed. Recovery depends on
+the network and public connection service and cannot guarantee zero downtime.
