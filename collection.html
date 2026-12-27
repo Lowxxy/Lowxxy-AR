@@ -122,5 +122,5 @@ function navigateTo(url){
  if(url.startsWith('./index.html'))return window.LXLoading.navigate(url,'Returning to the scanner…','LOWXXY AR');
  location.assign(url)
 }
-backBtn.onclick=()=>{sessionStorage.setItem('lowxxy-session-started','1');sessionStorage.setItem('lowxxy-resume-ar','1');void 0;navigateTo('./index.html?v=311','right')};shopBtn.onclick=()=>navigateTo('https://lowxxy.myshopify.com','right');
+backBtn.onclick=()=>{sessionStorage.setItem('lowxxy-session-started','1');sessionStorage.setItem('lowxxy-resume-ar','1');let previousScanner=false;try{const ref=new URL(document.referrer);previousScanner=ref.origin===location.origin&&(ref.pathname.endsWith('/index.html')||ref.pathname.endsWith('/'))&&history.length>1}catch(e){}if(previousScanner){history.back();return;}navigateTo('./index.html?v=311','right')};shopBtn.onclick=()=>window.open('https://lowxxy.myshopify.com','_blank','noopener,noreferrer');
 </script></body></html>
