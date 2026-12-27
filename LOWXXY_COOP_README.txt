@@ -1,22 +1,26 @@
-LOWXXY WORKSHOP — V238
-GitHub Pages replacement for V237
+LOWXXY WORKSHOP — V239
+GitHub Pages replacement for V238.
 
-Extract the ZIP and replace playground.html in your existing repository.
-Keep the rest of your existing repository and multiplayer connection setup.
-Both players must refresh and run V238.
+Extract this ZIP and replace playground.html in the existing GitHub repository.
+Both players must refresh and use V239 before hosting/joining.
 
-Changes
-- Tighter phone camera with less space visible above and outside the workshop.
-- Shared wallet and blank-shirt supply; starts with $48 and 6 blanks in co-op.
-- Host-approved Hubris deals, challenges and upgrades prevent double purchases.
-- Shared full shirt box and rewards whether the host or friend receives a dump.
-- Mirrored booth and art station positions keep their original footprint and angle.
-- Networked character poses, plush and many movable props, artwork IDs, shirt
-  pickup transfers, printing, curtain and breakable environment states.
-- Remote portal transition pose and visibility, including leaving the workshop.
-- Each player keeps an independent camera; real-world camera video is not shared.
+Changes:
+- Only the character inside the shirt box is hidden; the other avatar's
+  rendering continues. The friend can tap the occupied box to request exit.
+- Overhead cooperative camera, symmetric left/right rotation at all zooms,
+  with wider vertical orbit allowance on phone.
+- Pose interpolation adapts to packet spacing and validates incoming poses.
+- Motion packets take priority over image/paint transfers; network backpressure
+  limits queued bytes.
+- Host decides scene destruction, including fall parameters; guest applies
+  the authoritative result. Persistent props share spill, damage, hat and wobble
+  states, and return logic no longer runs for a non-owner.
+- Box and cart movement interpolate; preserve stack count during a guest spill.
+- Art keys preserve artwork that was originally supplied by the other player.
 
-Validation: inline JavaScript syntax and simulated room, lobby, station swap,
-team purchases, shirt ownership, box rewards, and camera tests passed.
-Live two-device browser/WebGL testing has not been performed. Some cosmetic
-effects remain client-local; this is synchronized game state, not streamed video.
+Validation: JavaScript syntax, mocked two-player room and event transport,
+team purchases, prop ownership, shirt transfers, box visibility path,
+pose interpolation, camera symmetry in both phone orientations and scene
+replication tests passed. Actual browser/WebGL and two-phone network testing
+could not be completed in this environment. Latency and remaining cosmetic
+differences are not guaranteed eliminated.
