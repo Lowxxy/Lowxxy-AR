@@ -1,25 +1,26 @@
-LOWXXY WORKSHOP V232 — GITHUB PAGES UPDATE
+LOWXXY WORKSHOP V233 — GITHUB PAGES UPDATE
+Replace playground.html in the existing GitHub Pages game. Both players
+must refresh and load V233. No server address or separate installation.
 
-Replace playground.html in the existing GitHub Pages game. Both devices
-must load the same V232 version. No server address or separate installation.
+New multiplayer changes:
+- The countdown is directly above the missed-customer meter at the bottom.
+- The booth retains the original shirt sign and hanging rope while rolling.
+- The booth starts at its original upper-left position, waits two minutes,
+  rolls along the outer/front lane to the lower-right space opposite the
+  trampoline (approximately eight seconds), and waits two minutes before
+  returning. Orders and their creation/expiry timers pause during transit.
+  Delivery resumes when the booth stops.
+- Only one player can reserve/use the trampoline at once. The host
+  arbitrates simultaneous requests; reservation is released on leaving.
+- The player's character gets a gold grab halo while a friend is dragging
+  it, briefly lingering after release.
+- The new King Hubris challenge is “A little royal sabotage!”:
+  “Working together, are we? Grab your partner and toss them around!
+  Let’s see how well you work together now! Ribbit!”
+  Reward: $20 and one blank shirt.
+- V232 paint customization and one-click multiplayer departure are retained.
 
-V232 changes:
-- Existing character paint follows your own LOWXXY into co-op.
-- Pause > Paint LOWXXY opens the original character paint editor. Press Done
-  to return to the same spot. Both players see each other's individual paint.
-- Full-color appearance is transmitted separately from animated pose data.
-  Paint stays attached to the original rig. Undo and clear synchronize.
-- Your own paint is saved locally in the browser's IndexedDB when supported;
-  it is not replaced by your friend's paint. Private browsing or cleared
-  browser storage may prevent persistence across a reload.
-- Leave Multiplayer closes the connection and returns immediately to the solo
-  workshop lobby, without confirmation or page reload. A previously active
-  solo shift is available through Resume shift. Co-op cash is not written to
-  the solo save. The other player can leave their session separately.
-
-All V231 multiplayer layout, cart, box, friend ragdoll, crown, shadows and
-tomato mechanics remain. The same public PeerJS signaling service and browser
-WebRTC transport are used. Actual two-device WebGL rendering remains
-untested here. JavaScript syntax, zip integrity, mocked connection, lossless
-paint encode/decode, chunk transfer, remote clear, and immediate in-memory
-solo-state restoration passed automated tests.
+JavaScript syntax, ZIP integrity, mocked multiplayer connections, booth
+path/timing, order freeze/resume, and trampoline ownership/denial/release
+were tested. Actual two-device 3D rendering and touch interaction still
+need live testing.
