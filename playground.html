@@ -1154,7 +1154,7 @@ function coopEaselPose(t){
  const u=clamp((phase-COOP_CART_WAIT)/COOP_CART_TRAVEL,0,1),start=leg%2?1:0,end=1-start;
  const travel=smooth(clamp((u-.32)/.35,0,1)),side=start+(end-start)*travel;
  const lift=2.25*smooth(clamp((u-.15)/.16,0,1))*(1-smooth(clamp((u-.77)/.12,0,1)));
- return {p:add(mix([2.04,0,-1.92],[-2.93,0,-2.45],side),[0,lift,0]),angle:-.40+.80*side,moving,
+ return {p:add(mix([2.04,0,-1.92],[-2.04,0,-1.92],side),[0,lift,0]),angle:-.40+.80*side,moving,
  rope:moving?smooth(clamp(u/.15,0,1))*(1-smooth(clamp((u-.89)/.11,0,1))):0};
 }
 function coopEaselTick(){
@@ -1203,7 +1203,7 @@ function coopBoxAim(e){
  let best=null;
  for(const role of ['host','guest']){
   const local=role===coop.role,body=local?root:coop.peer?.root,head=local?current?.v.Head:coop.peer?.head;
-  if(!coopVec(body)||(!local&&performance.now()-coop.peerAt>1500))continue;
+  if(!coopVec(body)||(!local&&(coop.peer.outside||performance.now()-coop.peerAt>1500)))continue;
   const a=project(head||add(body,[0,.28,0])),b=project(add(body,[0,-.40,0])),c=project(body),h=Math.max(18,Math.abs(b[1]-a[1])),w=Math.max(16,h*.46);
   const dy=y<Math.min(a[1],b[1])-h*.55?Math.min(a[1],b[1])-h*.55-y:y>Math.max(a[1],b[1])+h*.15?y-Math.max(a[1],b[1])-h*.15:0;
   const score=Math.hypot((x-c[0])/w,dy/Math.max(12,h*.35));
@@ -1212,7 +1212,7 @@ function coopBoxAim(e){
  return best?.role||null;
 }
 function coopBoxActor(role){
- const local=role===coop.role;if(!local&&(!coop.peer||performance.now()-coop.peerAt>1600))return null;
+ const local=role===coop.role;if(!local&&(!coop.peer||coop.peer.outside||performance.now()-coop.peerAt>1600))return null;
  const r=local?root:coop.peer.root,h=local?current?.v.Head:coop.peer.head;
  if(!coopVec(r))return null;
  const points=local?['Head','Hips','Spine','LeftHand','RightHand','LeftLeg','RightLeg'].map(n=>current?.v[n]).filter(coopVec):[r,h,...(Array.isArray(coop.peer.hitPoints)?coop.peer.hitPoints.filter(coopVec).slice(0,8):[])].filter(coopVec);
@@ -1228,13 +1228,13 @@ function coopBoxSteer(f){
  if(!f.target)return;
  const actor=coopBoxActor(f.target);if(!actor)return;
  const dx=actor.root[0]-f.pos[0],dz=actor.root[2]-f.pos[2],d=Math.hypot(dx,dz);
- if(d>0){const k=Math.min(1,3.5*DT/d);f.pos[0]+=dx*k;f.pos[2]+=dz*k}
+ if(d>0){const k=Math.min(1,7.0*DT/d);f.pos[0]+=dx*k;f.pos[2]+=dz*k}
 }
 function coopBoxHitScore(role,a,b,f){
  const actor=coopBoxActor(role);if(!actor)return Infinity;
  if(!f.target&&f.sender===role&&clock-f.start<.25)return Infinity;
  const offset=[0,stationDims('box')[1]*.35,0],p0=add(a,offset),p1=add(b,offset);
- if(f.target)return f.target===role&&Math.hypot(b[0]-actor.root[0],b[2]-actor.root[2])<.58&&b[1]<actor.head[1]+.28?0:Infinity;
+ if(f.target)return f.target===role&&Math.hypot(b[0]-actor.root[0],b[2]-actor.root[2])<.58&&b[1]<actor.head[1]+.38?0:Infinity;
  const points=actor.points.length?actor.points:[actor.root,actor.head],d=Math.min(...points.map(p=>segmentNear(p0,p1,p)));
  return d<.68?d:Infinity;
 }
@@ -1246,15 +1246,15 @@ function coopBoxResolve(a,b,f){
  if(role==='host'){emptyBox(f);return true}
  const qty=work.box;if(!qty)return false;
  work.box=0;work.boxFlight=null;work.boxReturn={from:f.pos.slice(),start:clock+.32};
- coopBoxBurst(f.pos,qty);coopEmit('box-award',{qty,p:f.pos.slice(),v:f.velocity.slice()});if(f.sender!=='guest')questEvent('box');announce('Box delivered to your friend!');renderHUD(true);return true;
+ workStock(qty);coopBoxBurst(f.pos,qty);coopEmit('box-award',{qty,p:f.pos.slice(),v:f.velocity.slice()});if(f.sender!=='guest')questEvent('box');announce('Box delivered to your friend!');renderHUD(true);return true;
 }
 
 function coopCartPose(t){
  t=Math.max(0,t);const leg=Math.floor(t/COOP_CART_CYCLE),phase=t-leg*COOP_CART_CYCLE,moving=phase>=COOP_CART_WAIT,u=clamp((phase-COOP_CART_WAIT)/COOP_CART_TRAVEL,0,1);
  const f=smooth(clamp((u-.28)/.49,0,1)),progress=leg%2?1-f:f,a=-.60+4.38*progress;
- const left=[-2.93,0,-2.45],right=[2.04,0,-1.92],ellipse=a=>[-3.65*Math.cos(a),0,-.68+3.0*Math.sin(a)];
+ const left=[-2.93,0,-2.45],right=[2.93,0,-2.45],ellipse=a=>[-3.65*Math.cos(a),0,-.68+3.0*Math.sin(a)];
  const start=ellipse(-.60),end=ellipse(3.78),p=add(ellipse(a),mix(sub(left,start),sub(right,end),progress));
- const angle=Math.atan2(-p[0],-.75-p[2]);
+ const inward=Math.atan2(-p[0],-.75-p[2]),edge=smooth(Math.min(progress,1-progress)*5),angle=.40*(1-2*progress)+edge*(inward-.40*(1-2*progress));
  return {p,angle,progress,moving,wheel:progress*14.6/.225,remaining:Math.max(0,COOP_CART_WAIT-phase)};
 }
 function coopCartTime(){return coopGuest()?coopPlay.cartElapsed+Math.min(.15,Math.max(0,(performance.now()-coopPlay.cartAt)/1000)):work.elapsed}
@@ -1363,17 +1363,17 @@ function coopBoxRemoteEnd(e){
  const p=coopVec(e.pos)?coopSafe(e.pos):(work.boxDrag?.pos||boxHome).slice();work.boxDrag=null;
  if(e.cancel||!coopVec(e.v)){work.boxReturn={from:p,start:clock};return}
  let v=e.v;const speed=len(v);if(speed>8)v=mul(v,8/speed);
- work.boxFlight={pos:p,velocity:v,start:clock,roll:0,pitch:0,spin:clamp(v[0]*.65,-4,4),sender:'guest'};coopBoxFlightAim(work.boxFlight,e.target);
+ work.boxReturn=null;work.boxFlight={pos:p,velocity:v,start:clock,roll:0,pitch:0,spin:clamp(v[0]*.65,-4,4),sender:'guest'};coopBoxFlightAim(work.boxFlight,e.target);
 }
 function coopBoxBurst(p,count){for(let i=0;i<count;i++){const a=i/count*Math.PI*2;work.boxBurst.push({pos:add(p,[0,.30,0]),v:[Math.cos(a)*(.8+i*.05),1.35+(i%3)*.22,Math.sin(a)*.85],born:clock,angle:a})}}
 function coopBoxBonk(p,v,count){
- workStock(count);questEvent('box');coopBoxBurst(p,count);
+ if(!coopShift())workStock(count);questEvent('box');if(!coopShift())coopBoxBurst(p,count);
  if(current&&!grab&&!['rag','getup','trip'].includes(mode)){stopPersonality(true);interruptWorkBounce();beginRag(current,null,'Hips',mul(norm([v[0]||.2,.14,v[2]||-.18]),1.3));}
  announce('Box landed! +'+count+' blank shirts. Oof!');renderHUD(true);
 }
 // Clicking still hands off a finished shirt; moving a captured pointer instead grips the remote player.
 function coopCharacterDown(e){
- if(!coop.active||!coop.peer||!cam||work.panel||grab||coopPlay.dragOut||performance.now()-coop.peerAt>1500)return false;
+ if(!coop.active||!coop.peer||coop.peer.outside||!cam||work.panel||grab||coopPlay.dragOut||performance.now()-coop.peerAt>1500)return false;
  const r=gameRect(canvas),p=project(add(coop.peer.root,[0,.19,0])),f=project(add(coop.peer.root,[0,-.38,0])),x=e.clientX-r.left,y=e.clientY-r.top;
  if(Math.abs(x-p[0])>Math.max(24,Math.abs(f[1]-p[1])*.53)||y<Math.min(p[1],f[1])-26||y>Math.max(p[1],f[1])+25)return false;
  const local=pick(e.clientX,e.clientY,{touch:e.pointerType==='touch'});if(local&&local.depth<p[2]-.08)return false;
@@ -1433,7 +1433,7 @@ function coopTomatoTick(){
  coopPlay.tomatoes=coopPlay.tomatoes.filter(a=>{
   const age=clock-a.at;if(age>14)return false;
   if(age>=.85&&!a.landed){a.landed=true;emitMotionFX('paint',a.p,'#d83b27',6)}
-  if(a.landed&&mode==='walk'&&!grab&&!grab2&&current&&['Left','Right'].some(side=>{const p=current.v[side+'Foot'];return p&&Math.hypot(p[0]-a.p[0],p[2]-a.p[2])<.32})){work.pending=null;emitMotionFX('paint',a.p,'#d83b27',5);startTrip('LeftLeg',rot(qaxis(Y,yaw),[.30,0,.85]));announce('Slippery tomato!');return false}
+  if(a.landed&&mode==='walk'&&!grab&&!grab2&&current&&['Left','Right'].some(side=>{const p=current.v[side+'Foot'];return p&&Math.hypot(p[0]-a.p[0],p[2]-a.p[2])<.32})){work.pending=null;emitMotionFX('paint',a.p,'#d83b27',5);startTrip('LeftLeg',rot(qaxis(Y,yaw),[.30,0,.85]));announce('Slippery tomato!');if(coopGuest())coopEmit('tomato-hit',{p:a.p});return false}
   return true
  });
 }
@@ -1569,7 +1569,8 @@ function coopRoomUI(){
  if(active&&coopNet.phase!=='lost')coopMessage('Room '+coop.room+' · '+(coop.role==='host'?'White crown':'Gold crown')+(coop.inLobby?' · Playground':''));
 }
 // Public PeerJS signaling, direct WebRTC data channel. No local server needed.
-const COOP_PROTOCOL='lowxxy-coop-v237';
+const COOP_PROTOCOL='lowxxy-coop-v238';
+const COOP_SYNC_MS=60;
 const coopNet={attempt:0,node:null,conn:null,phase:'idle',timeout:null,loader:null};
 function coopLoadPeer(){
  if(typeof globalThis.Peer==='function')return Promise.resolve(globalThis.Peer);
@@ -1636,7 +1637,7 @@ function coopAttach(c,role,attempt){
 function coopLaunch(){
  clearTimeout(coopNet.timeout);coopNet.phase='playing';coop.busy=false;
  coopStart();if(!coop.active)return;
- coop.timer=setInterval(coopPoll,110);coopPoll();
+ coop.timer=setInterval(coopPoll,COOP_SYNC_MS);coopPoll();
 }
 async function coopConnect(role){
  if(coop.busy||coop.room)return;
@@ -1685,7 +1686,7 @@ window.addEventListener('pagehide',()=>coopDispose());
 const coopArt={byTexture:new Map(),local:new Map(),remote:new Map(),incoming:new Map(),pending:[],easelKey:null,latest:null,preset:new Map()};
 function coopShirtArtReset(){
  if(typeof gl!=='undefined'&&gl)for(const t of coopArt.remote.values())if(t)gl.deleteTexture(t);
- coopBelt.at=0;coopBelt.lobbyAt=0;coopBelt.moving=false;coopArt.byTexture.clear();coopArt.local.clear();coopArt.remote.clear();coopArt.incoming.clear();coopArt.pending=[];coopArt.easelKey=null;coopArt.latest=null;
+ coopBelt.at=0;coopBelt.lobbyAt=0;coopBelt.moving=false;coopTeamReset();coopWorldReset();coopArt.byTexture.clear();coopArt.local.clear();coopArt.remote.clear();coopArt.incoming.clear();coopArt.pending=[];coopArt.easelKey=null;coopArt.latest=null;
 }
 function coopRegisterLocalArt(tex){
  if(!tex||coopArt.byTexture.has(tex)||!artCanvas||!artHasInk||dialogOpen==='shirt-art')return;
@@ -1725,8 +1726,8 @@ function coopLobbyPrintFromFriend(e){
  if(lobbyPrint(true)){lobby.printKey=e.art;coopArt.easelKey=e.art;if(e.art&&!coopArtTexture(e.art))lobby.printWaiting=e.art;}
 }
 function coopLobbyShirtState(){
- const out=freeShirts.slice(0,26).map(s=>({id:s.id,p:s.p,q:s.q,size:s.size*(s.fade===null?1:Math.max(0,1-smooth(clock-s.fade))),art:coopLocalArtKey(s.art)}));
- if(shirtDrag)out.push({id:-1,p:shirtDrag.pos,q:shirtDrag.q,size:SHIRT_SCALE,art:coopLocalArtKey(shirtDrag.art)});
+ const out=freeShirts.slice(0,26).map(s=>({id:coopShirtId(s),settled:!!s.settled,held:!!s.held,p:s.p,q:s.q,size:s.size*(s.fade===null?1:Math.max(0,1-smooth(clock-s.fade))),art:s.artKey||coopLocalArtKey(s.art)}));
+ if(shirtDrag)out.push({id:coop.role+':launch',held:true,settled:false,p:shirtDrag.pos,q:shirtDrag.q,size:SHIRT_SCALE,art:coopLocalArtKey(shirtDrag.art)});
  return out;
 }
 function coopLobbyMachineState(){
@@ -1739,15 +1740,16 @@ function coopLobbyMachineApply(m){
 }
 function coopDrawLobbyShirts(){
  if(!coop.active||!coop.inLobby||!Array.isArray(coop.peer?.lobbyShirts))return;
- const previous=coop.prevPeer?.lobbyShirts||[],t=clamp((performance.now()-coop.poseAt)/110,0,1);
+ const previous=coop.prevPeer?.lobbyShirts||[],t=clamp((performance.now()-coop.poseAt)/COOP_SYNC_MS,0,1);
  for(const o of coop.peer.lobbyShirts.slice(0,27)){
+  if(coopWorld.taken.has(o.id)||freeShirts.some(s=>s.netId===o.id))continue;
   if(!coopVec(o.p)||!Array.isArray(o.q)||o.q.length!==4||!o.q.every(Number.isFinite)||!Number.isFinite(o.size)||o.size<=0||o.size>3.5)continue;
   const prev=previous.find(x=>x.id===o.id),pos=prev&&coopVec(prev.p)?mix(prev.p,o.p,t):o.p,q=prev&&Array.isArray(prev.q)&&prev.q.length===4?qblend(prev.q,o.q,t):o.q;
   shirtOnSurface(pos,q,o.size,null,coopArtTexture(o.art));
  }
 }
 function coopBoxWorldAim(g){
- if(!coop.active||!coop.peer)return null;
+ if(!coop.active||!coop.peer||coop.peer.outside)return null;
  const p=coop.peer.root,d=[p[0]-g.pos[0],p[2]-g.pos[2]],v=[g.velocity[0],g.velocity[2]],len2=v[0]*v[0]+v[1]*v[1],t=len2>.01?clamp((d[0]*v[0]+d[1]*v[1])/len2,0,.65):0;
  if(Math.hypot(d[0]-v[0]*t,d[1]-v[1]*t)<.85)return coopGuest()?'host':'guest';
  return null;
@@ -1818,6 +1820,149 @@ function coopPropFlightApply(f){
  return {phase:'out',end,piece,king:!!f.king,target:f.target.map(x=>clamp(x,-12,12)),dir:f.dir,speed:clamp(f.speed,0,15)};
 }
 
+// Shared shift ledger. Only the host mutates currency, stock and offer state.
+const coopTeam={pending:null,applying:false,guestReserved:null,lastQuest:null};
+function coopTeamReset(){Object.assign(coopTeam,{pending:null,applying:false,guestReserved:null,lastQuest:null})}
+function coopUpgradeVersion(id){return id==='speed'?work.beltLevel:id==='box'?work.boxLevel:id==='double'?Number(work.doubleShirts):id==='boost'?Math.ceil(work.beltBoost):null}
+function coopTeamRequest(action,data={}){
+ if(!coopShift()||!coopGuest()||coopTeam.pending)return false;
+ const tx=++coop.serial;coopTeam.pending={tx,action};coopEmit('team-action',{tx,action,...data});announce('Checking team purchase…');return true;
+}
+function coopTeamQuest(id){const key=work.questOfferUntil+':'+id;if(coopTeam.lastQuest===key)return;coopTeam.lastQuest=key;coopEmit('team-quest',{quest:id,offer:work.questOfferUntil})}
+function coopTeamHandle(e){
+ if(!Number.isSafeInteger(e.tx))return;if(!workRunning()){coopEmit('team-result',{tx:e.tx,ok:false,action:e.action});return}
+ let ok=false,shirt=null,prior=work.order;coopTeam.applying=true;
+ try{
+  if(e.action==='upgrade'&&e.level===coopUpgradeVersion(e.upgrade))ok=buyBeltUpgrade(e.upgrade);
+  else if(e.action==='royal-shirts'&&e.buys===work.shirtBuys)ok=buyRoyalShirts();
+  else if(e.action==='deal'&&e.offer===work.dealOfferUntil){const o=orderById(e.order);if(o){work.order=o;ok=frogDeal(e.deal);if(prior&&work.orders.includes(prior))work.order=prior}}
+  else if(e.action==='prepare'&&!coopCartMoving()){
+   const o=orderById(e.order);
+   if(o&&o.deadline>clock&&work.stock>0&&work.prepared?.order!==o.id&&(!coopTeam.guestReserved||!orderById(coopTeam.guestReserved))&&!coop.peer?.prepared&&Number.isInteger(e.color)&&colors[e.color]&&Number.isInteger(e.print)&&printNames[e.print]){
+    work.stock--;shirt={order:o.id,color:e.color,print:e.print,designer:'guest'};coopTeam.guestReserved=o.id;ok=true;renderHUD(true);
+   }
+  }
+ }finally{coopTeam.applying=false}
+ coopEmit('team-result',{tx:e.tx,action:e.action,ok:!!ok,shirt,team:coopTeamState()});
+}
+function coopTeamResult(e){
+ if(coopTeam.pending?.tx!==e.tx)return;coopTeam.pending=null;coopTeamApply(e.team);
+ if(!e.ok){announce('That offer or shirt was already taken. Try again.');return}
+ if(e.action==='prepare'&&e.shirt){work.prepared=e.shirt;closeWorkPanel();stopPersonality(true);updateScoredCarry();announce('Shirt ready! Meet your friend.');}
+ else {announce('Team purchase complete!');if(work.panel===BELT_PANEL)showBeltShop();else if(work.panel==='King Hubris')showFrog();}
+ renderHUD(true);
+}
+function coopTeamCoin(id){
+ const c=work.coins.find(c=>c.id===id&&c.kind!=='air');if(!c)return;
+ if(!coop.peer||Math.hypot(c.pos[0]-coop.peer.root[0],c.pos[2]-coop.peer.root[2])>1.2)return;
+ collectCoin(c);
+}
+function coopTeamState(){
+ const keys=['cash','stock','robbed','robCooldown','dealIndex','dealOfferUntil','shirtBuys','shirtCooldown','questIndex','questActive','questDone','questReadyAt','questOfferUntil','slowTime','beltLevel','boxLevel','beltProduced','beltRest','beltBoost','doubleShirts','box'];
+ const result=Object.fromEntries(keys.map(k=>[k,work[k]]));
+ result.coins=(work.coins||[]).filter(c=>c.kind!=='air').map(c=>({...c,born:Math.max(0,clock-c.born),until:Math.max(0,c.until-clock),held:false}));
+ result.burst=(work.boxBurst||[]).map(o=>({...o,born:Math.max(0,clock-o.born)}));result.tomatoes=coopPlay.tomatoes.map(a=>({...a,at:undefined,age:clock-a.at}));
+ return result;
+}
+function coopTeamApply(t){
+ if(!t||!coopGuest())return;
+ const old=[work.questIndex,work.questActive,work.dealIndex,work.dealOfferUntil,work.shirtBuys,work.robCooldown>0,work.beltLevel,work.boxLevel,work.doubleShirts].join('|');
+ for(const k of ['cash','stock','robbed','robCooldown','dealIndex','dealOfferUntil','shirtBuys','shirtCooldown','questIndex','questActive','questDone','questReadyAt','questOfferUntil','slowTime','beltLevel','boxLevel','beltProduced','beltRest','beltBoost','doubleShirts','box'])if(typeof t[k]==='boolean'||Number.isFinite(t[k]))work[k]=t[k];
+ if(Array.isArray(t.coins))work.coins=work.coins.filter(c=>c.kind==='air').concat(t.coins.filter(c=>coopVec(c.pos)&&Number.isFinite(c.id)&&!coop.queue.some(e=>e.type==='team-coin'&&e.coin===c.id)).map(c=>{const old=work.coins.find(x=>x.id===c.id),hold=!!old&&work.coinDrag?.item===old,pos=hold?old.pos:c.pos;return Object.assign(old||{},c,{pos,held:!!hold,born:clock-c.born,until:clock+c.until})}));
+ if(Array.isArray(t.burst))work.boxBurst=t.burst.map(o=>({...o,born:clock-o.born}));if(Array.isArray(t.tomatoes))coopPlay.tomatoes=t.tomatoes.filter(a=>coopVec(a.p)&&coopVec(a.from)&&!coop.queue.some(e=>e.type==='tomato-hit'&&coopVec(e.p)&&Math.hypot(e.p[0]-a.p[0],e.p[2]-a.p[2])<.1)).map(a=>({...a,at:clock-a.age}));
+ const next=[work.questIndex,work.questActive,work.dealIndex,work.dealOfferUntil,work.shirtBuys,work.robCooldown>0,work.beltLevel,work.boxLevel,work.doubleShirts].join('|');
+ if(old!==next){if(work.panel==='King Hubris')showFrog();if(work.panel===BELT_PANEL)showBeltShop()}
+}
+function coopPortalPlane(){
+ if(typeof worldPortal==='undefined')return null;
+ const p=playgroundIntro||worldPortal;if(!p)return null;
+ const clip=playgroundIntro?introPhase(performance.now()-p.at)<.635:(p.phase==='dive'||p.phase==='leave');
+ if(!clip)return null;
+ return p.phase==='leave'?[0,1,0,p.cut]:[...p.dir,dot(p.from,p.dir)];
+}
+// One owner per persistent sandbox prop. The owner animates it; the other renders the same state.
+const coopWorld={owners:{},busy:{},taken:new Set(),wantShirt:null};
+function coopWorldReset(){coopWorld.owners={};coopWorld.busy={};coopWorld.taken.clear();coopWorld.wantShirt=null}
+function coopWorldOwns(id){return !coop.active||!coop.inLobby||!COOP_LOBBY_PROPS.has(id)||(coopWorld.owners[id]||'host')===coop.role}
+function coopWorldBusy(id){const f=lobby.props[id];return !!(lobby.drag?.key===id||f?.air||f?.worn||(id==='frog-plush'&&lobby.frogAction)||(id==='box'&&lobby.insideBox)||lobby.paintCarry?.id===id||(id==='hidden-clock'&&lobby.clockAction)||lobby.stunt?.prop===f)}
+function coopWorldClaim(id){
+ if(!coop.active||!coop.inLobby||!COOP_LOBBY_PROPS.has(id)||coopWorldOwns(id))return true;
+ if(coopWorld.busy[id]){announce('Your friend is using that.');return false}
+ coopWorld.owners[id]=coop.role;if(coopGuest())coopEmit('prop-claim',{prop:id});return true;
+}
+function coopWorldClaimGuest(id){
+ if(!COOP_LOBBY_PROPS.has(id)||!lobby.props[id])return;
+ if(coopWorldOwns(id)&&coopWorldBusy(id))return;
+ coopWorld.owners[id]='guest';
+}
+function coopWorldPropsState(){
+ if(typeof lobby==='undefined'||!lobby?.props)return [];
+ const out=[];for(const id of COOP_LOBBY_PROPS){const f=lobby.props[id];if(!f||!coopVec(f.p)||!Array.isArray(f.q))continue;const owner=coopWorld.owners[id]||'host';
+ if(coopGuest()&&owner!=='guest')continue;
+ out.push({id,owner,busy:owner===coop.role?coopWorldBusy(id):!!coopWorld.busy[id],p:f.p.slice(),q:f.q.slice(),v:f.v||V(),spin:f.spin||V(),air:!!f.air,hidden:!!f.hidden,worn:!!f.worn,loose:!!f.loose,wheelRoll:f.wheelRoll||0});
+ }return out;
+}
+function coopWorldPropsApply(list){
+ if(!Array.isArray(list)||typeof lobby==='undefined')return;
+ for(const o of list){if(!COOP_LOBBY_PROPS.has(o.id)||!['host','guest'].includes(o.owner)||!coopVec(o.p)||!Array.isArray(o.q)||o.q.length!==4||!o.q.every(Number.isFinite))continue;
+ const f=lobby.props[o.id];if(!f)continue;
+ if(coopGuest()){
+  if(coop.queue.some(e=>e.type==='prop-claim'&&e.prop===o.id))continue;
+  const wasOwner=coopWorldOwns(o.id);coopWorld.owners[o.id]=o.owner;if(o.owner==='guest')continue;
+  if(wasOwner&&o.id==='frog-plush')lobby.frogAction=null;
+  if(wasOwner&&lobby.paintCarry?.id===o.id)lobby.paintCarry=null;
+  if(wasOwner&&lobby.drag?.key===o.id){releasePointer(lobby.drag.id);lobby.drag=null}
+ }else if((coopWorld.owners[o.id]||'host')!=='guest'||o.owner!=='guest')continue;
+ coopWorld.busy[o.id]=!!o.busy;f.netFrom=f.p.slice();f.netQ=f.q.slice();f.netAt=performance.now();f.p=o.p.map(x=>clamp(x,-14,14));f.q=qnorm(o.q);f.v=coopVec(o.v)?o.v:V();f.spin=coopVec(o.spin)?o.spin:V();f.air=!!o.air;f.hidden=!!o.hidden;f.worn=!!o.worn;f.loose=!!o.loose;f.wheelRoll=Number(o.wheelRoll)||0;f.settleAt=null;f.coopRemote=true;
+ }
+ const booth=lobby.props.booth;if(booth)for(const part of Object.values(lobby.props))if(part.station==='booth'&&!part.loose){part.p=add(booth.p,rot(booth.q,part.queueOffset||mul(part.center,part.scale)));part.q=booth.q.slice();}
+}
+function coopShirtId(s){return s.netId||(s.netId=coop.role+':'+s.id)}
+function coopRemotePickableShirts(){
+ if(!coop.active||!coop.inLobby||!Array.isArray(coop.peer?.lobbyShirts))return [];
+ return coop.peer.lobbyShirts.filter(o=>o.settled&&!o.held&&!coopWorld.taken.has(o.id)&&!freeShirts.some(s=>s.netId===o.id)&&coopVec(o.p)&&Array.isArray(o.q)&&o.q.length===4&&Number.isFinite(o.size)).map(o=>({...o,netId:o.id,fade:null,remote:true}));
+}
+function coopRequestShirt(s){if(coopWorld.wantShirt)return;coopWorld.wantShirt=s.netId;coopEmit('shirt-take',{shirt:s.netId});announce('Picking up your friend’s shirt…')}
+function coopShirtGive(e){
+ const s=freeShirts.find(s=>coopShirtId(s)===e.shirt);
+ if(!s||s.held||!s.settled||reservedShirt(s)){coopEmit('shirt-grant',{id:e.shirt,ok:false});return;}
+ freeShirts=freeShirts.filter(x=>x!==s);
+ coopEmit('shirt-grant',{id:e.shirt,ok:true,p:s.p,q:s.q,size:s.size,art:s.artKey||coopLocalArtKey(s.art)});
+}
+function coopShirtReceive(e){
+ if(coopWorld.wantShirt!==e.id)return;coopWorld.wantShirt=null;
+ if(!e.ok||!coopVec(e.p)||!Array.isArray(e.q)||e.q.length!==4){announce('Your friend moved that shirt.');return}
+ const s=spawnPlayShirt(e.p,V(),coopArtTexture(e.art),false,e.size);if(!s)return;s.netId=e.id;s.artKey=e.art;s.q=e.q;s.flat=e.q;s.fromQ=e.q;s.settled=true;s.land=clock;coopWorld.taken.delete(e.id);commandShirtPickup(s);
+}
+function coopTakeSharedStack(key){const p=add(lobbyPos('box'),[0,.30,0]);dropCarriedShirt();const sh=spawnPlayShirt(p,V(),coopArtTexture(key),false,1.67);if(!sh)return;sh.artKey=key;sh.held=true;sh.inspected=true;carriedShirt={shirt:sh,at:clock,showAt:clock+1,from:p.slice(),fromQ:flatBoxShirtQ,blendAt:clock};updateCarriedShirt()}
+
+function coopHubrisState(){
+ const h=hubrisCameo,a=h.retaliation;
+ return {visible:h.visible,kind:h.kind,phase:h.phase,x:h.x,y:h.y,z:h.z,yaw:h.yaw,ret:a?{...a,at:undefined,age:Math.max(0,clock-a.at)}:null,
+ tomato:playgroundTomato?{...playgroundTomato,at:undefined,age:Math.max(0,clock-playgroundTomato.at)}:null};
+}
+function coopHubrisApply(h){
+ if(!h||!Number.isFinite(h.phase)||![h.x,h.y,h.z,h.yaw].every(Number.isFinite)||!['peek','mock','quest','tomato','deal','miss'].includes(h.kind))return;
+ Object.assign(hubrisCameo,{visible:!!h.visible,kind:h.kind,phase:clamp(h.phase,0,1),x:h.x,y:h.y,z:h.z,yaw:h.yaw,retaliation:h.ret?{...h.ret,at:clock-h.ret.age}:null});
+ if(coop.inLobby)playgroundTomato=h.tomato&&coopVec(h.tomato.p)&&coopVec(h.tomato.from)?{...h.tomato,at:clock-h.tomato.age}:null;
+}
+function coopWearableState(){
+ if(typeof lobby==='undefined'||!lobby.stunt?.hatPose)return null;
+ const s=lobby.stunt,a=s.hatPose;if(s.kindHat==='box'){const scale=wearableBoxScale();return {key:'box',p:wearableBoxTop(a,scale),q:qmul(a.q,qaxis(X,Math.PI)),scale};}
+ return {key:'wear-'+s.kindHat,p:a.p,q:a.q,scale:[1,1,1]};
+}
+function coopDrawPeerWearable(){
+ const a=coop.peer?.wearable;if(!coop.active||!coop.inLobby||!a||!coopVec(a.p)||!Array.isArray(a.q)||a.q.length!==4||!workModels[a.key]||!Array.isArray(a.scale))return;
+ drawWorkModelQ(a.key,a.p,a.q,a.scale);
+}
+
+function coopPortalScale(){
+ if(playgroundIntro){const t=introPhase(performance.now()-playgroundIntro.at);return .62+.38*smooth(clamp((t-.16)/.42,0,1))}
+ if(worldPortal?.phase==='dive'){const u=clamp((performance.now()-worldPortal.at)/1050,0,1);return 1-.38*smooth(clamp(u/.48,0,1))}
+ return 1;
+}
+function coopCrownState(){return crownOff()?{p:looseCrown.p.slice(),q:looseCrown.q.slice(),out:looseCrown.out}:null}
+
 function coopStart(){
  if(coop.active)return;
  // Join the original free-play workshop first, not the timed co-op map.
@@ -1858,7 +2003,7 @@ function coopBeginShift(fromHost=false){
  cancelPropGrabs();clearGrips();coop.prevPeer=null;
  if(coop.peer?.stage!=='shift')coop.peer=null;
  coop.inLobby=false;coop.starting=true;coopApplyLayout();
- restartRun(true);work.questIndex=quests.length-1;coop.starting=false;size();
+ restartRun(true);work.cash=48;work.stock=6;work.questIndex=quests.length-1;coop.starting=false;renderHUD(true);size();
  W('#coop-room-indicator').hidden=true;coopCartTick();coopRoomUI();coopPoll();
  announce('Co-op shift started! Meet at the front to exchange shirts.');return true;
 }
@@ -1895,8 +2040,8 @@ function coopSnapshot(){
  if(!coop.active||!current)return null;
  updateSkin(current);
  const p=work.prepared,carry=scoredCarryActive()?preparedShirtPose():null;
- return {stage:coop.inLobby?'lobby':'shift',root:root.slice(),lobbyDrag:coop.inLobby?coopLobbyDragState():null,lobbyShirts:coop.inLobby?coopLobbyShirtState():null,lobbyMachine:coop.inLobby&&!coopGuest()?coopLobbyMachineState():null,lobbyScene:coop.inLobby&&!coopGuest()?coopSceneState():null,lobbyArt:coop.inLobby&&artHasInk?(dialogOpen==='shirt-art'?coopArt.latest:coopLocalArtKey(currentShirtTexture())):null,lobbyEditing:coop.inLobby&&dialogOpen==='shirt-art',designPreview:!coop.inLobby&&work.panel==='Design a shirt'?{color:work.selectedColor,print:work.selectedPrint}:null,passReady:!work.prepared&&!coop.pending&&!work.panel&&!dialogOpen&&!painting&&!grab&&!work.ended,hitPoints:['Head','Hips','Spine','LeftHand','RightHand','LeftLeg','RightLeg'].map(n=>current.v[n]).filter(coopVec),trampUsing:coopPlay.trampOwner===coop.role&&coopTrampIntent(),head:current.v.Head.slice(),friendDrag:coopDragState(),boxHold:coopBoxGuestHold(),r:Array.from(realBones,x=>+x.toFixed(4)),d:Array.from(dualBones,x=>+x.toFixed(4)),prepared:p?{...p}:null,carry:carry?{p:carry.p,q:carry.q,size:carry.size,color:p.color,print:p.print}:null,cash:work.cash,stock:work.stock,ended:work.ended,served:work.served,missed:work.missed,
-  ...(coop.role==='host'?{orders:work.orders.map(o=>({...o,remaining:Math.max(0,o.deadline-clock),age:Math.max(0,clock-(o.begin??clock))})),machine:{box:work.box,boxView:coopBoxNetworkState(),cartElapsed:work.elapsed,trampOwner:coopPlay.trampOwner,beltItems:coopBeltCanMove()?work.beltItems.map(o=>({...o,fall:o.fall==null?null:Math.max(0,clock-o.fall)})):[],beltMoving:coopBeltCanMove(),beltLevel:work.beltLevel,boxLevel:work.boxLevel,beltProduced:work.beltProduced,beltRest:work.beltRest,beltBoost:work.beltBoost,doubleShirts:work.doubleShirts}}:{})};
+ return {stage:coop.inLobby?'lobby':'shift',root:root.slice(),outside:worldCameraActive&&!workEnabled,portalPlane:coopPortalPlane(),portalScale:coopPortalScale(),crown:coopCrownState(),insideBox:coop.inLobby&&!!lobby.insideBox,wearable:coop.inLobby?coopWearableState():null,airRewards:coopShift()?work.coins.filter(c=>c.kind==='air').map(c=>({p:coinPlace(c),id:c.id})):[],hubris:!coopGuest()?coopHubrisState():null,lobbyDrag:null,lobbyProps:coop.inLobby?coopWorldPropsState():null,lobbyShirts:coop.inLobby?coopLobbyShirtState():null,lobbyMachine:coop.inLobby&&!coopGuest()?coopLobbyMachineState():null,lobbyScene:coop.inLobby&&!coopGuest()?coopSceneState():null,lobbyArt:coop.inLobby&&artHasInk?(dialogOpen==='shirt-art'?coopArt.latest:coopLocalArtKey(currentShirtTexture())):null,lobbyEditing:coop.inLobby&&dialogOpen==='shirt-art',designPreview:!coop.inLobby&&work.panel==='Design a shirt'?{color:work.selectedColor,print:work.selectedPrint}:null,passReady:!work.prepared&&!coop.pending&&!work.panel&&!dialogOpen&&!painting&&!grab&&!work.ended,hitPoints:['Head','Hips','Spine','LeftHand','RightHand','LeftLeg','RightLeg'].map(n=>current.v[n]).filter(coopVec),trampUsing:coopPlay.trampOwner===coop.role&&coopTrampIntent(),head:current.v.Head.slice(),friendDrag:coopDragState(),boxHold:coopBoxGuestHold(),r:Array.from(realBones,x=>+x.toFixed(4)),d:Array.from(dualBones,x=>+x.toFixed(4)),prepared:p?{...p}:null,carry:carry?{p:carry.p,q:carry.q,size:carry.size,color:p.color,print:p.print}:null,cash:work.cash,stock:work.stock,ended:work.ended,served:work.served,missed:work.missed,
+  ...(coop.role==='host'?{orders:work.orders.map(o=>({...o,remaining:Math.max(0,o.deadline-clock),age:Math.max(0,clock-(o.begin??clock))})),machine:{team:coopTeamState(),box:work.box,boxView:coopBoxNetworkState(),cartElapsed:work.elapsed,trampOwner:coopPlay.trampOwner,beltItems:coopBeltCanMove()?work.beltItems.map(o=>({...o,fall:o.fall==null?null:Math.max(0,clock-o.fall)})):[],beltMoving:coopBeltCanMove(),beltLevel:work.beltLevel,boxLevel:work.boxLevel,beltProduced:work.beltProduced,beltRest:work.beltRest,beltBoost:work.beltBoost,doubleShirts:work.doubleShirts}}:{})};
 }
 function coopPoll(){
  if(!coop.active||coopNet.phase!=='playing'||!coopNet.conn?.open)return;
@@ -1913,11 +2058,11 @@ function coopSync(data){
   if(coopGuest()&&coop.inLobby&&s.stage==='shift')coopBeginShift(true);
   // Ignore an in-flight playground snapshot once the host has begun the shift.
   if(coopShift()&&s.stage==='shift'){if(coopGuest())coopApplyShared(s);else coopBoxRemoteMove(s.boxHold)}
-  if(coop.inLobby&&s.stage==='lobby'){coopLobbyApply(s.lobbyDrag,true);if(coopGuest()){coopLobbyMachineApply(s.lobbyMachine);coopSceneApply(s.lobbyScene);}}
-  if(s.stage===(coop.inLobby?'lobby':'shift'))coopRemoteHold(s.friendDrag);
+  if(coop.inLobby&&s.stage==='lobby'){coopWorldPropsApply(s.lobbyProps);if(coopGuest()){coopLobbyMachineApply(s.lobbyMachine);coopSceneApply(s.lobbyScene);}}
+  if(s.stage===(coop.inLobby?'lobby':'shift')){coopRemoteHold(s.friendDrag);if(coopGuest())coopHubrisApply(s.hubris);}
  }
  for(const e of (Array.isArray(data.events)?data.events.slice(0,32):[])){if(Number.isSafeInteger(e?.id)&&e.id>coop.eventCursor){coopReceive(e);coop.eventCursor=e.id}}
- if(work.ended){W('#final-score').textContent='$'+(work.cash+(coop.peer?.cash||0)).toLocaleString('en-US');W('#coop-final-breakdown').textContent='You: $'+work.cash+' · Friend: $'+(coop.peer?.cash||0);}
+ if(work.ended){W('#final-score').textContent='$'+work.cash.toLocaleString('en-US');W('#coop-final-breakdown').textContent='Shared team wallet';}
 }
 function coopApplyShared(state){
  if(!Array.isArray(state.orders)||!state.machine)return;
@@ -1926,9 +2071,9 @@ function coopApplyShared(state){
  work.orders=state.orders.map(raw=>{const o=live.get(raw.id)||{};Object.assign(o,raw,{deadline:clock+raw.remaining,begin:clock-raw.age});return o});
  work.order=work.orders.find(o=>o.id===id)||work.orders[0]||null;
  if(work.prepared&&!coop.pending&&!work.orders.some(o=>o.id===work.prepared.order)){const next=matchingShirtOrder(work.prepared);if(next)work.prepared.order=next.id;else{work.prepared=null;scoredGrip=null;announce('The customer left. Choose another order.');}}
- work.served=state.served;work.missed=state.missed;
+ work.served=state.served;work.missed=state.missed;coopTeamApply(state.machine.team);
  if(state.ended&&!work.ended){endRun();return}
- const m=state.machine;coopApplyBoxView(m.boxView);if(m.trampOwner===null||m.trampOwner==='host'||m.trampOwner==='guest'){if(m.trampOwner!==coopPlay.trampOwner){coopPlay.trampOwner=m.trampOwner;coopPlay.trampAt=performance.now();}}if(Number.isFinite(m.cartElapsed)){coopPlay.cartElapsed=m.cartElapsed;coopPlay.cartAt=performance.now();}for(const k of ['box','beltLevel','boxLevel','beltProduced','beltRest','beltBoost','doubleShirts'])work[k]=m[k];
+ const m=state.machine;coopApplyBoxView(m.boxView);if(m.trampOwner===null||m.trampOwner==='host'||m.trampOwner==='guest'){if(m.trampOwner!==coopPlay.trampOwner){coopPlay.trampOwner=m.trampOwner;coopPlay.trampAt=performance.now();}}if(Number.isFinite(m.cartElapsed)){coopPlay.cartElapsed=m.cartElapsed;work.elapsed=m.cartElapsed;coopPlay.cartAt=performance.now();}for(const k of ['box','beltLevel','boxLevel','beltProduced','beltRest','beltBoost','doubleShirts'])work[k]=m[k];
  coopBeltApply(m);
  if(prior!==work.orders.map(o=>o.id).join(',')){if(work.panel==='Design a shirt'&&work.order&&!work.prepared)showDesign();else if(work.panel==='Customer orders')showBooth();renderHUD(true)}
 }
@@ -1944,39 +2089,50 @@ function coopReceive(e){
  if(!coop.active||!e||typeof e.type!=='string')return;
  if(e.type==='start-shift'){if(coopGuest())coopBeginShift(true);return}
  if(e.stage&&e.stage!==(coop.inLobby?'lobby':'shift'))return;
+ if(e.type==='tomato-hit'){if(coopShift()&&!coopGuest()&&coopVec(e.p))coopPlay.tomatoes=coopPlay.tomatoes.filter(a=>Math.hypot(a.p[0]-e.p[0],a.p[2]-e.p[2])>.1);return}
+ if(e.type==='team-action'){if(coopShift()&&!coopGuest())coopTeamHandle(e);return}
+ if(e.type==='team-result'){if(coopShift()&&coopGuest())coopTeamResult(e);return}
+ if(e.type==='team-bounce'){if(coopShift()&&!coopGuest()&&(coopPlay.trampOwner==='guest'||coop.peer?.trampUsing))workStock(1);return}
+ if(e.type==='team-quest'){if(coopShift()&&!coopGuest()&&e.offer===work.questOfferUntil)questEvent(e.quest);return}
+ if(e.type==='team-coin'){if(coopShift()&&!coopGuest())coopTeamCoin(e.coin);return}
+ if(e.type==='lobby-hubris-hit'){if(coop.inLobby&&!coopGuest())hitPlaygroundHubris();return}
  if(e.type==='lobby-scenery-hit'){if(coop.inLobby&&!coopGuest())coopSceneHitFromGuest(e);return}
  if(e.type==='lobby-curtain'){if(coop.inLobby&&!coopGuest()&&(e.to===0||e.to===1))setStudioCurtain(e.to);return}
  if(e.type==='lobby-print'){if(coop.inLobby&&!coopGuest())coopLobbyPrintFromFriend(e);return}
- if(e.type==='lobby-take'){if(coop.inLobby&&!coopGuest())lobby.stack.pop();return}
+ if(e.type==='lobby-take'){if(coop.inLobby&&!coopGuest()){const has=lobby.stack.length>0,art=has?lobby.stack.pop():null;coopEmit('lobby-stack-grant',{ok:has,art:coopLocalArtKey(art)});}return}
+ if(e.type==='lobby-stack-grant'){if(coop.inLobby&&coopGuest()&&e.ok)coopTakeSharedStack(e.art);return}
  if(e.type==='lobby-spill'){if(coop.inLobby&&!coopGuest())lobby.stack.length=0;return}
- if(e.type==='lobby-prop'){if(coop.inLobby)coopLobbyApply(e.prop,false);return}
+ if(e.type==='shirt-take'){if(coop.inLobby)coopShirtGive(e);return}
+ if(e.type==='shirt-grant'){if(coop.inLobby)coopShirtReceive(e);return}
+ if(e.type==='prop-claim'){if(coop.inLobby&&!coopGuest())coopWorldClaimGuest(e.prop);return}
+ if(e.type==='lobby-prop'){return}
  if(coop.inLobby&&!['friend-grab','friend-release','friend-grab-result'].includes(e.type))return;
  if(coopExtraEvent(e))return;
  if(e.type==='pass'){
   const s=e.shirt,valid=s&&Number.isInteger(s.color)&&!!colors[s.color]&&Number.isInteger(s.print)&&!!printNames[s.print]&&work.orders.some(o=>o.id===s.order),near=Array.isArray(e.from)&&Math.hypot(root[0]-e.from[0],root[2]-e.from[2])<1.25;
   const ok=valid&&near&&!work.prepared&&!coop.pending&&!work.ended&&!grab&&!painting&&!dialogOpen&&!work.panel;
-  if(ok){coopPlay.passSuppressed=s.order;coopPlay.autoPassAt=performance.now()+1000;work.prepared={...s};work.order=orderById(s.order)||work.order;closeWorkPanel();stopPersonality(true);updateScoredCarry();renderHUD(true);announce('Shirt received! Take it to the booth.');startGesture('wave')}
+  if(ok){if(!coopGuest())coopTeam.guestReserved=null;coopPlay.passSuppressed=s.order;coopPlay.autoPassAt=performance.now()+1000;work.prepared={...s};work.order=orderById(s.order)||work.order;closeWorkPanel();stopPersonality(true);updateScoredCarry();renderHUD(true);announce('Shirt received! Take it to the booth.');startGesture('wave')}
   coopEmit('pass-ack',{tx:e.tx,ok});
  }else if(e.type==='pass-ack'&&coop.pending?.type==='pass'&&e.tx===coop.pending.id){
-  if(e.ok){work.prepared=null;scoredGrip=null;startGesture('wave');announce('Shirt handed to your friend!');renderHUD(true)}else announce('Friend cannot receive the shirt yet.');
+  if(e.ok){if(!coopGuest())coopTeam.guestReserved=work.prepared?.order??null;work.prepared=null;scoredGrip=null;startGesture('wave');announce('Shirt handed to your friend!');renderHUD(true)}else announce('Friend cannot receive the shirt yet.');
   coop.pending=null;
  }else if(e.type==='deliver'&&coop.role==='host'){
   const s=e.shirt,o=work.orders.find(o=>o.id===s?.order&&o.deadline>clock);
   const valid=!coopCartMoving()&&!!o&&coop.peer&&Math.hypot(coop.peer.root[0]-stations.booth.target[0],coop.peer.root[2]-stations.booth.target[2])<.85;
   if(!valid){coopEmit('delivery-ack',{tx:e.tx,ok:false});return}
-  const good=!e.blank&&o.color===s.color&&o.print===s.print,pay=good?o.pay:0,hostShare=good&&s.designer==='host'?Math.floor(pay/2):0;
+  if(e.blank&&work.stock<1){coopEmit('delivery-ack',{tx:e.tx,ok:false});return;}if(e.blank)work.stock--;
+  const good=!e.blank&&o.color===s.color&&o.print===s.print,pay=good?o.pay:0;coopTeam.guestReserved=null;
   finishOrder(good,good?'Team delivery complete!':'Customer left.',o);
-  if(good){work.cash-=pay-hostShare;renderHUD(true)}
-  coopEmit('delivery-ack',{tx:e.tx,ok:true,good,pay:pay-hostShare});
+  coopEmit('delivery-ack',{tx:e.tx,ok:true,good,pay});
  }else if(e.type==='delivery-ack'&&coop.pending?.type==='deliver'&&e.tx===coop.pending.id){
-  if(e.ok){if(coop.pending.blank)work.stock=Math.max(0,work.stock-1);else work.prepared=null;work.cash+=e.pay||0;scoredGrip=null;announce(e.good?'Order delivered! +$'+e.pay:'Customer left.');if(e.good)startGesture('wave');renderHUD(true)}
+  if(e.ok){if(!coop.pending.blank)work.prepared=null;scoredGrip=null;announce(e.good?'Order delivered! +$'+e.pay:'Customer left.');if(e.good)startGesture('wave');renderHUD(true)}
   else announce('That customer is no longer waiting, or move closer to the booth.');
   coop.pending=null;
  }else if(e.type==='pay'){work.cash+=Math.max(0,e.amount||0);renderHUD(true);announce('Design reward: +$'+e.amount);}
  else if(e.type==='box-request'&&coop.role==='host'){
   const qty=!coopBoxBusy()&&coop.peer&&Math.hypot(coop.peer.root[0]-stations.box.target[0],coop.peer.root[2]-stations.box.target[2])<.8?work.box:0;
-  work.box-=qty;coopEmit('box-result',{tx:e.tx,qty});renderHUD(true);
- }else if(e.type==='box-result'&&coop.pending?.type==='box'&&e.tx===coop.pending.id){coop.pending=null;if(e.qty){workStock(e.qty);announce('Collected '+e.qty+' blank shirts!')}else announce('Box is empty.')}
+  work.box-=qty;if(qty)workStock(qty);coopEmit('box-result',{tx:e.tx,qty});renderHUD(true);
+ }else if(e.type==='box-result'&&coop.pending?.type==='box'&&e.tx===coop.pending.id){coop.pending=null;if(e.qty){announce('Collected '+e.qty+' team blank shirts!')}else announce('Box is empty.')}
 }
 function coopDeliver(blank){
  if(coopCartMoving()){announce('Booth rolling. Deliver when it stops.');return true;}
@@ -1987,10 +2143,9 @@ function coopDeliver(blank){
  if(blank&&!p&&!work.stock){announce('You need a blank shirt.');return true;}
  const s=p?{...p,order:o.id}:{order:o.id,color:-1,print:-1};
  if(coopGuest()){const id=++coop.serial;coop.pending={id,type:'deliver',blank:!p};coopEmit('deliver',{tx:id,shirt:s,blank:!p});announce('Confirming delivery…');return true}
- const good=!!p&&p.color===o.color&&p.print===o.print,pay=good?o.pay:0,guestShare=good&&p.designer==='guest'?Math.floor(pay/2):0;
+ const good=!!p&&p.color===o.color&&p.print===o.print,pay=good?o.pay:0;
  if(!p)work.stock--;
- finishOrder(good,good?'Order complete! +$'+(pay-guestShare):'Wrong shirt! Customer left.',o);
- if(guestShare){work.cash-=guestShare;coopEmit('pay',{amount:guestShare});renderHUD(true)}
+ finishOrder(good,good?'Order complete! +$'+pay:'Wrong shirt! Customer left.',o);
  if(good)startGesture('wave');return true;
 }
 function coopBox(){
@@ -1999,15 +2154,15 @@ function coopBox(){
  const n=work.box;work.box=0;if(n){workStock(n);announce('Collected '+n+' blank shirts!')}else announce('Box is empty.');
 }
 function coopDrawRemote(){
- if(!coop.active||!coop.peer||!Array.isArray(coop.peer.r)||coop.peer.r.length!==realBones.length||!Array.isArray(coop.peer.d)||coop.peer.d.length!==dualBones.length||painting)return;
- const p=coop.peer,prev=coop.prevPeer,saveR=realBones.slice(),saveD=dualBones.slice(),t=clamp((performance.now()-(coop.poseAt||0))/110,0,1);
+ if(!coop.active||!coop.peer||coop.peer.outside||coop.peer.insideBox||worldCameraActive||!Array.isArray(coop.peer.r)||coop.peer.r.length!==realBones.length||!Array.isArray(coop.peer.d)||coop.peer.d.length!==dualBones.length||painting)return;
+ const p=coop.peer,prev=coop.prevPeer,saveR=realBones.slice(),saveD=dualBones.slice(),t=clamp((performance.now()-(coop.poseAt||0))/COOP_SYNC_MS,0,1);
  if(prev?.r?.length===p.r.length&&prev?.d?.length===p.d.length){
   for(let i=0;i<p.r.length;i+=4){let sign=0;for(let j=0;j<4;j++)sign+=prev.r[i+j]*p.r[i+j];sign=sign<0?-1:1;
    for(let j=0;j<4;j++){const k=i+j;realBones[k]=prev.r[k]*(1-t)+p.r[k]*sign*t;dualBones[k]=prev.d[k]*(1-t)+p.d[k]*sign*t;}}
  }else{realBones.set(p.r);dualBones.set(p.d);}
- gl.useProgram(program);bindRenderMesh(bodyMesh);coopInkBindRemote();gl.uniform1f(gl.getUniformLocation(program,'portalActive'),0);
+ gl.useProgram(program);bindRenderMesh(bodyMesh);coopInkBindRemote();const plane=p.portalPlane;gl.uniform1f(gl.getUniformLocation(program,'portalActive'),Array.isArray(plane)&&plane.length===4?1:0);if(Array.isArray(plane)&&plane.length===4)gl.uniform4f(gl.getUniformLocation(program,'portalPlane'),...plane);
  deformBody(true,coop.role==='host');gl.bindBuffer(gl.ARRAY_BUFFER,bodyMesh.vb);gl.bufferSubData(gl.ARRAY_BUFFER,0,skinnedVertices);gl.uniformMatrix4fv(program.camera,false,camMatrix);drawInkMesh(program,rig.indexCount,vintageActive());
- realBones.set(saveR);dualBones.set(saveD);bindBodyPaint();
+ realBones.set(saveR);dualBones.set(saveD);gl.uniform1f(gl.getUniformLocation(program,'portalActive'),0);bindBodyPaint();
  if(p.carry&&colors[p.carry.color]){gl.useProgram(workGL.prog);gl.uniformMatrix4fv(workGL.camera,false,camMatrix);gl.activeTexture(gl.TEXTURE0);gl.uniform1i(workGL.image,0);shirtOnSurface(p.carry.p,p.carry.q,p.carry.size,colors[p.carry.color][2],coopPresetArt(p.carry.print));}
 }
 function coopRing(){
@@ -3629,18 +3784,18 @@ function deformBody(remote=false,gold=coopGuest()){
   out[b+9]=v[a+14];out[b+10]=v[a+15];out[b+11]=v[a+16];
   if(gold&&i>=CROWN_START&&i<CROWN_END){const shade=.36+.64*Math.max(out[b+9],out[b+10],out[b+11]);out[b+9]=shade*.95;out[b+10]=shade*.64;out[b+11]=shade*.20;}
  }
- if(!remote&&crownOff()){
-  const c=looseCrown,w=clamp(c.out,0,1);
+ if((!remote&&crownOff())||(remote&&coop.peer?.crown)){
+  const c=remote?coop.peer.crown:looseCrown,w=clamp(c.out,0,1);
   for(let i=CROWN_START;i<CROWN_END;i++){
    const a=i*s,b=i*12,pos=add(c.p,rot(c.q,sub([v[a],v[a+1],v[a+2]],CROWN_CENTER))),normal=rot(c.q,[v[a+3],v[a+4],v[a+5]]);
    for(let j=0;j<3;j++){out[b+j]+=(pos[j]-out[b+j])*w;out[b+3+j]+=(normal[j]-out[b+3+j])*w}
   }
  }
  // Uniform render-only portal scaling preserves skin weights and normals.
- let portalScale=1;
+ let portalScale=remote?clamp(coop.peer?.portalScale??1,.62,1):1;
  if(!remote&&playgroundIntro){const t=introPhase(performance.now()-playgroundIntro.at);portalScale=.62+.38*smooth(clamp((t-.16)/.42,0,1));}
  else if(!remote&&worldPortal?.phase==='dive'){const u=clamp((performance.now()-worldPortal.at)/1050,0,1);portalScale=1-.38*smooth(clamp(u/.48,0,1));}
- if(portalScale<1){const pivot=current.root;for(let b=0;b<out.length;b+=12)for(let k=0;k<3;k++)out[b+k]=pivot[k]+(out[b+k]-pivot[k])*portalScale;}
+ if(portalScale<1){const pivot=remote?coop.peer.root:current.root;for(let b=0;b<out.length;b+=12)for(let k=0;k<3;k++)out[b+k]=pivot[k]+(out[b+k]-pivot[k])*portalScale;}
  return out;
 }
 function initGL(buffer){
@@ -4829,7 +4984,7 @@ function skinHubrisPart(p,R,D){
 }
 function hubrisAllowed(){return theatreActive()&&!painting&&!practice&&!playgroundIntro&&!worldPortal&&!dialogOpen&&!work.ended&&curtainAmount()>.96&&!lxTheatre?.pieces.some(p=>p.kind==='curtain'&&p.anchorX>0&&p.fall);}
 function cueHubris(kind){
- const h=hubrisCameo;
+ if(coopGuest())return;const h=hubrisCameo;
  // Successful payment always queues the special celebration, even
  // if a normal cameo is in progress or the curtain is briefly closed.
  if(kind==='quest'){if(practice||!theatreActive()||work.ended)return;h.queued='quest';if(!h.visible)h.next=Math.min(h.next,clock+.7);return;}
@@ -4844,7 +4999,7 @@ function hubrisStepProgress(t){
  return (cycle+(smooth(clamp(2*f,0,1))+smooth(clamp(2*f-1,0,1)))*.5)/6;
 }
 function updateHubrisCameo(){
- const h=hubrisCameo;
+ if(coopGuest())return;const h=hubrisCameo;
  if(!hubrisAllowed()){
   hubrisDollarParticles(h,false);
   const keep=theatreActive()&&!practice&&!work.ended&&(h.queued==='quest'||(h.visible&&h.kind==='quest'));
@@ -5185,14 +5340,14 @@ function updateCamera(aspect){
  const physicsDistance=d,physicsAimY=aimY;
 
  // V227: give the full workshop a little extra breathing room, including at diagonal angles.
- if(inWork){d*=1.015;viewData=view();}
+ if(inWork){const phone=Math.min(canvas.clientWidth||999,canvas.clientHeight||999)<=550;d*=phone?.86:1.015;if(phone){aimY=.73;pitch=clamp(pitch-.055,.12,.37);}viewData=view();}
  workOverviewCam=inWork?{aspect,tan,d,aimY,...viewData,centerY}:null;
  if(inWork&&workZoom>0&&!painting){
   const h=canvas.clientHeight||1,[top,bottom]=hudInsets(),safeHeight=Math.max(h*.38,bottom-top-22);
   // A moderate close-up: the full character, with space above the crown
   // and below the shoes, even on a short screen with the workshop HUD.
   const near=Math.min(d,Math.max(lobbyActive()?3.18:3.55,((lobbyActive()?.94:1.01)-portrait*(lobbyActive()?.22:.15))/(aspect*tan),(lobbyActive()?1.24:1.43)/(2*tan*safeHeight/h))),z=workZoom,follow=smooth(Math.min(1,z*5));
-  d=d*Math.pow(near/d,z);aimY=.83+(.60-.83)*follow;pitch=cameraElev+sidePitch*(1-(lobbyActive()?1:.84)*z)-.045*portrait*sideFit*z;
+  d=d*Math.pow(near/d,z);aimY=aimY+(.60-aimY)*follow;pitch=cameraElev+sidePitch*(1-(lobbyActive()?1:.84)*z)-.045*portrait*sideFit*z;if(Math.min(canvas.clientWidth||999,canvas.clientHeight||999)<=550)pitch=Math.min(.42,pitch);
   // Preserve the same home-aligned center at both ends of the zoom; follow
   // LOWXXY smoothly as the overview gives way to the character close-up.
   focusX=workZoomFocus[0]*follow;focusZ=WORK_HOME_Z+(workZoomFocus[1]-WORK_HOME_Z)*follow;
@@ -5341,7 +5496,7 @@ function drawDressingMirror(){
 function draw(){
  if(!current)return;drawHighfive();drawPolishSleep();updateSkin(current);if(theatreActive())gl.clearColor(.035,.027,.024,1);else gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);let theatrePoseUploaded=false;if(theatreActive()){updateHubrisCameo();drawTheatre(camMatrix,false);drawDressingMirror();drawHubrisCameo(camMatrix);theatrePoseUploaded=drawTheatreReflection();}drawWorkshopBase();
  gl.useProgram(groundProgram);bindRenderMesh(groundVAO);gl.enable(gl.BLEND);if(worldCameraActive&&!workshopActive())gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);else gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.uniformMatrix4fv(groundProgram.camera,false,camMatrix);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,groundProgram.logoTexture);gl.uniform1i(groundProgram.floorLogo,0);const bx=workshopActive()?boxPosition():[0,0,0];gl.uniform2f(groundProgram.boxXZ,bx[0],bx[2]);gl.uniform1f(groundProgram.boxGlow,fullBoxGlowRadius());gl.uniform1f(groundProgram.workshop,workshopActive()?1:0);gl.uniform1f(groundProgram.theatre,theatreActive()?1:0);gl.uniform1f(groundProgram.stageTick,clock);gl.uniform3fv(groundProgram.stageEye,cam.eye);gl.uniform1f(groundProgram.liveWorld,worldCameraActive&&!workshopActive()?1:0);let shadowVisibility=1;if(worldPortal){const a=performance.now()-worldPortal.at;if(worldPortal.phase==='dive')shadowVisibility=1-smooth(clamp(a/220,0,1));else if(worldPortal.phase==='leave')shadowVisibility=1-smooth(clamp(a/250,0,1));else if(worldPortal.phase==='loading')shadowVisibility=0;else if(worldPortal.phase==='drop')shadowVisibility=smooth(clamp((a-400)/250,0,1));}else if(playgroundIntro)shadowVisibility=smooth(clamp((introPhase(performance.now()-playgroundIntro.at)-.32)/.32,0,1));gl.uniform1f(groundProgram.shadowVisibility,shadowVisibility);gl.uniform3f(groundProgram.shadow,root[0],Math.max(0,root[1]-baseY),root[2]);
- const shadowData=[];for(const id of ['booth','design','belt','tramp','box']){const st=stations[id],p=workshopActive()?(lobbyActive()?lobbyPos(id):id==='box'?boxPosition():st.pos):[99,0,99],d=workshopActive()?stationDims(id):[.01,.01,.01],a=st.angle,c=Math.abs(Math.cos(a)),sn=Math.abs(Math.sin(a)),h=Math.max(0,p[1])*.16;shadowData.push(p[0],p[2],Math.max(.12,(d[0]*c+d[2]*sn)*.63+h),Math.max(.12,(d[2]*c+d[0]*sn)*.63+h));}gl.uniform4fv(groundProgram.propShadows,new Float32Array(shadowData));const fp=coop.active&&coop.peer?coop.peer.root:null;gl.uniform1f(groundProgram.friendVisibility,fp?1:0);gl.uniform3f(groundProgram.friendShadow,fp?fp[0]:99,fp?Math.max(0,fp[1]-baseY):0,fp?fp[2]:99);
+ const shadowData=[];for(const id of ['booth','design','belt','tramp','box']){const st=stations[id],p=workshopActive()?(lobbyActive()?lobbyPos(id):id==='box'?boxPosition():st.pos):[99,0,99],d=workshopActive()?stationDims(id):[.01,.01,.01],a=st.angle,c=Math.abs(Math.cos(a)),sn=Math.abs(Math.sin(a)),h=Math.max(0,p[1])*.16;shadowData.push(p[0],p[2],Math.max(.12,(d[0]*c+d[2]*sn)*.63+h),Math.max(.12,(d[2]*c+d[0]*sn)*.63+h));}gl.uniform4fv(groundProgram.propShadows,new Float32Array(shadowData));const fp=coop.active&&coop.peer&&!coop.peer.outside&&!coop.peer.insideBox&&!worldCameraActive?coop.peer.root:null;gl.uniform1f(groundProgram.friendVisibility,fp?1:0);gl.uniform3f(groundProgram.friendShadow,fp?fp[0]:99,fp?Math.max(0,fp[1]-baseY):0,fp?fp[2]:99);
  gl.drawArrays(gl.TRIANGLES,0,6);gl.disable(gl.BLEND);
  if(!painting){drawWorkshop();drawFreeShirts();}else{const ring=W('#bounce-ring');if(ring)ring.hidden=true;}
  if(worldPortal?.phase==='loading'||(playgroundIntro&&introPhase(performance.now()-playgroundIntro.at)<.075)||(lobbyActive()&&lobby.insideBox&&!painting)){updateWorkshopFX();return}
@@ -5409,7 +5564,7 @@ function down(e){
  if(painting){bodyPaintDown(e);return}
  if(hitHighfive(e))return;
  if(idleAction?.type==='highfive')stopPersonality(true);
- const ft=frogTapHit(e.clientX,e.clientY);if(ft&&!grab&&!grab2&&!lobby.drag){const f=lobby.props['frog-plush'],j=lobby.frogAction;if(j?.phase==='hat'){e.preventDefault();stopPersonality(true);mode='idle';lobby.frogAction={phase:'hatRemove',at:clock,from:f.p.slice()};return}if(f.air||['outbound','return'].includes(j?.phase)){e.preventDefault();frogVolley(f);return}const hit=lobbyStationHit(e.clientX,e.clientY);if(!hit||hit.id==='frog-plush'||ft.depth<hit.depth+.05){beginLobbyProp(e,ft);return}}
+ const ft=frogTapHit(e.clientX,e.clientY);if(ft&&!grab&&!grab2&&!lobby.drag){const f=lobby.props['frog-plush'],j=lobby.frogAction;if(j?.phase==='hat'){if(!coopWorldClaim('frog-plush'))return;e.preventDefault();stopPersonality(true);mode='idle';lobby.frogAction={phase:'hatRemove',at:clock,from:f.p.slice()};return}if(f.air||['outbound','return'].includes(j?.phase)){e.preventDefault();frogVolley(f);return}const hit=lobbyStationHit(e.clientX,e.clientY);if(!hit||hit.id==='frog-plush'||ft.depth<hit.depth+.05){beginLobbyProp(e,ft);return}}
  const touch=e.pointerType==='touch';document.body.classList.toggle('touch-device',touch);
  if(workPinch||beginWorkshopPinch(e))return;
  if(dialogOpen||work?.ended||!ready||orbit||(work.boxDrag&&!work.boxDrag.remote)||work.coinDrag||floorShirtGrab||crownGrab||lobby.drag||(!touch&&e.button!==0))return;
@@ -5569,7 +5724,7 @@ function dealOfferReady(){return work.robCooldown<=0&&(!!practice||work.elapsed<
 function rollRoyalQuest(){work.questIndex=randomOther(quests.length,work.questIndex);work.questActive=true;work.questMotion=null;work.questReadyAt=0;work.questOfferUntil=work.elapsed+QUEST_TASK_DURATION}
 function rollRoyalDeal(){work.dealIndex=randomOther(FROG_DEALS.length,work.dealIndex);work.dealOfferUntil=work.elapsed+dealOfferDuration()}
 function updateRoyalOffers(){
- if(practice||!workRunning())return false;
+ if(practice||!workRunning()||coopGuest())return false;
  let changed=false;
  if((work.questReadyAt>0&&work.elapsed>=work.questReadyAt)||(!work.questReadyAt&&work.elapsed>=work.questOfferUntil)){
   rollRoyalQuest();changed=true;
@@ -5585,6 +5740,7 @@ function acceptRoyalQuest(){
 }
 function buyRoyalShirts(){
  if(!workRunning())return false;
+ if(coopGuest())return coopTeamRequest('royal-shirts',{buys:work.shirtBuys});
  if(!royalShirtsReady()){announce('King Hubris: Restocking. Try again in '+Math.ceil(work.shirtCooldown)+'s!');return false}
  const price=royalShirtPrice();if(work.cash<price){announce('King Hubris: No money, no shirts!');return false}
  work.cash-=price;cueHubris('quest');work.shirtBuys++;if(!practice)work.shirtCooldown=ROYAL_SHIRT_COOLDOWN;workStock(3);
@@ -5709,7 +5865,7 @@ function orderDuration(){return Math.max(24,Math.round(80-work.served*1.35-work.
 function orderGap(){return Math.max(1.8,5-work.served*.09-work.elapsed/300)}
 
 function announce(t){workToast.textContent=t;workToast.hidden=false;work.toastUntil=clock+3.1}
-function workStock(n){if(work.ended)return;work.stock=Math.max(0,work.stock+n);workSave();renderHUD(true)}
+function workStock(n){if(work.ended)return;if(coopGuest()&&coopShift()){if(n===1)coopEmit('team-bounce');return}work.stock=Math.max(0,work.stock+n);workSave();renderHUD(true)}
 function queueCapacity(){return work.served>=5||work.elapsed>=90?3:2}
 function orderById(id){return work.orders.find(o=>o.id===id)||null}
 function chooseOrder(id){
@@ -5785,19 +5941,20 @@ function deliver(blank=false){
 }
 function prepareShirt(){
  if(work.ended)return;
- if(coop.active&&coop.pending){announce("Wait for the shirt transfer.");return}
+ if(coop.active&&(coop.pending||coopTeam.pending)){announce("Wait for the shirt transfer.");return}
  const o=work.order;if(!o||!work.orders.includes(o)||clock>=o.deadline){announce('Choose a waiting customer first.');return}
  if(work.prepared){announce('Deliver the existing shirt first.');return}
- if(coop.active&&coop.peer?.prepared?.order===o.id){announce('Your friend has that order. Choose another customer.');return;}
+ if(coop.active&&(coop.peer?.prepared?.order===o.id||(!coopGuest()&&coopTeam.guestReserved===o.id))){announce('Your friend has that order. Choose another customer.');return;}
  if(work.stock<1){announce('You need a blank shirt!');return}
  if(!colors[work.selectedColor]||!printNames[work.selectedPrint]){announce('Choose a color and print.');return}
  if(practice&&(work.selectedColor!==o.color||work.selectedPrint!==o.print)){announce('Match the highlighted color and print first.');return}
+ if(coopGuest()){coopTeamRequest('prepare',{order:o.id,color:work.selectedColor,print:work.selectedPrint});return;}
  work.stock--;work.prepared={order:o.id,color:work.selectedColor,print:work.selectedPrint,...(coop.active?{designer:coop.role}:{})};const match=matchingShirtOrder(work.prepared);if(match)work.prepared.order=match.id;workSave();
  closeWorkPanel();wobbleStation('design',[.16,0,.2],.40);emitWorkshopFX('paint',stationTransform(stations.design,[0,.65,.12]),colors[work.prepared.color][1],5);announce(coop.active?'Shirt ready! Meet your friend and tap them to pass it.':'Shirt ready. Take it to the booth!');stopPersonality(true);updateScoredCarry();renderHUD(true);practiceAction('design');
 }
 function frogDeal(id){
  if(!workRunning())return false;
- if(coopGuest()){announce('The host handles shared customer deals. Your royal challenges are independent.');return false}
+ if(coopGuest())return coopTeamRequest('deal',{deal:id,order:work.order?.id,offer:work.dealOfferUntil})
  if(!dealOfferReady()){announce('King Hubris is preparing another deal.');return false}
  if(currentRoyalDeal().id!==id){announce('King Hubris: That offer has already changed!');return false}
  const o=work.order,deal=currentRoyalDeal();
@@ -5817,7 +5974,7 @@ function frogDeal(id){
   if(o.upsold)return false;
   work.cash-=deal.fee;o.upsold=true;o.pay+=14;announce('King Hubris raised the price to $'+o.pay+'!');
  }
- cueHubris('quest');workSave();renderHUD(true);if(practiceStep()==='royaldeals')practiceAction('royaldeals');else showFrog();return true
+ cueHubris('quest');workSave();renderHUD(true);if(practiceStep()==='royaldeals')practiceAction('royaldeals');else if(!coopTeam.applying||work.panel==='King Hubris')showFrog();return true
 }
 
 // Floor collectibles use continuous collision tests against the moving rig.
@@ -5868,13 +6025,14 @@ function randomPickupSpot(){
   return null;
  }finally{cam=liveCam}
 }
-function spawnCoin(pos,kind='crown',life=24){if(kind!=='crown'&&kind!=='air'&&kind!=='clock')return null;const c={id:++work.serial,pos:pos.slice(),kind,born:clock,until:clock+life,held:false,v:null,previous:null};work.coins.push(c);return c}
+function spawnCoin(pos,kind='crown',life=24){if(kind!=='crown'&&kind!=='air'&&kind!=='clock')return null;const c={id:(coopShift()&&coopGuest()?1000000:0)+ ++work.serial,pos:pos.slice(),kind,born:clock,until:clock+life,held:false,v:null,previous:null};work.coins.push(c);return c}
 function coinPlace(c){return c.held||c.v?c.pos.slice():add(c.pos,[0,.035*Math.sin(clock*4+c.id),0])}
 function coinCenter(c){return add(coinPlace(c),[0,c.kind==='crown'?.145:.15,0])}
 function collectCoin(c){
  if(!c||!work.coins.includes(c)||work.ended||(c.kind!=='crown'&&c.kind!=='air'&&c.kind!=='clock'))return false;
  if(c.kind==='air'){const j=work.jump;if(!j||mode!=='workJump'||j.got||clock-j.start<BOUNCE_TIME*.34||clock-j.start>BOUNCE_TIME*.72||len(sub(add(coinPlace(c),[0,.14,0]),add(root,[0,.52,0])))>.52)return false;j.got=true}
  if(c.kind==='crown'&&work.missed<=0)return false;
+ if(coopShift()&&coopGuest()&&c.kind!=='air'){coopEmit('team-coin',{coin:c.id});work.coins=work.coins.filter(x=>x!==c);return true}
  if(work.coinDrag?.item===c){const g=work.coinDrag;work.coinDrag=null;c.held=false;releasePointer(g.id)}
  work.coins=work.coins.filter(x=>x!==c);if(work.pending?.coin===c.id)work.pending=null;
  if(c.kind==='crown'){work.missed=Math.max(0,work.missed-1);workSave();renderHUD(true);announce('Crown! One missed customer forgiven.');practiceAction('crowncoin')}
@@ -6026,6 +6184,7 @@ function updateWorkshopFX(){
 function wobbleStation(id,dir,amount=1){work.wobble[id]={start:clock,dir:dir.slice(),amount};}
 function questEvent(id){
  if(!workRunning()||!work.questActive)return;
+ if(coopGuest()){if(currentRoyalQuest().id===id)coopTeamQuest(id);return}
  const q=quests[work.questIndex%quests.length];if(q.id!==id)return;
  work.royalBurst={at:clock,cash:q.reward,shirts:q.bonus||0};work.cash+=q.reward;work.stock+=q.bonus||0;work.questDone++;work.questActive=false;work.questMotion=null;work.questReadyAt=work.elapsed+QUEST_COOLDOWN;work.questOfferUntil=0;
  cueHubris('mock');workSave();announce('King Hubris paid '+royalQuestReward(q)+'!');if(work.panel==='King Hubris')showFrog();renderHUD(true);if(id==='head')practiceAction('quest')
@@ -6185,12 +6344,12 @@ function workTick(){
  if(!coopGuest()){updateBoxMotion();updateBelt()}else {coopBeltGuestTick();work.boxBurst=work.boxBurst.filter(o=>clock-o.born<1.40);}
  // At most one rare rescue crown; shirts only appear as trampoline rewards.
  work.coins=work.coins.filter(c=>(c.kind==='crown'||c.kind==='air'||c.kind==='clock')&&(c.held||c.until>clock));
- if(!practice&&work.missed>0&&clock>=work.nextCrownAt&&!work.coins.some(c=>c.kind==='crown')){
+ if(!practice&&!coopGuest()&&work.missed>0&&clock>=work.nextCrownAt&&!work.coins.some(c=>c.kind==='crown')){
   const spot=randomPickupSpot();
   if(spot){spawnCoin(spot,'crown',24);work.nextCrownAt=clock+nextCrownDelay();announce('A rare lucky crown dropped!');workSave()}
   else work.nextCrownAt=clock+5;
  }
- if(!practice&&clock>=work.nextClockAt&&!work.coins.some(c=>c.kind==='clock')&&work.slowTime<=0){
+ if(!practice&&!coopGuest()&&clock>=work.nextClockAt&&!work.coins.some(c=>c.kind==='clock')&&work.slowTime<=0){
   const spot=randomPickupSpot();
   if(spot){const watch=spawnCoin(add(spot,[0,.85,0]),'clock',20);watch.v=[0,-.15,0];work.nextClockAt=clock+nextClockDelay();announce('A rare pocket watch dropped!');workSave()}
   else work.nextClockAt=clock+5;
@@ -6357,8 +6516,8 @@ function orderChoices(){
   for(const o of beltShopOffers()){const b=W('#upgrade-buy-'+o.id);if(!b)continue;b.disabled=beltShopDisabled(o);b.textContent=beltShopButton(o);W('#upgrade-level-'+o.id).textContent=o.level;}
  }
  function buyBeltUpgrade(id){
-  if(coopGuest()){announce("The host manages shared conveyor upgrades.");return false;}
-  if(work.ended||!workEnabled||work.panel!==BELT_PANEL)return false;
+  if(coopGuest())return coopTeamRequest('upgrade',{upgrade:id,level:coopUpgradeVersion(id)})
+  if(work.ended||!workEnabled||(!coopTeam.applying&&work.panel!==BELT_PANEL))return false;
   const o=beltShopOffers().find(a=>a.id===id);
   if(!o||beltShopDisabled(o))return false;
   work.cash-=o.price;
@@ -6371,7 +6530,7 @@ function orderChoices(){
    work.beltRest=0;
   }
   wobbleStation(id==='box'?'box':'belt',[.28,.35,.22],.42);emitWorkshopFX('upgrade',add(stations[id==='box'?'box':'belt'].pos,[0,id==='box'?.48:1.05,0]),'#f4d693',5);
-  workSave();showBeltShop();renderHUD(true);
+  workSave();if(!coopTeam.applying||work.panel===BELT_PANEL)showBeltShop();renderHUD(true);
   announce(id==='boost'?'Overdrive active! No cooldown for '+BOOST_DURATION+'s.':o.title+' installed!');
   practiceAction('upgrade');return true;
  }
@@ -6487,7 +6646,7 @@ function moveBox(e){
 }
 function endBox(e,cancel=false){
  const g=work.boxDrag;if(!g||e.pointerId!==g.id)return false;
- const targetRole=coop.active&&!cancel&&g.moved?(coopBoxWorldAim(g)||coopBoxAim(e)):null;work.boxDrag=null;g.owner.hasPointerCapture(e.pointerId)&&g.owner.releasePointerCapture(e.pointerId);work.boxClickUntil=clock+.35;if(coopGuest()){coopEmit('box-end',{pos:g.pos,v:performance.now()-g.at>160?V():g.velocity,cancel:cancel||!g.moved,target:targetRole});return true;}
+ const targetRole=coop.active&&!cancel&&g.moved?(coopBoxAim(e)||coopBoxWorldAim(g)):null;work.boxDrag=null;g.owner.hasPointerCapture(e.pointerId)&&g.owner.releasePointerCapture(e.pointerId);work.boxClickUntil=clock+.35;if(coopGuest()){coopEmit('box-end',{pos:g.pos,v:performance.now()-g.at>160?V():g.velocity,cancel:cancel||!g.moved,target:targetRole});return true;}
  if(cancel||!g.moved){work.boxReturn={from:g.pos,start:clock};if(!cancel)announce('Drag the full box toward LOWXXY and let go.');return true}
  let v=performance.now()-g.at>160?V():g.velocity;const speed=len(v);if(speed>8)v=mul(v,8/speed);
  // A short flick that ends near him also gets the expected physical arc.
@@ -6902,7 +7061,7 @@ async function toggleWorldCamera(){
   if(cancelled()){if(worldCameraStream===stream)stopWorldCamera(false);else stopWorldTracks(stream);return false}
   for(const track of tracks)track.addEventListener?.('ended',()=>{if(worldCameraStream===stream){stopWorldCamera();showWorldCameraNotice('Camera disconnected. Returned to the studio.')}},{once:true});
   if(tracks.every(track=>track.readyState==='ended'))throw Error('Camera disconnected');
-  worldCameraPending=false;worldCameraActive=true;if(fromLobby){worldReturnLobby=true;clearFreeShirts();resetLobby();workEnabled=false;cameraYaw=0;cameraElev=.24;resetPracticePose();}syncWorldCameraUI();syncShiftUI();size();showWorldCameraNotice('');if(ready&&!hidden&&!worldPortal)draw();return true
+  worldCameraPending=false;worldCameraActive=true;if(fromLobby){worldReturnLobby=true;if(!coop.active){clearFreeShirts();resetLobby();}workEnabled=false;cameraYaw=0;cameraElev=.24;resetPracticePose();}syncWorldCameraUI();syncShiftUI();size();showWorldCameraNotice('');if(ready&&!hidden&&!worldPortal)draw();return true
  }catch(err){
   if(token!==worldCameraEpoch){stopWorldTracks(stream);return false}
   stopWorldCamera();showWorldCameraNotice(cameraRequestError(err));return false
@@ -7225,14 +7384,14 @@ function shirtPoint(x,y){const p=pointerWorld(x,y,shirtDepth());p[1]=Math.max(.3
 function shirtHome(){const r=gameRect(W('#shirt-launcher'));return [r.left+r.width*.5,r.top+r.height*.35]}
 function pickGroundShirt(x,y){
  if(!canThrowShirt())return null;const r=gameRect(canvas);let best=null;
- for(const s of freeShirts){if((!s.settled&&carriedShirt?.shirt!==s&&!(inspection?.held&&inspection.shirt===s))||(s.held&&carriedShirt?.shirt!==s&&inspection?.shirt!==s)||s.fade!==null)continue;
+ for(const s of freeShirts.concat(coopRemotePickableShirts())){if((!s.settled&&carriedShirt?.shirt!==s&&!(inspection?.held&&inspection.shirt===s))||(s.held&&carriedShirt?.shirt!==s&&inspection?.shirt!==s)||s.fade!==null)continue;
   const dims=workAssets.models.shirt.size,pts=[];for(const a of [-1,1])for(const b of [-1,1])pts.push(project(add(s.p,rot(s.q,[a*dims[0]*s.size*.5,b*dims[1]*s.size*.5,0]))));
   const xx=pts.map(p=>p[0]),yy=pts.map(p=>p[1]),p=project(s.p),mx=x-r.left,my=y-r.top;
   if(mx>=Math.min(...xx)-11&&mx<=Math.max(...xx)+11&&my>=Math.min(...yy)-11&&my<=Math.max(...yy)+11&&(!best||p[2]<best.depth))best={item:s,depth:p[2]};
  }return best;
 }
 function beginPropGrab(e,hit,kind){
- const item=hit.item;if(kind==='shirt'){if(carriedShirt?.shirt===item){carriedShirt=null;item.held=false;}cancelShirtInspection();}
+ const item=hit.item;if(kind==='shirt'&&item.remote){coopRequestShirt(item);return;}if(kind==='shirt'){if(carriedShirt?.shirt===item){carriedShirt=null;item.held=false;}cancelShirtInspection();}
  captureGrip(e);const center=kind==='coin'?coinCenter(item):item.p;
  const world=pointerWorld(e.clientX,e.clientY,hit.depth),g={id:e.pointerId,item,kind,depth:hit.depth,offset:sub(center,world),x:e.clientX,y:e.clientY,last:center.slice(),t:performance.now(),v:V(),moved:false};
  item.held=true;if(kind==='coin'){item.previous=center.slice();item.v=null;work.coinDrag=g}else{item.fade=null;floorShirtGrab=g}
@@ -7398,7 +7557,7 @@ function cancelShirtInspection(){
  nextInspectAt=clock+3.5;
 }
 function commandShirtPickup(s){
- if(!shirtPlayActive()||!s||!freeShirts.includes(s))return false;
+ if(s?.remote){coopRequestShirt(s);return true;}if(!shirtPlayActive()||!s||!freeShirts.includes(s))return false;
  if(carriedShirt?.shirt===s)return true;
  if(carriedShirt)dropCarriedShirt();cancelShirtInspection();if(lobbyActive())interruptMoneyToss();stopPersonality(true);
  if(mode==='walk'&&!crownOff()){mode='idle';walk=null}
@@ -7963,7 +8122,7 @@ function preparedShirtPose(){
 function drawFreeShirts(){
  if(!shirtPlayActive()||!workGL||(!freeShirts.length&&!shirtDrag&&!(coop.active&&coop.inLobby&&coop.peer?.lobbyShirts?.length)))return;
  gl.useProgram(workGL.prog);gl.uniformMatrix4fv(workGL.camera,false,camMatrix);gl.activeTexture(gl.TEXTURE0);gl.uniform1i(workGL.image,0);
- for(const s of freeShirts){const fade=s.fade===null?1:1-smooth(clock-s.fade);if(fade>.01)shirtOnSurface(s.p,s.q,s.size*fade,null,s.art)}
+ for(const s of freeShirts){const fade=s.fade===null?1:1-smooth(clock-s.fade);if(fade>.01)shirtOnSurface(s.p,s.q,s.size*fade,null,s.artKey?coopArtTexture(s.artKey)||s.art:s.art)}
  if(shirtDrag)shirtOnSurface(shirtDrag.pos,shirtDrag.q,SHIRT_SCALE,null,shirtDrag.art);
  coopDrawLobbyShirts();
 }
@@ -8057,6 +8216,7 @@ function drawWorkshop(){
   }
  for(const o of work.boxBurst){const t=clock-o.born,p=add(o.pos,add(mul(o.v,t),[0,-1.9*t*t,0]));p[1]=Math.max(.05,p[1]);drawWorkModel('shirt',p,o.angle+t*3,[.86,.86,.86],[t*1.5,0,t*.5])}
  for(const c of work.coins){const p=coinPlace(c);if(c.kind==='clock'){drawWorkModel('clock',p,cameraHeading(p)+.26*Math.sin(clock*2+c.id),[1.12,1.12,1.12]);continue}drawWorkModel(c.kind==='crown'?'crown':'shirt',p,clock*.90+c.id,c.kind==='crown'?[1.12,1.12,1.12]:[1,1,1],V(),c.kind==='air'?null:[1,.85,.32])}
+ if(coopShift()&&Array.isArray(coop.peer?.airRewards))for(const a of coop.peer.airRewards){if(coopVec(a.p))drawWorkModel('shirt',a.p,clock*.9+a.id,V(1,1,1));}
  const readyShirt=preparedShirtPose();
  if(readyShirt)shirtOnSurface(readyShirt.p,readyShirt.q,readyShirt.size,colors[work.prepared.color][2],coopShift()?coopPresetArt(work.prepared.print):null);
  updateWorkLabels()
@@ -8270,7 +8430,7 @@ function arriveLobby(id){
  if(id==='design'){dropCarriedShirt();openShirtArt();return}
  if(id==='booth'){if(carriedShirt){lobbyDeliver(carriedShirt.shirt);lobby.bowQueued=false}else{lobbyMessage('He’s waiting to see your shirt. Drag one to him or let LOWXXY bring it.');startGesture('wave')}return}
  if(id==='box'){
-  if(lobby.stack.length){const art=lobby.stack.pop();if(coop.active&&coop.inLobby&&coopGuest())coopEmit('lobby-take');const p=add(lobbyPos('box'),[0,.30,0]);dropCarriedShirt();const sh=spawnPlayShirt(p,V(),art,false,1.67);if(sh){sh.held=true;sh.inspected=true;carriedShirt={shirt:sh,at:clock,showAt:clock+1,from:p.slice(),fromQ:flatBoxShirtQ,blendAt:clock};updateCarriedShirt()}lobbyMessage('A shirt to show off!')}
+  if(lobby.stack.length){if(coop.active&&coop.inLobby&&coopGuest()){coopEmit('lobby-take');return;}const art=lobby.stack.pop();const p=add(lobbyPos('box'),[0,.30,0]);dropCarriedShirt();const sh=spawnPlayShirt(p,V(),art,false,1.67);if(sh){sh.held=true;sh.inspected=true;carriedShirt={shirt:sh,at:clock,showAt:clock+1,from:p.slice(),fromQ:flatBoxShirtQ,blendAt:clock};updateCarriedShirt()}lobbyMessage('A shirt to show off!')}
   else lobbyMessage('The shirt box is empty.')
  }
 }
@@ -8365,10 +8525,11 @@ function fetchPaintCan(id){
  startWalkTo(base,'lobby:'+id,h);return true;
 }
 function dropPaintCarry(){const c=lobby.paintCarry;if(!c)return;lobby.paintCarry=null;const f=lobby.props[c.id];if(f){f.air=true;f.v=[0,-.15,0];f.spin=[.3,0,.2];f.at=clock;f.hit=true;f.settleAt=null;}}
-function takePaintCarry(id){const f=lobby.props[id];if(!f?.color||!current||grab||grab2||!['idle','walk'].includes(mode))return false;dropPaintCarry();dropCarriedShirt();dropLobbyClock();interruptMoneyToss();stopPersonality(true);if(lobby.frogAction)return false;f.air=false;f.loose=true;f.v=V();f.settleAt=null;lobby.paintCarry={id,at:clock,from:f.p.slice(),last:null};return true;}
+function takePaintCarry(id){if(!coopWorldClaim(id))return false;const f=lobby.props[id];if(!f?.color||!current||grab||grab2||!['idle','walk'].includes(mode))return false;dropPaintCarry();dropCarriedShirt();dropLobbyClock();interruptMoneyToss();stopPersonality(true);if(lobby.frogAction)return false;f.air=false;f.loose=true;f.v=V();f.settleAt=null;lobby.paintCarry={id,at:clock,from:f.p.slice(),last:null};return true;}
 function updatePaintCarry(){const c=lobby?.paintCarry;if(!c)return;const f=lobby.props[c.id];if(!f||!lobbyActive()||grab||grab2||!['idle','walk'].includes(mode)||carriedShirt||lobby.frogAction||lobby.clockAction||lobby.stunt){dropPaintCarry();return;}const p=poseCopy(current),q=qaxis(Y,yaw),side='Right',k=sideSign(side),shoulder=p.v[side+'Arm'],wrist=add(shoulder,rot(q,[k*.16,-.16,.15])),dir=rot(q,[0,-.35,.94]);poseHand(p,side,wrist,dir,rot(q,[-k,0,0]),1,{roll:0,lift:0,pole:rot(q,[k*.45,-.85,-.65]),palmWeight:1});const hand=mix(p.v[side+'Hand'],p.v[side+'HandTip'],.68);f.q=qmul(q,qaxis(Z,k*.08));const target=add(hand,rot(f.q,[0,-f.size[1]*.49,0]));f.p=mix(c.from,target,smooth(clamp((clock-c.at)/.28,0,1)));f.air=false;setCurrent(p);if(mode==='walk'){const pt=[f.p[0],.012,f.p[2]];if(!c.last||len(sub(pt,c.last))>.045){const a=lobby.paintTrail||(lobby.paintTrail=[]);a.push({p:pt,key:f.key,heading:yaw,at:clock});if(a.length>160)a.shift();c.last=pt;}}}
 function beginLobbyProp(e,h){
  if(!lobbyActive()||!lobby.props[h.id]||lobby.drag)return false;
+ if(!coopWorldClaim(h.id))return true;
  lobby.props[h.id].coopRemote=false;const wasPaintHeld=lobby.paintCarry?.id===h.id;if(wasPaintHeld)dropPaintCarry();
  if(h.id==='frog-plush'&&lobby.frogAction){lobby.frogAction=null;frogCircle(false);}
  if(h.id==='hidden-clock'&&lobby.clockAction?.phase==='hold'){dropLobbyClock();return true}
@@ -8415,7 +8576,7 @@ function lobbyTrampBounce(f,from,bottom,id){
  lobbyWobble('tramp',[0,1,0],.75);return true;
 }
 function boxBodyNodes(){return Object.keys(current.v).filter(n=>/Head|Neck|Spine|Hips|Shoulder|Arm|Hand|Leg|Foot/.test(n)&&Array.isArray(current.v[n]));}
-function triggerBoxHat(){if(!current||lobby.insideBox||!['idle','walk','impact','inspectShirt'].includes(mode))return false;if(!startLobbyStunt('hat',{id:'box',force:true}))return false;lobby.returnBox=null;lobby.props.box.hit=true;spillLobbyBox([0,.3,.2]);return true;}
+function triggerBoxHat(){if(!coopWorldClaim('box'))return false;if(!current||lobby.insideBox||!['idle','walk','impact','inspectShirt'].includes(mode))return false;if(!startLobbyStunt('hat',{id:'box',force:true}))return false;lobby.returnBox=null;lobby.props.box.hit=true;spillLobbyBox([0,.3,.2]);return true;}
 function ropeMotion(f){
  const t=Math.max(0,clock-(f.ropeAt??-100)),wave=Math.exp(-t*4)*Math.sin(t*15);
  return {x:(f.ropeX||0)*wave,y:(f.ropeY||0)*wave};
@@ -8442,7 +8603,7 @@ function hubrisHitBox(o,d,max,r=0){
  return rayBox(o,d,[h.x-.53-r,h.y+.35-r,h.z-.43-r],[h.x+.53+r,h.y+1.81+r,h.z+.43+r],max);
 }
 function hitPlaygroundHubris(){
- const h=hubrisCameo;if(!theatreSandbox()||!h.visible||h.retaliation)return false;
+ if(coop.active&&coop.inLobby&&coopGuest()){coopEmit('lobby-hubris-hit');return true;}const h=hubrisCameo;if(!theatreSandbox()||!h.visible||h.retaliation)return false;
  h.retaliation={at:clock,x:h.x,z:h.z,thrown:false};h.kind='tomato';h.phase=.34;h.tapped=0;h.queued=null;
  emitMotionFX('paint',[h.x,h.y+1,h.z],'#f2d49b',4);return true;
 }
@@ -8509,7 +8670,7 @@ function sceneryFlight(f,from,radius,floor,gravity){
 }
 function lobbyPropTick(){
  for(const [id,f] of Object.entries(lobby.props)){
-  if(lobby.drag?.key===id||!f.air||f.hidden||f.worn||(id==='frog-plush'&&['outbound','return','miss'].includes(lobby.frogAction?.phase)))continue;
+  if(!coopWorldOwns(id)||lobby.drag?.key===id||!f.air||f.hidden||f.worn||(id==='frog-plush'&&['outbound','return','miss'].includes(lobby.frogAction?.phase)))continue;
   const from=f.p.slice();f.v[1]-=6*DT;f.p=add(f.p,mul(f.v,DT));f.q=qnorm(qmul(qaxis(norm(f.spin),len(f.spin)*DT),f.q));
   if(!f.sceneFlight&&id==='frog-plush'&&!f.noCatch&&current&&!grab&&!grab2&&['idle','walk'].includes(mode)&&len(f.v)>.3&&segmentNear(from,f.p,add(root,[0,.12,0]))<.48){frogReceive(f,from);continue;}
   if(!f.sceneFlight&&id==='box'&&!f.hit&&current&&!grab&&!grab2&&boxBodyNodes().some(n=>segmentNear(from,f.p,current.v[n])<Math.min(.60,propDims(id)[0]*.5)+radius(n))&&triggerBoxHat())continue;
@@ -8558,7 +8719,7 @@ function lobbyCollisions(){
   for(const n of ['Hips','Head','LeftHand','RightHand','LeftFoot','RightFoot']){
    const pos=current.v[n],a=rot(inv,sub(pos,p)),part=mode==='rag'?rag?.particles?.[n]:null,v=part?mul(sub(part.p,part.prev),1/DT):grab?.velocity||motion;
    if(Math.abs(a[0])>d[0]*.5+.10||Math.abs(a[2])>d[2]*.5+.10||a[1]<-.06||a[1]>d[1]+.13||len(v)<.60)continue;
-   lobby.hitAt[id]=clock;const dir=norm(v);lobbyWobble(id,dir,clamp(len(v)/1.8,.55,1.45));emitMotionFX('star',pos,null,3);
+   if(coop.active&&coop.inLobby&&COOP_LOBBY_PROPS.has(id)&&!coopWorldClaim(id)){lobby.hitAt[id]=clock;break;}lobby.hitAt[id]=clock;const dir=norm(v);lobbyWobble(id,dir,clamp(len(v)/1.8,.55,1.45));emitMotionFX('star',pos,null,3);
    if(id==='belt'){if(grab||grab2||mode!=='rag')continue;lobbyMessage('You bonked the printer!');}
    if(id==='design'){knockEasel(v);if(Math.random()<.50)lobby.hatQueued='bucket-pink';lobby.wipeQueued=true;}
    if(id==='booth'){if(len(v)>.9)knockSign(v);lobby.customerMood='mad';lobby.customerLove=false;lobby.customerAt=clock;lobbyMessage('Hey! The customer is startled.')}
@@ -8596,14 +8757,14 @@ function frogCircle(show){
  if(!b){b=document.createElement('button');b.id='frog-catch-circle';b.textContent='';b.setAttribute('aria-label','Return the plush');Object.assign(b.style,{position:'fixed',zIndex:'1000',width:'86px',height:'86px',pointerEvents:'none',border:'4px solid #ffe2a0',borderRadius:'50%',background:'transparent',color:'white',fontWeight:'bold',touchAction:'none',display:'none'});document.body.appendChild(b);b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();const f=lobby.props['frog-plush'],j=lobby.frogAction;frogVolley(f);});}
  b.style.display=show?'block':'none';if(show&&cam){const r=canvas.getBoundingClientRect(),p=project(lobby.props['frog-plush'].p);b.style.left=clamp(r.left+p[0]-43,4,innerWidth-90)+'px';b.style.top=clamp(r.top+p[1]-43,4,innerHeight-90)+'px';}
 }
-function frogVolley(f){if(!f)return;const j=lobby.frogAction;const q=qaxis(Y,Math.atan2(cam.eye[0]-root[0],cam.eye[2]-root[2]));const target=add(root,rot(q,[0,.045,.42]));const d=sub(target,f.p),t=clamp(Math.hypot(d[0],d[2])/2.6,.55,1.65);f.v=mul(d,1/t);f.v[1]+=3*t;f.spin=[1.2,1.5,.5];f.air=false;f.noCatch=false;lobby.frogAction={phase:'return',at:clock,hit:true,throws:j?.throws||0};frogCircle(false);}
+function frogVolley(f){if(!f||!coopWorldClaim('frog-plush'))return;const j=lobby.frogAction;const q=qaxis(Y,Math.atan2(cam.eye[0]-root[0],cam.eye[2]-root[2]));const target=add(root,rot(q,[0,.045,.42]));const d=sub(target,f.p),t=clamp(Math.hypot(d[0],d[2])/2.6,.55,1.65);f.v=mul(d,1/t);f.v[1]+=3*t;f.spin=[1.2,1.5,.5];f.air=false;f.noCatch=false;lobby.frogAction={phase:'return',at:clock,hit:true,throws:j?.throws||0};frogCircle(false);}
 function frogTapHit(x,y){if(!lobbyActive()||!cam)return null;const f=lobby.props['frog-plush'];if(!f||f.hidden)return null;const p=project(f.p),r=canvas.getBoundingClientRect(),rad=Math.max(23,Math.abs(project(add(f.p,mul(cam.right,.24)))[0]-p[0])+9);if(Math.hypot(x-r.left-p[0],y-r.top-p[1])>rad)return null;return {id:'frog-plush',depth:p[2],p:f.p};}
-function frogFetch(){const f=lobby.props['frog-plush'];if(!f||!lobbyActive())return false;if(f.air){f.frogChase=true;f.noCatch=false;return true}if(grab||grab2||!['idle','walk'].includes(mode))return true;dropCarriedShirt();dropLobbyClock();interruptMoneyToss();stopPersonality(true);const d=sub(f.p,root),h=Math.atan2(d[0],d[2]),q=qaxis(Y,h),base=bounds(add([f.p[0],baseY,f.p[2]],rot(q,[0,0,-.43])));lobby.frogAction={phase:'walk'};f.frogChase=false;if(len(sub(base,root))<.1){yaw=h;frogPickup()}else startWalkTo(base,'lobby-frog',h);return true}
-function frogPickup(handoff=false){const f=lobby.props['frog-plush'];if(!f)return;dropCarriedShirt();dropLobbyClock();interruptMoneyToss();stopPersonality(true);f.air=false;f.settleAt=null;f.frogChase=false;f.noCatch=false;lobby.frogAction={phase:'pickup',at:clock,from:f.p.slice(),q:f.q.slice(),base:root.slice(),handoff};mode='idle';}
-function frogReceive(f,from){dropCarriedShirt();dropLobbyClock();interruptMoneyToss();stopPersonality(true);f.air=false;f.frogChase=false;f.settleAt=null;lobby.frogAction={phase:'receive',at:clock,from:f.p.slice(),repeat:false};mode='idle';}
+function frogFetch(){const f=lobby.props['frog-plush'];if(!f||!lobbyActive())return false;if(!coopWorldClaim('frog-plush'))return true;if(f.air){f.frogChase=true;f.noCatch=false;return true}if(grab||grab2||!['idle','walk'].includes(mode))return true;dropCarriedShirt();dropLobbyClock();interruptMoneyToss();stopPersonality(true);const d=sub(f.p,root),h=Math.atan2(d[0],d[2]),q=qaxis(Y,h),base=bounds(add([f.p[0],baseY,f.p[2]],rot(q,[0,0,-.43])));lobby.frogAction={phase:'walk'};f.frogChase=false;if(len(sub(base,root))<.1){yaw=h;frogPickup()}else startWalkTo(base,'lobby-frog',h);return true}
+function frogPickup(handoff=false){const f=lobby.props['frog-plush'];if(!f||!coopWorldClaim('frog-plush'))return;dropCarriedShirt();dropLobbyClock();interruptMoneyToss();stopPersonality(true);f.air=false;f.settleAt=null;f.frogChase=false;f.noCatch=false;lobby.frogAction={phase:'pickup',at:clock,from:f.p.slice(),q:f.q.slice(),base:root.slice(),handoff};mode='idle';}
+function frogReceive(f,from){if(!coopWorldClaim('frog-plush'))return;dropCarriedShirt();dropLobbyClock();interruptMoneyToss();stopPersonality(true);f.air=false;f.frogChase=false;f.settleAt=null;lobby.frogAction={phase:'receive',at:clock,from:f.p.slice(),repeat:false};mode='idle';}
 function frogHatSeat(p,f){const head=p.v.Head,top=p.v.HeadTop||add(head,[0,.165,0]);return add([head[0],head[1]+radius('Head')+f.size[1]/2-.105,head[2]],rot(qaxis(Y,yaw),[0,0,-.025]));}
 function frogGrip(p,f,center,q,w=1){const face=qaxis(Y,yaw);for(const side of sides){const k=sideSign(side),edge=add(center,rot(q,[k*.205,-.155,.005])),dir=rot(q,norm([-k*.06,.08,.995]));poseHand(p,side,sub(edge,mul(dir,.095)),dir,rot(q,[-k,.16,0]),w,{roll:.42,lift:-.16,pole:rot(face,[k*.95,-.85,-.22]),palmWeight:w});}}
-function updateFrog(){const f=lobby?.props?.['frog-plush'];if(!f)return;let j=lobby.frogAction;if(!lobbyActive()||grab||grab2||!['idle','walk'].includes(mode)){if(j&&j.phase!=='walk'){f.air=true;f.v=V();f.at=clock;}lobby.frogAction=null;frogCircle(false);return}if(!j){if(f.frogChase&&!f.air&&!lobby.drag&&mode==='idle')frogFetch();return}if(j.phase==='walk'){if(mode!=='walk')lobby.frogAction=null;return}if(j.phase==='outbound'||j.phase==='return'||j.phase==='miss'){
+function updateFrog(){const f=lobby?.props?.['frog-plush'];if(!f||!coopWorldOwns('frog-plush'))return;let j=lobby.frogAction;if(!lobbyActive()||grab||grab2||!['idle','walk'].includes(mode)){if(j&&j.phase!=='walk'){f.air=true;f.v=V();f.at=clock;}lobby.frogAction=null;frogCircle(false);return}if(!j){if(f.frogChase&&!f.air&&!lobby.drag&&mode==='idle')frogFetch();return}if(j.phase==='walk'){if(mode!=='walk')lobby.frogAction=null;return}if(j.phase==='outbound'||j.phase==='return'||j.phase==='miss'){
  const facing=Math.atan2(cam.eye[0]-root[0],cam.eye[2]-root[2]);yaw=facing;
  const q=qaxis(Y,yaw),target=add(root,rot(q,[0,.045,.48]));
  const old=f.p.slice();f.v[1]-=6*DT;f.p=add(f.p,mul(f.v,DT));f.q=qnorm(qmul(qaxis(Y,3*DT),f.q));
@@ -8634,7 +8795,7 @@ function updateLobby(){
  if(!lobbyActive())return;
  tickPlaygroundTomato();ensureLobbyProps();lobbyBeltTick();lobbyPropTick();lobbyCollisions();updateScenerySparks();if(lobby.clockTapPending&&!lobby.props['hidden-clock']?.air&&mode==='idle'&&!grab){lobby.clockTapPending=false;clockTap();}
  for(const [id,f] of Object.entries(lobby.props)){
-  if(f.settleAt!=null&&!f.air&&!f.worn&&lobby.drag?.key!==id&&lobby.moneyAction?.id!==id&&!(id==='hidden-clock'&&lobby.clockAction)){const t=smooth(clamp((clock-f.settleAt)/.25,0,1));f.q=qblend(f.settleFrom,f.settleQ,t);f.p[1]=propFloor(f);if(t>=1)f.settleAt=null}
+  if(coopWorldOwns(id)&&f.settleAt!=null&&!f.air&&!f.worn&&lobby.drag?.key!==id&&lobby.moneyAction?.id!==id&&!(id==='hidden-clock'&&lobby.clockAction)){const t=smooth(clamp((clock-f.settleAt)/.25,0,1));f.q=qblend(f.settleFrom,f.settleQ,t);f.p[1]=propFloor(f);if(t>=1)f.settleAt=null}
   if(f.bill&&f.manualPickup&&!f.air&&!lobby.drag&&!grab&&!grab2&&['idle','walk'].includes(mode)){if(f.handoff&&!crownOff()&&!carriedShirt&&!inspection){interruptMoneyToss();stopPersonality(true);const heading=yaw,front=rot(qaxis(Y,heading),Z);lobby.moneyAction={id,heading,front,base:root.slice(),phase:'walk'};startMoneyToss();if(lobby.moneyAction){lobby.moneyAction.handoff=true;f.manualPickup=false;f.handoff=false}}else if(startMoneyWalk(id,true)){f.manualPickup=false;f.handoff=false}}
   if(f.bill&&f.auto&&!f.air&&clock>f.autoAt&&!lobby.moneyAction&&clock-lastInteraction>.8)startMoneyWalk(id);
  }
@@ -8655,7 +8816,7 @@ function drawLobbyWorkshop(){
  for(let j=0;j<2;j++){const q=lobbyQ('booth'),p=lobbyPos('booth'),sc=stations.booth.size,c=[-.302,.184,j===0?-.3855:.1665],wq=qaxis(Z,lobby.props.booth.wheelRoll||0),origin=add(p,rot(q,mul(sub(c,rot(wq,c)),sc)));drawWorkModelQ('booth-wheel-'+j,origin,qmul(q,wq),[sc,sc,sc])}
  for(const [id,f] of Object.entries(lobby.props))if(f.extra){if(f.spill){const spread=.65+.35*smooth((clock-f.spill.at)/.35);drawWorkModelQ('spill-'+f.key,f.spill.p,qaxis(Y,f.spill.heading),[spread,1,spread])}drawLooseProp(id,f)}
  for(const t of (lobby.paintTrail||[]))drawWorkModelQ('spill-'+t.key,t.p,qaxis(Y,t.heading),[.24,1,.36]);
- drawPlaygroundTomato();drawPaintFootprints();drawWearable();
+ drawPlaygroundTomato();drawPaintFootprints();drawWearable();coopDrawPeerWearable();
  const customer=lobbyCustomerPosition(),m=lobby.customerMood,clap=m==='happy'&&clock-lobby.customerAt<1.7&&Math.sin((clock-lobby.customerAt)*23)>.0;
  if(workModels.customer)drawWorkModel(m==='normal'?'customer':clap?'customer-clap':'customer-'+m,customer,stations.booth.angle+.07*Math.sin(clock*3),[.73,.73,.73],[0,0,m==='mad'?.06*Math.sin(clock*13):0]);
  for(const o of lobby.items){if(o.u<0)continue;let p=lobbyBeltCenter(o),a=o.fall===null?0:smooth(clamp((clock-o.fall)/.56,0,1)),q=beltShirtQ;
@@ -8663,7 +8824,7 @@ function drawLobbyWorkshop(){
   shirtOnSurface(p,q,1.05,null,o.artKey?coopArtTexture(o.artKey):o.art)
  }
  for(let i=0;i<(lobby.props.box.hidden?0:lobby.stack.length);i++){const pos=add(lobbyPos('box'),rot(lobbyQ('box'),[(i%2-.5)*.25,.18+Math.floor(i/2)*.065,((i%3)-1)*.085])),q=qmul(lobbyQ('box'),qaxis(X,i>=4?-.40:-Math.PI/2));shirtOnSurface(pos,q,.84,null,lobby.stack[i])}
- if(lobby.insideBox&&lobby.drag?.key!=='box'){for(let i=0;i<4;i++){const pos=add(lobbyPos('box'),rot(lobbyQ('box'),[(i%2-.5)*.23,.30+Math.floor(i/2)*.025,(Math.floor(i/2)-.5)*.16]));shirtOnSurface(pos,qmul(lobbyQ('box'),qaxis(X,-Math.PI/2)),1.05,null,currentShirtTexture())}}
+ if((lobby.insideBox||(coop.active&&coop.inLobby&&coop.peer?.insideBox))&&lobby.drag?.key!=='box'){for(let i=0;i<4;i++){const pos=add(lobbyPos('box'),rot(lobbyQ('box'),[(i%2-.5)*.23,.30+Math.floor(i/2)*.025,(Math.floor(i/2)-.5)*.16]));shirtOnSurface(pos,qmul(lobbyQ('box'),qaxis(X,-Math.PI/2)),1.05,null,currentShirtTexture())}}
  // Simple speech bubble, anchored to the one customer in world space.
  const p=project(add(customer,[0,.52,0])),el=W('#lobby-bubble'),[top,bottom]=hudInsets();
  el.hidden=p[0]<12||p[0]>canvas.clientWidth-12||p[1]<top||p[1]>bottom;
@@ -8740,7 +8901,7 @@ function launchLoose(id,v,spin=null){
  f.loose=true;f.air=true;f.v=v.slice();f.spin=spin||[1.5+Math.random(),.4,1.8];f.at=clock;f.hit=false;
  if(f.color){emitMotionFX('paint',f.p,f.color,3);f.paintAt=clock}
 }
-function knockEasel(v){
+function knockEasel(v){if(!coopWorldClaim('easel'))return;
  ensureLobbyProps();
  const e=lobby.props.easel,force=mul(norm(v),.75);
  if(!e.loose){launchLoose('easel',add(force,[0,.48,0]),[1.7,.24,-2.1]);e.hit=true}
@@ -8756,7 +8917,7 @@ function detachEaselShirt(v=V()){
  if(s){s.q=f.q.slice();s.spin=[1.4,.7,-1.1];s.hit=false}
  return s
 }
-function knockSign(v){
+function knockSign(v){if(!coopWorldClaim('sign')||!coopWorldClaim('rope'))return;
  ensureLobbyProps();const f=lobby.props.sign,r=lobby.props.rope;if(!f||f.loose)return;
  launchLoose('sign',add(mul(norm(v),.72),[0,.33,0]),[.9,1.2,-2.4]);f.hit=true;
  launchLoose('rope',add(mul(norm(v),.25),[0,.12,0]),[.3,.4,1.8]);r.hit=true;
@@ -8805,7 +8966,7 @@ function interruptMoneyToss(){
  lobby.moneyAction=null;if(mode==='moneyToss'){mode='idle'}
 }
 function drawLooseProp(id,f,q=f.q,p=f.p){
- if(f.hidden)return;
+ if(f.hidden)return;if(coop.active&&coop.inLobby&&!coopWorldOwns(id)&&f.netFrom&&f.netQ){const t=clamp((performance.now()-f.netAt)/COOP_SYNC_MS,0,1);p=mix(f.netFrom,f.p,t);q=qblend(f.netQ,f.q,t);}
  const origin=sub(p,rot(q,mul(f.center,f.scale)));drawWorkModelQ(f.key,origin,q,[f.scale,f.scale,f.scale],null,id==='easel-shirt'?(coop.active&&coop.inLobby?(coopArtTexture(coopArt.easelKey)||currentShirtTexture()):currentShirtTexture()):null,id==='easel-shirt'?2:1,f.queue?ropeMotion(f):null)
 }
 function markPaintSpill(f){if(!f.spill)f.spill={p:[f.p[0],.008,f.p[2]],heading:yawOf(f.q),at:clock}}
