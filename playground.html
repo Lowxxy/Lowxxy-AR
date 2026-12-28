@@ -1672,7 +1672,7 @@ function coopRoomUI(){
  if(active&&coopNet.phase==='playing')coopMessage('Room '+coop.room+' · '+(coop.role==='host'?'White crown':'Gold crown')+(coop.inLobby?' · Playground':''));
 }
 // Public PeerJS signaling, direct WebRTC data channel. No local server needed.
-const COOP_PROTOCOL='lowxxy-coop-v245';
+const COOP_PROTOCOL='lowxxy-coop-v246';
 const COOP_SYNC_MS=60;
 const coopNet={attempt:0,node:null,conn:null,phase:'idle',timeout:null,loader:null,retryTimer:null,create:null,peerId:null,partner:null,session:null,failures:0,wireSerial:0,wireIn:null,sceneSerial:0,sceneOut:null,sceneIn:null,sceneKey:null,sceneAt:0};
 // Native WebRTC data channel using the existing PeerServer cloud rendezvous.
@@ -1689,7 +1689,8 @@ class LowxxyLanConnection extends LowxxyEvents{
   super();this.node=node;this.peer=peer;this.label=options.label||COOP_PROTOCOL;this.metadata=options.metadata||{};this.connectionId=id||'dc_'+lowxxyNetToken();
   this.open=false;this.closed=false;this.localSent=false;this.remoteReady=false;this.remoteSetting=false;this.localCandidates=[];this.remoteCandidates=[];this.remoteSeen=new Set();this.localSeen=new Set();
   this.localCount=0;this.remoteCount=0;this.localKinds={};this.remoteKinds={};this.disconnectTimer=null;this.remoteChain=Promise.resolve();
-  this.peerConnection=new RTCPeerConnection(node.options.config);
+  this.profile=this.metadata.profile==='discovery'?'discovery':'lan';
+  this.peerConnection=new RTCPeerConnection(coopProfileConfig(this.profile,node.options.config));
   const pc=this.peerConnection;
   pc.onicecandidate=e=>{
    if(this.closed)return;
@@ -1724,6 +1725,12 @@ class LowxxyLanConnection extends LowxxyEvents{
   // Full gathered SDP may already contain candidates. Only send late or
   // omitted candidates separately, so no remote-description race occurs.
   const sent=this.peerConnection.localDescription?.sdp||'';
+  for(const line of sent.split(/\r?\n/)){
+   if(!line.startsWith('a=candidate:'))continue;
+   const candidate=line.slice(2);if(this.localSeen.has(candidate))continue;
+   this.localSeen.add(candidate);this.localCount++;
+   const kind=candidate.match(/\btyp (\S+)/)?.[1]||'unknown';this.localKinds[kind]=(this.localKinds[kind]||0)+1;
+  }
   for(const candidate of list)if(!sent.includes(candidate.candidate))this.signal('CANDIDATE',{candidate});
  }
  async waitForGathering(){
@@ -1850,18 +1857,20 @@ function coopLoadPeer(){
  if(typeof RTCPeerConnection==='function'&&typeof WebSocket==='function')return Promise.resolve(LowxxyLanPeer);
  // Test environments can supply a compatible simulated peer.
  if(typeof globalThis.Peer==='function')return Promise.resolve(globalThis.Peer);
- return Promise.reject(Error('This browser does not support multiplayer. Open in Chrome or Safari.'));
+ return Promise.reject(Error('This browser does not expose the WebRTC data-channel feature needed for multiplayer.'));
 }
 function coopCode(){const a=new Uint32Array(1);crypto.getRandomValues(a);return String(100000+a[0]%900000)}
 function coopPeerID(code){return COOP_PROTOCOL+'-'+code}
-// LAN-first WebRTC: no relay account, endpoint, or additional service setup.
-// Host candidates are used directly on the same Wi-Fi; STUN also allows
-// direct public routes when possible. PeerJS only brokers the room code.
+// Both ends use the exact same route profile per offer. First try LAN
+// host candidates without any STUN traffic; only retry with discovery.
 function coopIceOptions(){
- return {secure:true,debug:0,config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}],iceTransportPolicy:'all',sdpSemantics:'unified-plan',iceCandidatePoolSize:0}};
+ return {secure:true,debug:0,config:{iceServers:[],iceTransportPolicy:'all',iceCandidatePoolSize:0}};
+}
+function coopProfileConfig(profile,base={}){
+ return {...base,iceServers:profile==='discovery'?[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]:[]};
 }
 function coopGuestID(){return COOP_PROTOCOL+'-guest-'+Array.from(crypto.getRandomValues(new Uint8Array(12)),x=>x.toString(16).padStart(2,'0')).join('')}
-function coopJoinOptions(){return {reliable:true,serialization:'json',label:COOP_PROTOCOL,metadata:{protocol:COOP_PROTOCOL,joinToken:coopNet.joinToken}}}
+function coopJoinOptions(){return {reliable:true,serialization:'json',label:COOP_PROTOCOL,metadata:{protocol:COOP_PROTOCOL,joinToken:coopNet.joinToken,profile:coopNet.profile||'lan'}}}
 function coopStopHandshake(){clearInterval(coopNet.handshakeTimer);coopNet.handshakeTimer=null}
 function coopIcePhase(c){
  const pc=c?.peerConnection;const state=pc?.iceConnectionState||pc?.connectionState||'connecting';
@@ -1870,31 +1879,31 @@ function coopIcePhase(c){
 }
 function coopDial(node,attempt){
  if(attempt!==coopNet.attempt||coopNet.conn||node.destroyed)return;
- coopMessage('Joining '+coop.room+' · attempting connection…');
+ coopMessage('Joining your friend…');
  try{coopAttach(node.connect(coopPeerID(coop.room),coopJoinOptions()),'guest',attempt)}catch(e){coopHandshakeFailed('Could not open the connection.')}
 }
 function coopHandshakeFailed(message){
  if(coop.active){coopRecover(message);return}
  clearTimeout(coopNet.timeout);clearTimeout(coopNet.retryTimer);coopStopHandshake();
- const c=coopNet.conn,wasOpen=!!c?.open;coopNet.conn=null;coopNet.session=null;coopNet.partner=null;try{c?.close()}catch{}
+ const c=coopNet.conn;coopNet.conn=null;coopNet.session=null;coopNet.partner=null;try{c?.close()}catch{}
  const n=coopNet.node;
  if(coop.role==='host'&&n&&!n.destroyed&&!n.disconnected){
-  coopNet.phase='waiting';coopMessage('Room '+coop.room+' · V245 · '+message+' Ready for your friend to rejoin.');return
+  coopNet.phase='waiting';coopMessage('Room '+coop.room+' · Waiting for your friend…');return
  }
  if(coop.role==='guest'&&n&&!n.destroyed&&!n.disconnected&&(coopNet.joinTries||0)<2){
   coopNet.joinTries=(coopNet.joinTries||0)+1;coopNet.phase='retrying';
-  coopMessage('Retrying room '+coop.room+' ('+coopNet.joinTries+'/2)…');
+  if(c&&!message.startsWith('Room not found'))coopNet.profile='discovery';
+  coopMessage(coopNet.profile==='discovery'?'Trying another direct connection…':'Finding your friend…');
   const a=coopNet.attempt;
   coopNet.retryTimer=setTimeout(()=>{
    if(a!==coopNet.attempt||coop.active)return;
-   // If signaling found the room but ICE never opened, retry with host-only
-   // candidates (same-LAN route, no STUN traffic). Keep the six-digit room.
-   if(!wasOpen&&!coopNet.localOnly&&!message.startsWith('Room not found')&&coopNet.create){
-    coopNet.localOnly=true;coopNet.node=null;try{n.destroy()}catch{}coopNet.peerId=coopGuestID();coopNet.create();
-   }else coopDial(n,a);
+   // Keep the same room, guest ID and token; both peers negotiate the
+   // selected route profile on a fresh connection.
+   if(!n.open||n.disconnected){coopNet.node=null;try{n.destroy()}catch{}coopNet.create?.();}
+   else coopDial(n,a);
   },1000+600*coopNet.joinTries);return
  }
- coopFail(message+' Open V245 on both phones, use the same normal Wi-Fi (not guest Wi-Fi), and try a new code.');
+ coopFail(message+' Both phones need V246 and the same non-guest Wi-Fi. A phone hotspot is another option if your router isolates devices.');
 }
 function coopDispose(delay=0){
  ++coopNet.attempt;clearTimeout(coopNet.timeout);clearTimeout(coopNet.retryTimer);coopStopHandshake();clearInterval(coop.timer);coop.timer=null;
@@ -1971,16 +1980,21 @@ function coopAttach(c,role,attempt){
  coopNet.conn=c;coopNet.phase='handshake';coopStopHandshake();
  clearTimeout(coopNet.timeout);
  const recovering=coop.active,current=()=>attempt===coopNet.attempt&&coopNet.conn===c;
- let hostReady=false,guestAccepted=false;
+ let hostReady=false,guestAccepted=false,noRoutesSince=0;
  const room=coop.room;
  function report(){
   if(!current()||coopNet.phase==='playing')return;
-  const ice=coopIcePhase(c);
-  coopMessage('Room '+room+' · '+(c.open?'Synchronizing players…':(coopNet.localOnly?'Trying local Wi-Fi':'Connecting devices')+' · '+ice+'…'));
+  coopMessage(c.open?'Synchronizing players…':(c.metadata?.profile==='discovery'?'Trying another direct connection…':'Connecting over Wi-Fi…'));
  }
  function pump(){
   if(!current()||coopNet.phase==='playing')return;
-  report();if(!c.open)return;
+  report();
+  if(!c.open){
+   const noRoutes=c.localSent&&c.remoteReady&&c.peerConnection?.iceGatheringState==='complete'&&c.localCount===0&&c.remoteCount===0;
+   if(noRoutes){if(!noRoutesSince)noRoutesSince=Date.now();else if(Date.now()-noRoutesSince>3000){coopHandshakeFailed('No network routes were available ('+coopIcePhase(c)+').');}}
+   else noRoutesSince=0;
+   return;
+  }
   if(recovering){
    if(role==='guest')coopSend({kind:'resume',room,session:coopNet.session});
   }else if(role==='guest'){
@@ -1992,7 +2006,7 @@ function coopAttach(c,role,attempt){
  }
  coopNet.timeout=setTimeout(()=>{
   if(current())coopHandshakeFailed(c.open?'The game handshake timed out.':'Wi-Fi connection did not open ('+coopIcePhase(c)+').');
- },recovering?25000:35000);
+ },recovering?25000:(c.metadata?.profile==='discovery'?25000:17000));
  // Retry control packets until BOTH browsers are ready. A single 'open'
  // event or early HELLO no longer decides whether a room starts.
  coopNet.handshakeTimer=setInterval(pump,500);
@@ -2028,7 +2042,7 @@ function coopAttach(c,role,attempt){
   }catch(e){console.warn('Multiplayer packet skipped',e)}
  });
  c.on('close',()=>{if(current())coopHandshakeFailed('Friend disconnected.')});
- c.on('error',e=>{if(current())coopHandshakeFailed('Connection error ('+(e?.type||coopIcePhase(c))+').')});
+ c.on('error',e=>{if(current())coopHandshakeFailed('Direct connection unavailable ('+(e?.type||'network')+' · '+coopIcePhase(c)+').')});
  if(c.open)pump();else report();
 }
 function coopLaunch(){
@@ -2045,15 +2059,15 @@ async function coopConnect(role){
  if(coop.busy||coop.room)return;
  if(typeof navigator!=='undefined'&&navigator.onLine===false){coopMessage('Connect to Wi-Fi with internet access first.');return}
  const input=W('#coop-code'),code=input.value.trim().replace(/[\s-]/g,'');
- if(role==='guest'&&!/^\d{6}$/.test(code)){coop.joinForm=true;W('#coop-inputs').hidden=false;input.focus();coopMessage('V245 · enter your friend’s six-digit room code, then tap Join Friend.');return}
+ if(role==='guest'&&!/^\d{6}$/.test(code)){coop.joinForm=true;W('#coop-inputs').hidden=false;input.focus();coopMessage('V246 · enter your friend’s six-digit room code, then tap Join Friend.');return}
  coop.joinForm=false;Object.assign(coop,{role,room:role==='host'?coopCode():code,serial:0,queue:[],peer:null,prevPeer:null,peerVersion:0,eventCursor:0,pending:null,busy:true,lastSeen:Date.now()});
- const attempt=++coopNet.attempt;coopNet.phase='loading';coopNet.localOnly=false;coopNet.joinToken=lowxxyNetToken();if(role==='guest')coopNet.peerId=coopGuestID();coopRoomUI();coopMessage('V245 · connecting to room service…');
+ const attempt=++coopNet.attempt;coopNet.phase='loading';coopNet.profile='lan';coopNet.joinToken=lowxxyNetToken();if(role==='guest')coopNet.peerId=coopGuestID();coopRoomUI();coopMessage('V246 · connecting…');
  try{
   const PeerClass=await coopLoadPeer();const iceOptions=coopIceOptions();if(attempt!==coopNet.attempt)return;coopNet.joinTries=0;
   let retries=0;
   function create(){
    if(attempt!==coopNet.attempt)return;
-   const options=coopNet.localOnly?{...iceOptions,config:{...iceOptions.config,iceServers:[]}}:iceOptions;
+   const options=iceOptions;
    const node=role==='host'?new PeerClass(coopPeerID(coop.room),options):coopNet.peerId?new PeerClass(coopNet.peerId,options):new PeerClass(options);
    coopNet.node=node;coopNet.phase=coop.active?'recovering':'signaling';
    const valid=()=>attempt===coopNet.attempt&&coopNet.node===node;
@@ -2062,7 +2076,7 @@ async function coopConnect(role){
    node.on('open',id=>{
     if(!valid())return;coopNet.peerId=id||node.id||coopNet.peerId;
     if(coop.active){clearTimeout(coopNet.timeout);coopNet.phase='recovering';coopScheduleRetry();return;}
-    if(role==='host'){clearTimeout(coopNet.timeout);coopNet.phase='waiting';coopMessage('Your room code: '+coop.room+' · V245 · Waiting for friend on Wi-Fi…');}
+    if(role==='host'){clearTimeout(coopNet.timeout);coopNet.phase='waiting';coopMessage('Your room code: '+coop.room+' · V246 · Waiting for friend on Wi-Fi…');}
     else{coopDial(node,attempt)}
    });
    node.on('connection',c=>{
@@ -2076,9 +2090,9 @@ async function coopConnect(role){
     if(!valid())return;
     if(role==='host'&&e.type==='unavailable-id'&&retries++<4&&!coop.active){coopNet.node=null;node.destroy();coop.room=coopCode();create();return}
     if(coop.active&&coopNet.conn?.open&&['network','disconnected','server-error','socket-error','socket-closed'].includes(e.type))return;
-    if(e.type==='peer-unavailable'&&!coop.active){if(coopNet.phase!=='retrying')coopHandshakeFailed('Room not found. Check that both games say V245 and use the new room code.');return}if(e.type==='webrtc'&&!coop.active){coopHandshakeFailed('The networks could not establish a direct connection.');return}coopFail('Connection service failed ('+(e.type||'network')+'). Try again.');
+    if(e.type==='peer-unavailable'&&!coop.active){if(coopNet.phase!=='retrying')coopHandshakeFailed('Room not found. Check that both games say V246 and use the new room code.');return}if(e.type==='webrtc'&&!coop.active){coopHandshakeFailed('The networks could not establish a direct connection.');return}coopFail('Connection service failed ('+(e.type||'network')+'). Try again.');
    });
-   node.on('disconnected',()=>{if(!valid()||coopNet.conn?.open)return;if(coop.active){coopRecover('Connection service disconnected.');return}try{node.reconnect();coopMessage('Reconnecting to room service…')}catch{coopFail('Connection service disconnected. Try again.')}});
+   node.on('disconnected',()=>{if(!valid()||coopNet.conn?.open)return;if(coop.active){coopRecover('Connection service disconnected.');return}try{node.reconnect();coopMessage('Reconnecting…')}catch{coopFail('Connection service disconnected. Try again.')}});
    node.on('close',()=>{if(valid()){coopNet.node=null;coopFail('Connection closed.')}});
   }coopNet.create=create;create();
  }catch(e){if(attempt===coopNet.attempt)coopFail(e.message||'Multiplayer connection failed.')}

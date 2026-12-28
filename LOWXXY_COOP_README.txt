@@ -1,32 +1,25 @@
-LOWXXY V245 — direct connection transport replacement
+LOWXXY V246 — local Wi-Fi connection update
 
-Replace playground.html in the existing GitHub repository. No other
-files are required. Once Pages finishes its deployment, fully reopen
-the game on both phones; the multiplayer menu should say V245.
+1. Extract this ZIP and replace playground.html in your existing
+   Lowxxy-AR GitHub repository. Leave all other files alone.
+2. Wait until GitHub Pages finishes deploying. Fully reopen the game
+   on both phones; the multiplayer menu must show V246.
+3. Connect both phones to the same normal Wi-Fi with internet access.
+   Select Host Multiplayer, then Join Friend using the six-digit code.
 
-Connect both phones to the same normal Wi-Fi with internet access.
-Host multiplayer, then join with its six-digit code. No Cloudflare,
-TURN service, extra app, account, or manual address is needed.
+Both players now start with the exact same local-only WebRTC settings.
+If that route fails, both retry with direct STUN-assisted discovery,
+without changing the room code. No relay server, additional account,
+installation, or server address is needed. The existing public room
+signaling service remains necessary to exchange the connection details.
+Gameplay is peer-to-peer. The AR scanner and existing game mechanics
+are unchanged.
 
-This release replaces the previous PeerJS WebRTC negotiation wrapper
-with a native WebRTC connection. The same public PeerServer service
-only brokers the room code and connection negotiation. The game
-gathers the initial network candidates before exchanging SDP, queues
-early candidates until the remote description is ready, ignores an
-unusable individual candidate, and supports a local-only Wi-Fi retry.
-A pending connection can be replaced by the same guest without
-invalidating the host's room. The shared tutorial is unchanged.
-
-If a connection cannot open, the status shows the ICE state and route
-counts (local/remote). Both phones must have the same current version.
-A router that isolates Wi-Fi clients or a browser/network blocking
-WebRTC may still prevent direct connections. A phone hotspot is another
-simple network to try, with no software installation. No QR or
-server address is involved.
-
-All inline scripts passed JavaScript syntax validation. Simulated
-native signaling and candidate ordering, delayed handshake/lost
-control packets, local Wi-Fi retry, reconnection and tutorial tests
-passed. This release has not yet been deployed or tested on physical
-phones. A guaranteed connection across every network would require
-a separately provisioned relay; no relay has been added.
+Tests: both sides' LAN-first route settings, native signaling and
+candidate ordering, dual-sided fallback, handshake, reconnect, shared
+tutorial, and message fragmentation passed in simulation. Inline
+JavaScript syntax validated. Physical-phone testing remains necessary.
+Not every browser or Wi-Fi network permits direct WebRTC. If direct
+routes are blocked, a phone hotspot can help; relay service would be
+required to guarantee reachability on networks that block direct
+connections, and is not included.
