@@ -1,65 +1,43 @@
-LOWXXY V243 — Shared multiplayer tutorial and connection update
+LOWXXY V244 — same-Wi-Fi multiplayer connection repair
 
-GITHUB
-1. Extract the ZIP.
-2. Replace playground.html in your existing GitHub repository.
-3. Add lowxxy-multiplayer.json beside playground.html.
-4. Wait for Pages to deploy. Refresh / reopen on BOTH devices.
-5. Host multiplayer and share the new six-digit code.
+No Cloudflare account, TURN configuration, server address or extra app.
+This version keeps the shared interactive co-op tutorial from V243.
 
-NEW SHARED TUTORIAL
-Both players enter a live practice shift the first time either needs it.
-Both see the same lesson and stage progress. Both can move freely and
-practice collecting shirts, designing, passing, dropping/recovering,
-delivering, bouncing, box throws, upgrades, royal bargains and the
-booth/easel swap. Either player can skip or exit for both players.
-Practice progress, orders, inventory and cash are temporary. The
-normal team shift is restored afterwards. Open Pause > Multiplayer
-tutorial to repeat the practice.
+INSTALL
+Replace only playground.html in the existing GitHub repository.
+Wait for GitHub Pages to deploy. Close/reopen the game on BOTH phones.
+The old lowxxy-multiplayer.json is no longer used and can be left alone.
 
-CONNECTION
-The six-digit code stays the same for the host during a failed handshake.
-Joining retries automatically. Additional STUN discovery servers and
-longer timeouts improve direct connections. Both players must be on V243.
-This is not restricted to local Wi-Fi; direct connections can work across
-the internet. But NAT / cellular / firewall restrictions can block them.
+PLAY
+1. Connect both phones to the SAME normal Wi-Fi with internet access.
+   Guest Wi-Fi can isolate devices from each other; avoid this.
+2. Open the game, pause, tap Host Multiplayer.
+   The message must say V244 and show a new six-digit code.
+3. On the second phone, pause, tap Join Friend, enter the new code and join.
+4. Keep both browsers open while they connect. If the first connection
+   fails, the game retries and tries a local-only Wi-Fi candidate route.
+5. Once connected, the players enter the same playground. The host
+   presses Play to begin. First-timers share the interactive practice.
 
-WORLDWIDE RELAY — ONE-TIME OWNER SETUP (NOT INSTALLED YET)
-The game now supports an authorized TURN relay, which WebRTC uses when
-a direct connection is blocked. Friends do NOT enter a server address.
-They only enter the room code as before. A relay must be provisioned
-and configured; the JSON is intentionally empty until then.
+CHANGES
+- Retried room handshake rather than a one-shot message exchange.
+- Handles an early or missed HELLO, ACCEPT, START, or reconnect reply.
+- Keeps the host's room code after an unsuccessful connection.
+- Uses explicit guest IDs and direct WebRTC; retries local LAN candidates
+  if connection negotiation fails. No owner-side setup.
+- More specific messages identify Wi-Fi negotiation, old game builds,
+  missing rooms, and workshop initialization failures.
 
-Optional relay-setup/ contains a Cloudflare Worker starter and config.
-Do not upload that folder to GitHub Pages. Deploy it separately:
-1. Create your own Cloudflare Realtime TURN key:
-   https://developers.cloudflare.com/realtime/turn/
-2. Edit relay-setup/wrangler.toml: set GAME_ORIGIN to the exact HTTPS
-   origin of your game (no path or trailing slash); set TURN_KEY_ID.
-3. From the relay-setup folder, with Node/npm and Wrangler installed:
-   npx wrangler login
-   npx wrangler secret put TURN_KEY_SECRET
-   npx wrangler deploy
-   The secret command prompts you privately. Do not commit your secret.
-4. Edit lowxxy-multiplayer.json on GitHub:
-   {"iceEndpoint":"https://YOUR-WORKER.workers.dev/ice"}
-   Use your actual deployed Worker URL. For a different TURN provider,
-   use an HTTPS endpoint returning {"iceServers":[...]}, with CORS
-   permitting your game's origin and temporary credentials.
-5. Deploy and test using one phone on Wi-Fi and another on cellular.
-   Check that both devices load V243. Test a geographically remote user
-   next. Review relay usage/billing and add stronger abuse controls before
-   a public launch. Basic per-IP rate limit and origin check are provided;
-   origin checks are not authentication, and rates are approximate.
-   If the relay is unavailable the game can still attempt direct WebRTC.
+PeerJS's public room-signaling service is still used automatically and
+requires internet access. Direct WebRTC may be blocked by network or
+browser policies. This is not a promise of internet-wide multiplayer.
+If both devices still fail on the same Wi-Fi, report the exact message
+on BOTH devices; it identifies which stage failed. Try normal Safari
+or Chrome rather than an embedded app browser.
 
-Cloudflare instructions:
-https://developers.cloudflare.com/realtime/turn/generate-credentials/
-https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/
-
-No AR/scanner/selfie/collection or single-player feature files changed.
-Network and tutorial state logic passed simulated regression tests and
-JavaScript syntax checks. Real devices, remote networks, and WebGL
-visuals have not been tested here. A working relay cannot be guaranteed
-until the account is configured and tested; public signaling must
-also be reachable.
+VALIDATION
+JavaScript syntax checks passed. Simulated two-player tests passed for
+missing handshake packets, delayed channel opening, a failed initial
+ICE attempt with local-only retry, reconnect, and the shared tutorial.
+Actual two-phone WebRTC connectivity has not been verified here.
+No AR, scanner, selfie, collection, or other game assets changed.
