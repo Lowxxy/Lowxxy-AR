@@ -1672,22 +1672,185 @@ function coopRoomUI(){
  if(active&&coopNet.phase==='playing')coopMessage('Room '+coop.room+' · '+(coop.role==='host'?'White crown':'Gold crown')+(coop.inLobby?' · Playground':''));
 }
 // Public PeerJS signaling, direct WebRTC data channel. No local server needed.
-const COOP_PROTOCOL='lowxxy-coop-v244';
+const COOP_PROTOCOL='lowxxy-coop-v245';
 const COOP_SYNC_MS=60;
 const coopNet={attempt:0,node:null,conn:null,phase:'idle',timeout:null,loader:null,retryTimer:null,create:null,peerId:null,partner:null,session:null,failures:0,wireSerial:0,wireIn:null,sceneSerial:0,sceneOut:null,sceneIn:null,sceneKey:null,sceneAt:0};
+// Native WebRTC data channel using the existing PeerServer cloud rendezvous.
+// Only the OFFER / ANSWER / CANDIDATE signaling goes through the broker.
+// All gameplay remains encrypted peer-to-peer; no TURN or owner account.
+class LowxxyEvents {
+ constructor(){this.listeners=new Map()}
+ on(name,fn){if(!this.listeners.has(name))this.listeners.set(name,[]);this.listeners.get(name).push(fn);return this}
+ emit(name,...args){for(const fn of (this.listeners.get(name)||[]).slice())try{fn(...args)}catch(e){console.warn('LOWXXY network callback',e)}}
+}
+function lowxxyNetToken(){return Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('')}
+class LowxxyLanConnection extends LowxxyEvents{
+ constructor(node,peer,options,id,incoming=false){
+  super();this.node=node;this.peer=peer;this.label=options.label||COOP_PROTOCOL;this.metadata=options.metadata||{};this.connectionId=id||'dc_'+lowxxyNetToken();
+  this.open=false;this.closed=false;this.localSent=false;this.remoteReady=false;this.remoteSetting=false;this.localCandidates=[];this.remoteCandidates=[];this.remoteSeen=new Set();this.localSeen=new Set();
+  this.localCount=0;this.remoteCount=0;this.localKinds={};this.remoteKinds={};this.disconnectTimer=null;this.remoteChain=Promise.resolve();
+  this.peerConnection=new RTCPeerConnection(node.options.config);
+  const pc=this.peerConnection;
+  pc.onicecandidate=e=>{
+   if(this.closed)return;
+   if(!e.candidate||!e.candidate.candidate)return;
+   const candidate=e.candidate.toJSON?e.candidate.toJSON():{candidate:e.candidate.candidate,sdpMid:e.candidate.sdpMid,sdpMLineIndex:e.candidate.sdpMLineIndex};
+   const key=candidate.candidate;if(this.localSeen.has(key))return;this.localSeen.add(key);
+   this.localCount++;const kind=key.match(/\btyp (\S+)/)?.[1]||'unknown';this.localKinds[kind]=(this.localKinds[kind]||0)+1;
+   if(this.localSent)this.signal('CANDIDATE',{candidate});else this.localCandidates.push(candidate);
+  };
+  pc.oniceconnectionstatechange=()=>this.iceChanged();
+  pc.onconnectionstatechange=()=>this.iceChanged();
+  pc.ondatachannel=e=>{if(!this.closed)this.bind(e.channel);else e.channel.close()};
+  if(!incoming)this.bind(pc.createDataChannel(this.label,{ordered:true}));
+ }
+ get bufferSize(){return this.dataChannel?Math.ceil(this.dataChannel.bufferedAmount/16000):0}
+ bind(channel){
+  this.dataChannel=channel;channel.binaryType='arraybuffer';
+  channel.onopen=()=>{if(this.closed||this.open)return;this.open=true;clearTimeout(this.disconnectTimer);this.emit('open')};
+  channel.onmessage=e=>{
+   if(this.closed)return;
+   try{let raw=e.data;if(raw instanceof ArrayBuffer)raw=new TextDecoder().decode(raw);if(typeof raw==='string')this.emit('data',JSON.parse(raw));}catch(err){console.warn('LOWXXY discarded an invalid data message',err)}
+  };
+  channel.onclose=()=>this.close();
+  channel.onerror=e=>{if(!this.closed)this.emit('error',{type:'datachannel',message:e.error?.message||'Data channel error'})};
+  if(channel.readyState==='open')channel.onopen();
+ }
+ send(packet){if(!this.open||this.dataChannel?.readyState!=='open')throw Error('Data channel is not open');this.dataChannel.send(JSON.stringify(packet))}
+ signal(type,payload){if(this.closed)return false;return this.node.send({type,dst:this.peer,payload:{...payload,type:'data',connectionId:this.connectionId}})}
+ flushLocal(){
+  this.localSent=true;
+  const list=this.localCandidates.splice(0);
+  // Full gathered SDP may already contain candidates. Only send late or
+  // omitted candidates separately, so no remote-description race occurs.
+  const sent=this.peerConnection.localDescription?.sdp||'';
+  for(const candidate of list)if(!sent.includes(candidate.candidate))this.signal('CANDIDATE',{candidate});
+ }
+ async waitForGathering(){
+  const pc=this.peerConnection;if(pc.iceGatheringState==='complete'||this.closed)return;
+  await new Promise(resolve=>{
+   let done=false;
+   const finish=()=>{if(done)return;done=true;clearTimeout(timer);pc.removeEventListener('icegatheringstatechange',changed);resolve()};
+   const changed=()=>{if(pc.iceGatheringState==='complete'||this.closed)finish()};
+   const timer=setTimeout(finish,2500);pc.addEventListener('icegatheringstatechange',changed);changed();
+  });
+ }
+ async offer(){
+  try{
+   const pc=this.peerConnection;await pc.setLocalDescription(await pc.createOffer());await this.waitForGathering();if(this.closed)return;
+   const d=pc.localDescription;if(!this.signal('OFFER',{sdp:{type:d.type,sdp:d.sdp},label:this.label,metadata:this.metadata,serialization:'json',reliable:true,browser:'Chrome'}))throw Error('Room signaling disconnected');this.flushLocal();
+  }catch(e){this.fail('offer',e)}
+ }
+ async answer(sdp){
+  try{
+   const pc=this.peerConnection;await this.setRemote(sdp);if(this.closed)return;
+   await pc.setLocalDescription(await pc.createAnswer());await this.waitForGathering();if(this.closed)return;
+   const d=pc.localDescription;if(!this.signal('ANSWER',{sdp:{type:d.type,sdp:d.sdp},browser:'Chrome'}))throw Error('Room signaling disconnected');this.flushLocal();
+  }catch(e){this.fail('answer',e)}
+ }
+ async setRemote(sdp){
+  if(!sdp||typeof sdp.sdp!=='string'||sdp.sdp.length>150000||!['offer','answer'].includes(sdp.type))throw Error('Invalid remote offer');
+  await this.peerConnection.setRemoteDescription(sdp);if(this.closed)return;
+  for(const line of sdp.sdp.split(/\r?\n/)){
+   if(!line.startsWith('a=candidate:'))continue;const candidate=line.slice(2);
+   if(this.remoteSeen.has(candidate))continue;this.remoteSeen.add(candidate);this.remoteCount++;
+   const kind=candidate.match(/\btyp (\S+)/)?.[1]||'unknown';this.remoteKinds[kind]=(this.remoteKinds[kind]||0)+1;
+  }
+  this.remoteReady=true;
+  // Candidate messages may arrive while setRemoteDescription is pending.
+  const queued=this.remoteCandidates.splice(0);for(const candidate of queued)await this.addRemote(candidate);
+ }
+ receiveAnswer(sdp){
+  if(this.remoteReady||this.remoteSetting||this.closed)return;this.remoteSetting=true;
+  this.setRemote(sdp).catch(e=>this.fail('remote-answer',e));
+ }
+ receiveCandidate(candidate){
+  if(this.closed||!candidate||typeof candidate.candidate!=='string'||candidate.candidate.length>3000)return;
+  if(!this.remoteReady){if(this.remoteCandidates.length<128)this.remoteCandidates.push(candidate);return}
+  this.remoteChain=this.remoteChain.then(()=>this.addRemote(candidate)).catch(()=>{});
+ }
+ async addRemote(candidate){
+  if(this.closed||this.remoteSeen.has(candidate.candidate))return;
+  this.remoteSeen.add(candidate.candidate);this.remoteCount++;const kind=candidate.candidate.match(/\btyp (\S+)/)?.[1]||'unknown';this.remoteKinds[kind]=(this.remoteKinds[kind]||0)+1;
+  // Do not tear down the channel due to an unusable candidate; other
+  // host / server-reflexive candidate pairs can still succeed.
+  try{await this.peerConnection.addIceCandidate(candidate)}catch(e){console.warn('LOWXXY skipped one unavailable ICE candidate',e?.name||e)}
+ }
+ iceChanged(){
+  if(this.closed)return;const pc=this.peerConnection,state=pc.iceConnectionState;
+  if(state==='connected'||state==='completed'){clearTimeout(this.disconnectTimer);this.disconnectTimer=null}
+  else if(state==='failed'){this.fail('ice-failed',Error('No direct Wi-Fi route opened'))}
+  else if(state==='disconnected'&&!this.disconnectTimer){
+   // Android networks can briefly disconnect when switching routes.
+   this.disconnectTimer=setTimeout(()=>{this.disconnectTimer=null;if(!this.closed&&pc.iceConnectionState==='disconnected')this.fail('ice-disconnected',Error('Wi-Fi route disconnected'))},7000);
+  }
+ }
+ fail(type,error){if(!this.closed)this.emit('error',{type,message:error?.message||String(error)})}
+ close(){
+  if(this.closed)return;this.closed=true;this.open=false;clearTimeout(this.disconnectTimer);this.node.forget(this);
+  if(this.dataChannel){this.dataChannel.onclose=null;try{this.dataChannel.close()}catch{}}
+  const pc=this.peerConnection;pc.oniceconnectionstatechange=null;pc.onconnectionstatechange=null;pc.onicecandidate=null;pc.ondatachannel=null;try{pc.close()}catch{}
+  this.emit('close');
+ }
+}
+class LowxxyLanPeer extends LowxxyEvents{
+ constructor(id,options){
+  super();this.id=typeof id==='string'?id:COOP_PROTOCOL+'-guest-'+lowxxyNetToken();this.options=typeof id==='string'?(options||{}):(id||{});
+  this.token=lowxxyNetToken();this.open=false;this.disconnected=false;this.destroyed=false;this.connections=new Map();this.early=new Map();this.heartbeat=null;
+  this.connectSocket();
+ }
+ connectSocket(){
+  if(this.destroyed)return;this.disconnected=false;
+  const url='wss://0.peerjs.com/peerjs?key=peerjs&id='+encodeURIComponent(this.id)+'&token='+encodeURIComponent(this.token)+'&version=1.5.5';
+  const ws=new WebSocket(url);this.socket=ws;
+  const current=()=>!this.destroyed&&this.socket===ws;
+  ws.onopen=()=>{if(!current())return;clearInterval(this.heartbeat);this.heartbeat=setInterval(()=>{if(ws.readyState===1)this.send({type:'HEARTBEAT'})},5000)};
+  ws.onmessage=e=>{if(!current())return;try{this.handle(JSON.parse(e.data))}catch(err){console.warn('LOWXXY invalid signaling message',err)}};
+  ws.onerror=()=>{if(current())this.emit('error',{type:'socket-error'})};
+  ws.onclose=()=>{if(!current())return;clearInterval(this.heartbeat);this.open=false;this.disconnected=true;this.emit('disconnected')};
+ }
+ send(message){if(this.socket?.readyState!==1)return false;try{this.socket.send(JSON.stringify(message));return true}catch{return false}}
+ key(peer,id){return peer+'|'+id}
+ connect(peer,options={}){
+  if(this.destroyed||!this.open)throw Error('Room service not ready');
+  const c=new LowxxyLanConnection(this,peer,options,null,false);this.connections.set(this.key(peer,c.connectionId),c);c.offer();return c
+ }
+ forget(c){this.connections.delete(this.key(c.peer,c.connectionId))}
+ handle(m){
+  if(!m||typeof m.type!=='string')return;
+  if(m.type==='OPEN'){this.open=true;this.disconnected=false;this.emit('open',this.id);return}
+  if(m.type==='HEARTBEAT')return;
+  if(m.type==='ID-TAKEN'){this.emit('error',{type:'unavailable-id'});return}
+  if(m.type==='INVALID-KEY'||m.type==='ERROR'){this.emit('error',{type:'server-error',message:m.payload?.msg});return}
+  if(m.type==='EXPIRE'){this.emit('error',{type:'peer-unavailable'});return}
+  if(m.type==='LEAVE'){for(const c of [...this.connections.values()])if(c.peer===m.src&&!c.open)c.close();return}
+  const p=m.payload,peer=m.src;
+  if(typeof peer!=='string'||!p||typeof p.connectionId!=='string'||p.connectionId.length>150||p.type!=='data')return;
+  const key=this.key(peer,p.connectionId);let c=this.connections.get(key);
+  if(m.type==='OFFER'){
+   if(c||p.metadata?.protocol!==COOP_PROTOCOL)return;
+   if(this.connections.size>=3)return;
+   try{c=new LowxxyLanConnection(this,peer,p,p.connectionId,true)}catch(e){this.emit('error',{type:'webrtc',message:e.message});return}
+   this.connections.set(key,c);this.emit('connection',c);if(c.closed)return;
+   const queued=this.early.get(key)||[];this.early.delete(key);
+   for(const candidate of queued)c.receiveCandidate(candidate);
+   c.answer(p.sdp);return
+  }
+  if(m.type==='CANDIDATE'){
+   if(c)c.receiveCandidate(p.candidate);
+   else if(this.early.size<12||this.early.has(key)){
+    const list=this.early.get(key)||[];if(list.length<64)list.push(p.candidate);this.early.set(key,list)
+   }
+  }else if(m.type==='ANSWER'&&c)c.receiveAnswer(p.sdp);
+ }
+ reconnect(){if(this.destroyed)return;const old=this.socket;this.socket=null;try{old?.close()}catch{}this.connectSocket()}
+ destroy(){if(this.destroyed)return;this.destroyed=true;this.open=false;clearInterval(this.heartbeat);for(const c of [...this.connections.values()])c.close();this.early.clear();try{this.socket?.close()}catch{}this.emit('close')}
+}
 function coopLoadPeer(){
+ if(typeof RTCPeerConnection==='function'&&typeof WebSocket==='function')return Promise.resolve(LowxxyLanPeer);
+ // Test environments can supply a compatible simulated peer.
  if(typeof globalThis.Peer==='function')return Promise.resolve(globalThis.Peer);
- if(coopNet.loader)return coopNet.loader;
- const urls=['https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js','https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js'];
- coopNet.loader=new Promise((resolve,reject)=>{
-  function next(){
-   if(!urls.length){reject(Error('Multiplayer connection service could not load. Try again.'));return}
-   const s=document.createElement('script');s.src=urls.shift();s.async=true;
-   let done=false;const finish=ok=>{if(done)return;done=true;clearTimeout(timer);if(ok&&typeof globalThis.Peer==='function')resolve(globalThis.Peer);else{s.remove();next()}};
-   const timer=setTimeout(()=>finish(false),10000);s.onload=()=>finish(true);s.onerror=()=>finish(false);document.head.appendChild(s);
-  }next();
- }).catch(e=>{coopNet.loader=null;throw e});
- return coopNet.loader;
+ return Promise.reject(Error('This browser does not support multiplayer. Open in Chrome or Safari.'));
 }
 function coopCode(){const a=new Uint32Array(1);crypto.getRandomValues(a);return String(100000+a[0]%900000)}
 function coopPeerID(code){return COOP_PROTOCOL+'-'+code}
@@ -1695,13 +1858,15 @@ function coopPeerID(code){return COOP_PROTOCOL+'-'+code}
 // Host candidates are used directly on the same Wi-Fi; STUN also allows
 // direct public routes when possible. PeerJS only brokers the room code.
 function coopIceOptions(){
- return {secure:true,debug:0,config:{iceServers:[{urls:'stun:stun.l.google.com:19302'}],iceTransportPolicy:'all',sdpSemantics:'unified-plan'}};
+ return {secure:true,debug:0,config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}],iceTransportPolicy:'all',sdpSemantics:'unified-plan',iceCandidatePoolSize:0}};
 }
 function coopGuestID(){return COOP_PROTOCOL+'-guest-'+Array.from(crypto.getRandomValues(new Uint8Array(12)),x=>x.toString(16).padStart(2,'0')).join('')}
-function coopJoinOptions(){return {reliable:true,serialization:'json',label:COOP_PROTOCOL,metadata:{protocol:COOP_PROTOCOL}}}
+function coopJoinOptions(){return {reliable:true,serialization:'json',label:COOP_PROTOCOL,metadata:{protocol:COOP_PROTOCOL,joinToken:coopNet.joinToken}}}
 function coopStopHandshake(){clearInterval(coopNet.handshakeTimer);coopNet.handshakeTimer=null}
 function coopIcePhase(c){
- const pc=c?.peerConnection;return pc?.iceConnectionState||pc?.connectionState||'connecting';
+ const pc=c?.peerConnection;const state=pc?.iceConnectionState||pc?.connectionState||'connecting';
+ const counts=Number.isInteger(c?.localCount)?' · routes '+c.localCount+'/'+c.remoteCount:'';
+ return state+counts;
 }
 function coopDial(node,attempt){
  if(attempt!==coopNet.attempt||coopNet.conn||node.destroyed)return;
@@ -1714,7 +1879,7 @@ function coopHandshakeFailed(message){
  const c=coopNet.conn,wasOpen=!!c?.open;coopNet.conn=null;coopNet.session=null;coopNet.partner=null;try{c?.close()}catch{}
  const n=coopNet.node;
  if(coop.role==='host'&&n&&!n.destroyed&&!n.disconnected){
-  coopNet.phase='waiting';coopMessage('Room '+coop.room+' · V244 · '+message+' Ready for your friend to rejoin.');return
+  coopNet.phase='waiting';coopMessage('Room '+coop.room+' · V245 · '+message+' Ready for your friend to rejoin.');return
  }
  if(coop.role==='guest'&&n&&!n.destroyed&&!n.disconnected&&(coopNet.joinTries||0)<2){
   coopNet.joinTries=(coopNet.joinTries||0)+1;coopNet.phase='retrying';
@@ -1729,7 +1894,7 @@ function coopHandshakeFailed(message){
    }else coopDial(n,a);
   },1000+600*coopNet.joinTries);return
  }
- coopFail(message+' Open V244 on both phones, use the same normal Wi-Fi (not guest Wi-Fi), and try a new code.');
+ coopFail(message+' Open V245 on both phones, use the same normal Wi-Fi (not guest Wi-Fi), and try a new code.');
 }
 function coopDispose(delay=0){
  ++coopNet.attempt;clearTimeout(coopNet.timeout);clearTimeout(coopNet.retryTimer);coopStopHandshake();clearInterval(coop.timer);coop.timer=null;
@@ -1827,7 +1992,7 @@ function coopAttach(c,role,attempt){
  }
  coopNet.timeout=setTimeout(()=>{
   if(current())coopHandshakeFailed(c.open?'The game handshake timed out.':'Wi-Fi connection did not open ('+coopIcePhase(c)+').');
- },recovering?20000:30000);
+ },recovering?25000:35000);
  // Retry control packets until BOTH browsers are ready. A single 'open'
  // event or early HELLO no longer decides whether a room starts.
  coopNet.handshakeTimer=setInterval(pump,500);
@@ -1880,9 +2045,9 @@ async function coopConnect(role){
  if(coop.busy||coop.room)return;
  if(typeof navigator!=='undefined'&&navigator.onLine===false){coopMessage('Connect to Wi-Fi with internet access first.');return}
  const input=W('#coop-code'),code=input.value.trim().replace(/[\s-]/g,'');
- if(role==='guest'&&!/^\d{6}$/.test(code)){coop.joinForm=true;W('#coop-inputs').hidden=false;input.focus();coopMessage('V244 · enter your friend’s six-digit room code, then tap Join Friend.');return}
+ if(role==='guest'&&!/^\d{6}$/.test(code)){coop.joinForm=true;W('#coop-inputs').hidden=false;input.focus();coopMessage('V245 · enter your friend’s six-digit room code, then tap Join Friend.');return}
  coop.joinForm=false;Object.assign(coop,{role,room:role==='host'?coopCode():code,serial:0,queue:[],peer:null,prevPeer:null,peerVersion:0,eventCursor:0,pending:null,busy:true,lastSeen:Date.now()});
- const attempt=++coopNet.attempt;coopNet.phase='loading';coopNet.localOnly=false;if(role==='guest')coopNet.peerId=coopGuestID();coopRoomUI();coopMessage('V244 · connecting to room service…');
+ const attempt=++coopNet.attempt;coopNet.phase='loading';coopNet.localOnly=false;coopNet.joinToken=lowxxyNetToken();if(role==='guest')coopNet.peerId=coopGuestID();coopRoomUI();coopMessage('V245 · connecting to room service…');
  try{
   const PeerClass=await coopLoadPeer();const iceOptions=coopIceOptions();if(attempt!==coopNet.attempt)return;coopNet.joinTries=0;
   let retries=0;
@@ -1897,18 +2062,21 @@ async function coopConnect(role){
    node.on('open',id=>{
     if(!valid())return;coopNet.peerId=id||node.id||coopNet.peerId;
     if(coop.active){clearTimeout(coopNet.timeout);coopNet.phase='recovering';coopScheduleRetry();return;}
-    if(role==='host'){clearTimeout(coopNet.timeout);coopNet.phase='waiting';coopMessage('Your room code: '+coop.room+' · V244 · Waiting for friend on Wi-Fi…');}
+    if(role==='host'){clearTimeout(coopNet.timeout);coopNet.phase='waiting';coopMessage('Your room code: '+coop.room+' · V245 · Waiting for friend on Wi-Fi…');}
     else{coopDial(node,attempt)}
    });
    node.on('connection',c=>{
-    if(!valid()||role!=='host'||coopNet.conn||(!['waiting','recovering'].includes(coopNet.phase))||(coop.active&&coopNet.partner&&c.peer!==coopNet.partner)||(c.metadata?.protocol&&c.metadata.protocol!==COOP_PROTOCOL)){try{c.close()}catch{}return}
+    if(!valid()||role!=='host'||(c.metadata?.protocol&&c.metadata.protocol!==COOP_PROTOCOL)){try{c.close()}catch{}return}
+    const prior=coopNet.conn,matchedRetry=prior&&!coop.active&&!prior.open&&typeof c.metadata?.joinToken==='string'&&c.metadata.joinToken===prior.metadata?.joinToken;
+    if(matchedRetry){coopNet.conn=null;coopNet.session=null;coopNet.partner=null;clearTimeout(coopNet.timeout);coopStopHandshake();try{prior.close()}catch{}coopNet.phase='waiting'}
+    if(coopNet.conn||(!['waiting','recovering'].includes(coopNet.phase))||(coop.active&&coopNet.partner&&c.peer!==coopNet.partner)){try{c.close()}catch{}return}
     coopAttach(c,role,attempt);
    });
    node.on('error',e=>{
     if(!valid())return;
     if(role==='host'&&e.type==='unavailable-id'&&retries++<4&&!coop.active){coopNet.node=null;node.destroy();coop.room=coopCode();create();return}
     if(coop.active&&coopNet.conn?.open&&['network','disconnected','server-error','socket-error','socket-closed'].includes(e.type))return;
-    if(e.type==='peer-unavailable'&&!coop.active){if(coopNet.phase!=='retrying')coopHandshakeFailed('Room not found. Check that both games say V244 and use the new room code.');return}if(e.type==='webrtc'&&!coop.active){coopHandshakeFailed('The networks could not establish a direct connection.');return}coopFail('Connection service failed ('+(e.type||'network')+'). Try again.');
+    if(e.type==='peer-unavailable'&&!coop.active){if(coopNet.phase!=='retrying')coopHandshakeFailed('Room not found. Check that both games say V245 and use the new room code.');return}if(e.type==='webrtc'&&!coop.active){coopHandshakeFailed('The networks could not establish a direct connection.');return}coopFail('Connection service failed ('+(e.type||'network')+'). Try again.');
    });
    node.on('disconnected',()=>{if(!valid()||coopNet.conn?.open)return;if(coop.active){coopRecover('Connection service disconnected.');return}try{node.reconnect();coopMessage('Reconnecting to room service…')}catch{coopFail('Connection service disconnected. Try again.')}});
    node.on('close',()=>{if(valid()){coopNet.node=null;coopFail('Connection closed.')}});
