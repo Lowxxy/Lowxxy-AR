@@ -1,15 +1,22 @@
-LOWXXY V248 — solid-color gameplay shirts
+LOWXXY V249 — Royal friend-throw challenge fix
 
 Replace playground.html in the existing LOWXXY AR GitHub repository.
-Wait for Pages to deploy, then reopen the game on both devices.
-The multiplayer menu should say V248.
+Wait for Pages to deploy, then reopen on both devices (V249).
 
-In scored gameplay, both players' carried shirts, dropped shirts,
-and the design station's shirt now render as solid colors, just like
-single-player. The selected print is retained in order data and remains
-visible in the order cards and design selection interface. Custom
-artwork in the playground remains visible. All multiplayer tutorial
-improvements from V247 and direct Wi-Fi connection logic are retained.
+Dragging and releasing your friend now completes A little royal
+sabotage when it is the active Royal Challenge, whether the host
+or the guest performs the throw. The target confirms the actual
+release to the host. A single successful toss awards the team
+once, including in the shared tutorial. Canceled drags do not
+award rewards. The practice lesson also progresses even when
+the player already knows how to toss their friend and skips
+opening the challenge card.
 
-Inline JavaScript syntax and simulated tutorial tests passed.
-Physical-device visual verification remains recommended.
+The direct Wi-Fi connection logic, throwing physics, color-only
+gameplay shirts, and other tutorial steps are unchanged.
+
+Simulated end-to-end interaction tests covered both multiplayer
+roles, ordinary gameplay and practice, cancellation, duplicate
+messages, stale rewards, and tutorial progression. Other network
+and tutorial regression tests passed. Physical phone testing is
+still needed.
