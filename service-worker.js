@@ -1,4 +1,4 @@
-/* LOWXXY AR Fast Start: small AR shell, immutable assets on demand,
+/* LOWXXY AR V255 welcome screen + Fast Start: small AR shell, immutable assets on demand,
    latest workshop only when requested. */
 const CACHE_NAME='lowxxy-ar-v340-fast-ar';
 const SCOPE=new URL(self.registration.scope);
