@@ -1,0 +1,15 @@
+name = "lowxxy-turn"
+main = "worker.mjs"
+compatibility_date = "2026-12-27"
+
+[vars]
+GAME_ORIGIN = "https://YOUR-GITHUB-USERNAME.github.io"
+TURN_KEY_ID = "REPLACE_WITH_YOUR_TURN_KEY_ID"
+
+[[ratelimits]]
+name = "ICE_RATE_LIMITER"
+namespace_id = "2431"
+
+[ratelimits.simple]
+limit = 8
+period = 60
