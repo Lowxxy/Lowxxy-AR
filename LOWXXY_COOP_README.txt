@@ -1,25 +1,25 @@
-LOWXXY V246 — local Wi-Fi connection update
+LOWXXY V247 — shared multiplayer tutorial update
 
-1. Extract this ZIP and replace playground.html in your existing
-   Lowxxy-AR GitHub repository. Leave all other files alone.
-2. Wait until GitHub Pages finishes deploying. Fully reopen the game
-   on both phones; the multiplayer menu must show V246.
-3. Connect both phones to the same normal Wi-Fi with internet access.
-   Select Host Multiplayer, then Join Friend using the six-digit code.
+Replace playground.html in the existing LOWXXY AR GitHub repository.
+Leave every other file unchanged. Wait for GitHub Pages to deploy,
+then reopen the game on both devices. Both multiplayer menus must
+show V247. The working V246 direct Wi-Fi connection implementation
+is unchanged; the room protocol's version identifier is updated
+to keep old and new tutorial versions from mixing.
 
-Both players now start with the exact same local-only WebRTC settings.
-If that route fails, both retry with direct STUN-assisted discovery,
-without changing the room code. No relay server, additional account,
-installation, or server address is needed. The existing public room
-signaling service remains necessary to exchange the connection details.
-Gameplay is peer-to-peer. The AR scanner and existing game mechanics
-are unchanged.
+The shared tutorial now uses the existing single-player gold glow
+to spotlight the order card, its correct paint and print controls,
+Speed I, the royal blank-shirt bundle, and royal challenge cards.
+The shirt exchange lesson says to get close, not meet at a fixed spot.
+Two extra interactive lessons use the real Royal Challenge mechanics:
+grab your friend, then zoom in and perform the splits on your own
+LOWXXY. Both players share the progression; practice rewards don't
+affect the real shift.
 
-Tests: both sides' LAN-first route settings, native signaling and
-candidate ordering, dual-sided fallback, handshake, reconnect, shared
-tutorial, and message fragmentation passed in simulation. Inline
-JavaScript syntax validated. Physical-phone testing remains necessary.
-Not every browser or Wi-Fi network permits direct WebRTC. If direct
-routes are blocked, a phone hotspot can help; relay service would be
-required to guarantee reachability on networks that block direct
-connections, and is not included.
+Replay it using Multiplayer tutorial in the pause menu.
+The single-player tutorial, AR scanner, and network connection
+mechanics remain unchanged.
+
+JavaScript syntax, simulated shared tutorial and UI target tests,
+and the V246 connection regression suite passed. Real-device
+visual and gesture testing is still recommended.
