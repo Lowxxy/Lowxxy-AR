@@ -4,7 +4,7 @@ const CACHE_NAME='lowxxy-ar-v340-fast-ar';
 const SCOPE=new URL(self.registration.scope);
 const local=path=>new URL(path,SCOPE).href;
 const CORE=[
- 'index.html','collection.html','selfie.html','preview.html','manifest.webmanifest',
+ 'index.html','collection.html','selfie.html','preview.html','legal.html','manifest.webmanifest',
  'assets/chainmail.webp','assets/popart.webp','assets/grounded-gains.webp','assets/hang.webp',
  'assets/lowxxy-wordmark.png?v=239','assets/back-button.png?v=240',
  'icons/lowxxy-logo-white.png','icons/lowxxy-character-192.png?v=278','icons/lowxxy-character-512.png?v=278'
@@ -16,7 +16,7 @@ const WARM=[
  'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35/+esm',
  'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task'
 ].map(local);
-const pageNames=new Set(['index.html','collection.html','selfie.html','preview.html','playground.html']);
+const pageNames=new Set(['index.html','collection.html','selfie.html','preview.html','playground.html','legal.html']);
 function pageName(url){
  if(url.origin!==SCOPE.origin||!url.pathname.startsWith(SCOPE.pathname))return null;
  const path=url.pathname.slice(SCOPE.pathname.length);
@@ -76,7 +76,7 @@ self.addEventListener('fetch',event=>{
  if(!page&&!staticAsset)return; // no shop/Instagram/PeerJS interception
  const key=page?local(name):manifest?local('manifest.webmanifest'):request;
  const cachePromise=caches.open(CACHE_NAME);
- if(name==='playground.html'&&page){
+ if((name==='playground.html'||name==='legal.html')&&page){
   event.respondWith((async()=>{
    const cache=await cachePromise;
    try{
@@ -84,7 +84,7 @@ self.addEventListener('fetch',event=>{
     const response=await fetch(request,{cache:'no-store'});
     if(response.ok){event.waitUntil(store(cache,key,response));return response}
     return await cache.match(key)||response;
-   }catch(e){return await cache.match(key)||new Response('The workshop is not cached yet. Connect to the internet and try again.',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}})}
+   }catch(e){return await cache.match(key)||new Response(name==='legal.html'?'Legal information is not cached yet. Connect to the internet and try again.':'The workshop is not cached yet. Connect to the internet and try again.',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}})}
   })());return
  }
  if(page){
