@@ -1,0 +1,15 @@
+LOWXXY — COPYRIGHT AND PROPRIETARY ASSET NOTICE
+
+Copyright © LOWXXY. All rights reserved.
+
+The original LOWXXY and King Hubris character artwork, 3D geometry,
+rigging, textures, and animations are proprietary LOWXXY assets.
+The game distribution contains runtime copies solely to enable
+ordinary use of the LOWXXY experience. No permission is granted to
+extract, copy, redistribute, sell, train on, republish, or reuse
+these proprietary assets in other projects, except as permitted by
+applicable law or with the copyright owner's written permission.
+
+This notice applies to LOWXXY proprietary content, not separately
+licensed third-party libraries or assets, whose licenses remain
+unchanged. Contact the LOWXXY rights holder for licensing requests.

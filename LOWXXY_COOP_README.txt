@@ -1,21 +1,13 @@
-LOWXXY V251 — shared lucky crowns and pocket watches
+LOWXXY V253 — Stage and legal links
+Based on V252.
 
-Replace playground.html in your existing GitHub repository. Reopen
-the game on both devices after Pages deploys; use V251 on both.
-
-Lucky crowns erase one missed customer for the entire team.
-Pocket watches slow customer countdowns for 30 seconds and enable
-the same vintage effect for both players. Both players see the
-same pickups and can tap to collect or drag them onto a character.
-Pickup ownership and rewards are host-authoritative.
-Co-op drops are scheduled earlier than single-player: first crown
-after 35–60 seconds if a customer has been missed; first watch
-after 55–80 seconds. Safe reachable floor positions are selected.
-Recurring drops remain rare, and only one of each is on the floor.
-
-The shared tutorial adds glowing interactive crown and watch
-lessons; practice effects do not carry over to the real shift.
-
-Simulated host/guest pickup, drag, reward and tutorial tests passed;
-original network transport, camera and assets are unchanged.
-Physical phone testing is still needed.
+Replace playground.html in your existing GitHub repository.
+Keep COPYRIGHT.txt in the repository root.
+The "LOWXXY ANIMATION" label and its small backing strip are removed.
+The pause menu now links to the standard Shopify Privacy Policy and
+Terms of Service pages in a new tab, with an ownership notice.
+Publish both policies in Shopify Settings > Policies and verify both
+links after publishing; the game update does not edit Shopify.
+V252 rewards, characters, plush catch, camera and co-op unchanged.
+Syntax and embedded asset integrity checks passed; phone rendering
+has not been tested.
