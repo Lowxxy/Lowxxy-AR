@@ -1,22 +1,21 @@
-LOWXXY V249 — Royal friend-throw challenge fix
+LOWXXY V250 — multiplayer phone camera update
 
 Replace playground.html in the existing LOWXXY AR GitHub repository.
-Wait for Pages to deploy, then reopen on both devices (V249).
+Wait for Pages to deploy, then reopen on both devices (V250).
 
-Dragging and releasing your friend now completes A little royal
-sabotage when it is the active Royal Challenge, whether the host
-or the guest performs the throw. The target confirms the actual
-release to the host. A single successful toss awards the team
-once, including in the shared tutorial. Canceled drags do not
-award rewards. The practice lesson also progresses even when
-the player already knows how to toss their friend and skips
-opening the challenge card.
+The phone multiplayer gameplay camera now frames the wider room
+more tightly, using the visible conveyor height and the stations'
+core footprints. The symmetrical framing keeps the same distance
+and centering when orbiting left or right; the station centers
+are kept within the screen. Zoom still follows the local LOWXXY.
+The slightly raised minimum effective pitch and continuous dark
+studio floor prevent exposing the edge of the floor at low angles.
+Some peripheral station edges may be cropped in narrow portrait
+view to avoid zooming too far out; the station centers stay usable.
 
-The direct Wi-Fi connection logic, throwing physics, color-only
-gameplay shirts, and other tutorial steps are unchanged.
-
-Simulated end-to-end interaction tests covered both multiplayer
-roles, ordinary gameplay and practice, cancellation, duplicate
-messages, stale rewards, and tutorial progression. Other network
-and tutorial regression tests passed. Physical phone testing is
-still needed.
+Single-player camera math, original physics bounds, network
+transport, tutorial and gameplay behavior remain unchanged.
+180 simulated camera configurations (portrait, landscape, desktop,
+various orbit angles, heights and zooms) passed. The original
+assets and script syntax were verified. Real phone visual testing
+is still needed.
