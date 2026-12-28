@@ -13,3 +13,13 @@ applicable law or with the copyright owner's written permission.
 This notice applies to LOWXXY proprietary content, not separately
 licensed third-party libraries or assets, whose licenses remain
 unchanged. Contact the LOWXXY rights holder for licensing requests.
+
+LOWXXY is an original apparel and digital entertainment project combining
+its garment artwork, characters, augmented reality, collections and
+interactive workshop experience. LOWXXY reserves all rights it lawfully
+holds in the specific protected creative materials and implementation.
+Public access to this repository or the app is not an additional license
+to reproduce, adapt, redistribute or commercialize protected LOWXXY
+materials. Applicable law, third-party licenses and hosting-platform
+terms remain unaffected. This notice does not claim exclusivity over
+the general idea of augmented-reality apparel or unprotected mechanics.
