@@ -1604,6 +1604,8 @@ const COOP_LESSONS=[
  {title:'Royal rearrangement',text:'King Hubris: Watch me swap the booth and easel. Orders are paused while they move. You can change jobs whenever you like!',hub:true},
  {title:'Royal challenge: your friend',text:'Open King Hubris’s glowing challenge menu. Read his challenge, return to the workshop, and grab your friend to earn the team reward!',hub:true},
  {title:'Royal challenge: your own LOWXXY',text:'Open the next glowing Royal Challenge. Zoom in on your own LOWXXY to grab his feet and do the splits. Either player can complete the challenge!',hub:true},
+ {title:'Second chance!',text:'Tap the glowing lucky crown to walk over and collect it, or drag it onto LOWXXY. It erases one missed customer for the whole team.'},
+ {title:'Time warp!',text:'Collect the glowing pocket watch! It slows customer countdowns for 30 seconds on both screens, just like single-player.'},
  {title:'Ready, pals!',text:'You completed the shared practice! Start the real shift together. Your practice cash and items will not count.'}
 ];
 const COOP_LESSON_ACTIONS=['tramp','orderPicked','challengeOpened'];
@@ -1635,7 +1637,7 @@ function coopLessonLeave(epoch,remember=true){
  if(!coopLesson.active){coopLesson.epoch=epoch;return}
  const saved=coopLesson.saved;coopLessonResetMotion();coopLessonClear();coopLesson.epoch=epoch;
  if(saved){work=saved.work;clock=saved.clock;Object.assign(coopPlay,saved.play,{dragIn:null,dragOut:null,friendThrow:null,boxOwner:null,boxVisual:null,trampPending:null,trampOwner:null,closeSince:0});Object.assign(coopTeam,saved.team,{pending:null,applying:false});work.pending=null;work.jump=null;work.boxDrag=null;work.boxFlight=null;work.boxReturn=null;work.coinDrag=null;work.coins=work.coins.filter(c=>c.kind!=='air');coopApplyLayout();resetPracticePose();coopCartTick();}
- if(remember)rememberCoopGuide();renderHUD(true);requestAnimationFrame(hudInsets);announce('Practice complete. Your real team shift is ready!');
+ if(remember)rememberCoopGuide();syncSlowTimeVisual();renderHUD(true);requestAnimationFrame(hudInsets);announce('Practice complete. Your real team shift is ready!');
 }
 function coopLessonSet(step){
  if(!coopLesson.active||coopGuest())return;
@@ -1650,6 +1652,12 @@ function coopLessonSet(step){
  if(step===8){work.cash=Math.max(100,work.cash);work.beltLevel=0;b.level=0}
  if(step===9){work.cash=Math.max(work.cash,40);work.shirtCooldown=0}
  if(step===10)work.elapsed=COOP_CART_WAIT-1;
+ if(step===13||step===14){
+  cancelPropGrabs();work.coins=work.coins.filter(c=>c.kind==='air');
+  if(step===13)work.missed=1;
+  const spot=coopPickupSpot(true)||[root[0]<0?-1.25:1.25,.12,1.92];
+  spawnCoin(spot,step===13?'crown':'clock',100000);
+ }
  // The tutorial offers deterministic challenges, using the actual game
  // challenge and reward logic, without the real shift's time limit.
  work.questActive=false;work.questReadyAt=1e6;work.questOfferUntil=0;work.questMotion=null;
@@ -1693,6 +1701,9 @@ function coopLessonTick(){
  if(step===10)done=work.elapsed>=COOP_CART_CYCLE;
  if(step===11)done=(work.questDone||0)>b.quests;
  if(step===12)done=!!m.challengeOpened&&(work.questDone||0)>b.quests;
+ if(step===13)done=!!m.crowncoin&&work.missed===0;
+ if(step===14){done=!!m.clockcoin;if(done&&work.slowTime>SLOW_DURATION-1.0)done=false;}
+ if((step===13||step===14)&&!done&&!m[step===13?'crowncoin':'clockcoin']&&!work.coins.some(c=>c.kind===(step===13?'crown':'clock'))){const spot=coopPickupSpot(true)||[root[0]<0?-1.25:1.25,.12,1.92];spawnCoin(spot,step===13?'crown':'clock',100000);}
  if(done)coopLessonSet(step+1);
 }
 function coopLessonCoach(){
@@ -1749,7 +1760,7 @@ function coopRoomUI(){
  if(active&&coopNet.phase==='playing')coopMessage('Room '+coop.room+' · '+(coop.role==='host'?'White crown':'Gold crown')+(coop.inLobby?' · Playground':''));
 }
 // Public PeerJS signaling, direct WebRTC data channel. No local server needed.
-const COOP_PROTOCOL='lowxxy-coop-v250';
+const COOP_PROTOCOL='lowxxy-coop-v251';
 const COOP_SYNC_MS=60;
 const coopNet={attempt:0,node:null,conn:null,phase:'idle',timeout:null,loader:null,retryTimer:null,create:null,peerId:null,partner:null,session:null,failures:0,wireSerial:0,wireIn:null,sceneSerial:0,sceneOut:null,sceneIn:null,sceneKey:null,sceneAt:0};
 // Native WebRTC data channel using the existing PeerServer cloud rendezvous.
@@ -1980,7 +1991,7 @@ function coopHandshakeFailed(message){
    else coopDial(n,a);
   },1000+600*coopNet.joinTries);return
  }
- coopFail(message+' Both phones need V250 and the same non-guest Wi-Fi. A phone hotspot is another option if your router isolates devices.');
+ coopFail(message+' Both phones need V251 and the same non-guest Wi-Fi. A phone hotspot is another option if your router isolates devices.');
 }
 function coopDispose(delay=0){
  ++coopNet.attempt;clearTimeout(coopNet.timeout);clearTimeout(coopNet.retryTimer);coopStopHandshake();clearInterval(coop.timer);coop.timer=null;
@@ -2136,9 +2147,9 @@ async function coopConnect(role){
  if(coop.busy||coop.room)return;
  if(typeof navigator!=='undefined'&&navigator.onLine===false){coopMessage('Connect to Wi-Fi with internet access first.');return}
  const input=W('#coop-code'),code=input.value.trim().replace(/[\s-]/g,'');
- if(role==='guest'&&!/^\d{6}$/.test(code)){coop.joinForm=true;W('#coop-inputs').hidden=false;input.focus();coopMessage('V250 · enter your friend’s six-digit room code, then tap Join Friend.');return}
+ if(role==='guest'&&!/^\d{6}$/.test(code)){coop.joinForm=true;W('#coop-inputs').hidden=false;input.focus();coopMessage('V251 · enter your friend’s six-digit room code, then tap Join Friend.');return}
  coop.joinForm=false;Object.assign(coop,{role,room:role==='host'?coopCode():code,serial:0,queue:[],peer:null,prevPeer:null,peerVersion:0,eventCursor:0,pending:null,busy:true,lastSeen:Date.now()});
- const attempt=++coopNet.attempt;coopNet.phase='loading';coopNet.profile='lan';coopNet.joinToken=lowxxyNetToken();if(role==='guest')coopNet.peerId=coopGuestID();coopRoomUI();coopMessage('V250 · connecting…');
+ const attempt=++coopNet.attempt;coopNet.phase='loading';coopNet.profile='lan';coopNet.joinToken=lowxxyNetToken();if(role==='guest')coopNet.peerId=coopGuestID();coopRoomUI();coopMessage('V251 · connecting…');
  try{
   const PeerClass=await coopLoadPeer();const iceOptions=coopIceOptions();if(attempt!==coopNet.attempt)return;coopNet.joinTries=0;
   let retries=0;
@@ -2153,7 +2164,7 @@ async function coopConnect(role){
    node.on('open',id=>{
     if(!valid())return;coopNet.peerId=id||node.id||coopNet.peerId;
     if(coop.active){clearTimeout(coopNet.timeout);coopNet.phase='recovering';coopScheduleRetry();return;}
-    if(role==='host'){clearTimeout(coopNet.timeout);coopNet.phase='waiting';coopMessage('Your room code: '+coop.room+' · V250 · Waiting for friend on Wi-Fi…');}
+    if(role==='host'){clearTimeout(coopNet.timeout);coopNet.phase='waiting';coopMessage('Your room code: '+coop.room+' · V251 · Waiting for friend on Wi-Fi…');}
     else{coopDial(node,attempt)}
    });
    node.on('connection',c=>{
@@ -2167,7 +2178,7 @@ async function coopConnect(role){
     if(!valid())return;
     if(role==='host'&&e.type==='unavailable-id'&&retries++<4&&!coop.active){coopNet.node=null;node.destroy();coop.room=coopCode();create();return}
     if(coop.active&&coopNet.conn?.open&&['network','disconnected','server-error','socket-error','socket-closed'].includes(e.type))return;
-    if(e.type==='peer-unavailable'&&!coop.active){if(coopNet.phase!=='retrying')coopHandshakeFailed('Room not found. Check that both games say V250 and use the new room code.');return}if(e.type==='webrtc'&&!coop.active){coopHandshakeFailed('The networks could not establish a direct connection.');return}coopFail('Connection service failed ('+(e.type||'network')+'). Try again.');
+    if(e.type==='peer-unavailable'&&!coop.active){if(coopNet.phase!=='retrying')coopHandshakeFailed('Room not found. Check that both games say V251 and use the new room code.');return}if(e.type==='webrtc'&&!coop.active){coopHandshakeFailed('The networks could not establish a direct connection.');return}coopFail('Connection service failed ('+(e.type||'network')+'). Try again.');
    });
    node.on('disconnected',()=>{if(!valid()||coopNet.conn?.open)return;if(coop.active){coopRecover('Connection service disconnected.');return}try{node.reconnect();coopMessage('Reconnecting…')}catch{coopFail('Connection service disconnected. Try again.')}});
    node.on('close',()=>{if(valid()){coopNet.node=null;coopFail('Connection closed.')}});
@@ -2347,8 +2358,8 @@ function coopPropFlightApply(f){
 }
 
 // Shared shift ledger. Only the host mutates currency, stock and offer state.
-const coopTeam={pending:null,applying:false,guestReserved:null,lastQuest:null};
-function coopTeamReset(){Object.assign(coopTeam,{pending:null,applying:false,guestReserved:null,lastQuest:null})}
+const coopTeam={pending:null,applying:false,guestReserved:null,lastQuest:null,remoteCoin:null};
+function coopTeamReset(){if(coopTeam.remoteCoin){const c=work.coins?.find(c=>c.id===coopTeam.remoteCoin.id);if(c)c.held=false;}Object.assign(coopTeam,{pending:null,applying:false,guestReserved:null,lastQuest:null,remoteCoin:null})}
 function coopUpgradeVersion(id){return id==='speed'?work.beltLevel:id==='box'?work.boxLevel:id==='double'?Number(work.doubleShirts):id==='boost'?Math.ceil(work.beltBoost):null}
 function coopTeamRequest(action,data={}){
  if(!coopShift()||!coopGuest()||coopTeam.pending)return false;
@@ -2378,15 +2389,39 @@ function coopTeamResult(e){
  else {announce('Team purchase complete!');if(work.panel===BELT_PANEL)showBeltShop();else if(work.panel==='King Hubris')showFrog();}
  renderHUD(true);
 }
-function coopTeamCoin(id){
- const c=work.coins.find(c=>c.id===id&&c.kind!=='air');if(!c)return;
- if(!coop.peer||Math.hypot(c.pos[0]-coop.peer.root[0],c.pos[2]-coop.peer.root[2])>1.2)return;
- collectCoin(c);
+function coopGuestCoinHold(){const g=work.coinDrag;return coopGuest()&&g?{id:g.item.id,p:g.item.pos.slice()}:null}
+function coopCoinPosition(p){return coopVec(p)?[clamp(p[0],-3.1,3.1),clamp(p[1],.12,2.4),clamp(p[2],-3.3,2.7)]:null}
+function coopTeamCoinGrab(e){
+ const c=work.coins.find(c=>c.id===e.coin&&c.kind!=='air');
+ if(!c||c.held||coopTeam.remoteCoin){coopEmit('team-coin-denied',{coin:e.coin});return;}
+ c.held=true;c.v=null;c.previous=null;coopTeam.remoteCoin={id:c.id,at:performance.now()};
+}
+function coopTeamCoinHold(s){
+ const r=coopTeam.remoteCoin;if(!r||s?.id!==r.id)return;
+ const c=work.coins.find(c=>c.id===r.id),p=coopCoinPosition(s.p);
+ if(c&&p){c.pos=p;c.held=true;c.v=null;r.at=performance.now();}
+}
+function coopTeamCoinRelease(e){
+ const r=coopTeam.remoteCoin;if(!r||r.id!==e.coin)return;coopTeam.remoteCoin=null;
+ const c=work.coins.find(c=>c.id===r.id);if(!c)return;
+ const p=coopCoinPosition(e.p);if(p)c.pos=p;c.held=false;c.previous=null;
+ if(coopVec(e.v)){const speed=len(e.v);c.v=speed>10?mul(e.v,10/speed):e.v.slice();c.until=Math.max(c.until,clock+8);}
+}
+function coopTeamCoin(e){
+ const c=work.coins.find(c=>c.id===e.coin&&c.kind!=='air');if(!c||!coop.peer)return;
+ const drag=coopTeam.remoteCoin?.id===c.id,p=drag?coopCoinPosition(e.p)||c.pos:c.pos;
+ if(Math.hypot(p[0]-coop.peer.root[0],p[2]-coop.peer.root[2])>1.2)return;
+ if(collectCoin(c)&&drag)coopTeam.remoteCoin=null;
+}
+function coopTeamCoinTick(){
+ const r=coopTeam.remoteCoin;if(!r)return;
+ const c=work.coins.find(c=>c.id===r.id);
+ if(!c||performance.now()-r.at>1800){coopTeam.remoteCoin=null;if(c){c.held=false;c.v=V();}}
 }
 function coopTeamState(){
  const keys=['cash','stock','robbed','robCooldown','dealIndex','dealOfferUntil','shirtBuys','shirtCooldown','questIndex','questActive','questDone','questReadyAt','questOfferUntil','slowTime','beltLevel','boxLevel','beltProduced','beltRest','beltBoost','doubleShirts','box'];
  const result=Object.fromEntries(keys.map(k=>[k,work[k]]));
- result.coins=(work.coins||[]).filter(c=>c.kind!=='air').map(c=>({...c,born:Math.max(0,clock-c.born),until:Math.max(0,c.until-clock),held:false}));
+ result.coins=(work.coins||[]).filter(c=>c.kind!=='air').map(c=>({...c,born:Math.max(0,clock-c.born),until:Math.max(0,c.until-clock),held:!!c.held}));
  result.burst=(work.boxBurst||[]).map(o=>({...o,born:Math.max(0,clock-o.born)}));result.tomatoes=coopPlay.tomatoes.map(a=>({...a,at:undefined,age:clock-a.at}));
  return result;
 }
@@ -2394,7 +2429,11 @@ function coopTeamApply(t){
  if(!t||!coopGuest())return;
  const old=[work.questIndex,work.questActive,work.dealIndex,work.dealOfferUntil,work.shirtBuys,work.robCooldown>0,work.beltLevel,work.boxLevel,work.doubleShirts].join('|');
  for(const k of ['cash','stock','robbed','robCooldown','dealIndex','dealOfferUntil','shirtBuys','shirtCooldown','questIndex','questActive','questDone','questReadyAt','questOfferUntil','slowTime','beltLevel','boxLevel','beltProduced','beltRest','beltBoost','doubleShirts','box'])if(typeof t[k]==='boolean'||Number.isFinite(t[k]))work[k]=t[k];
- if(Array.isArray(t.coins))work.coins=work.coins.filter(c=>c.kind==='air').concat(t.coins.filter(c=>coopVec(c.pos)&&Number.isFinite(c.id)&&!coop.queue.some(e=>e.type==='team-coin'&&e.coin===c.id)).map(c=>{const old=work.coins.find(x=>x.id===c.id),hold=!!old&&work.coinDrag?.item===old,pos=hold?old.pos:c.pos;return Object.assign(old||{},c,{pos,held:!!hold,born:clock-c.born,until:clock+c.until})}));
+ if(Array.isArray(t.coins)){
+  const drag=work.coinDrag;if(drag&&!t.coins.some(c=>c.id===drag.item.id)){work.coinDrag=null;releasePointer(drag.id);}
+  work.coins=work.coins.filter(c=>c.kind==='air').concat(t.coins.filter(c=>coopVec(c.pos)&&Number.isFinite(c.id)&&!coop.queue.some(e=>e.type==='team-coin'&&e.coin===c.id)).map(c=>{const old=work.coins.find(x=>x.id===c.id),hold=!!old&&work.coinDrag?.item===old,pos=hold?old.pos:c.pos;return Object.assign(old||{},c,{pos,held:!!hold||!!c.held,born:clock-c.born,until:clock+c.until})}));
+ }
+ syncSlowTimeVisual();
  if(Array.isArray(t.burst))work.boxBurst=t.burst.map(o=>({...o,born:clock-o.born}));if(Array.isArray(t.tomatoes))coopPlay.tomatoes=t.tomatoes.filter(a=>coopVec(a.p)&&coopVec(a.from)&&!coop.queue.some(e=>e.type==='tomato-hit'&&coopVec(e.p)&&Math.hypot(e.p[0]-a.p[0],e.p[2]-a.p[2])<.1)).map(a=>({...a,at:clock-a.age}));
  const next=[work.questIndex,work.questActive,work.dealIndex,work.dealOfferUntil,work.shirtBuys,work.robCooldown>0,work.beltLevel,work.boxLevel,work.doubleShirts].join('|');
  if(old!==next){if(work.panel==='King Hubris')showFrog();if(work.panel===BELT_PANEL)showBeltShop()}
@@ -2554,7 +2593,7 @@ function coopBeginShift(fromHost=false,round=null,forceTutorial=false){
  cancelPropGrabs();clearGrips();coop.prevPeer=null;
  if(coop.peer?.stage!=='shift'&&coop.peer)coop.peer={...coop.peer,insideBox:false,outside:false,portalPlane:null,portalScale:1};
  coop.inLobby=false;coop.starting=true;coopApplyLayout();
- restartRun(true);work.cash=48;work.stock=6;work.questIndex=quests.length-1;coop.starting=false;renderHUD(true);size();
+ restartRun(true);work.nextCrownAt=clock+35+Math.random()*25;work.nextClockAt=clock+55+Math.random()*25;work.cash=48;work.stock=6;work.questIndex=quests.length-1;coop.starting=false;renderHUD(true);size();
  W('#coop-room-indicator').hidden=true;coopCartTick();coopRoomUI();
  announce('Co-op shift started! Get close to exchange shirts.');if(!fromHost&&(forceTutorial||!coopGuideSeen()||!coop.peer?.guideSeen))coopLessonStart();if(!fromHost)coopPoll();return true;
 }
@@ -2591,7 +2630,7 @@ function coopSnapshot(){
  if(!coop.active||!current)return null;
  updateSkin(current);
  const p=work.prepared,carry=scoredCarryActive()?preparedShirtPose():null;
- return {stage:coop.inLobby?'lobby':'shift',round:coop.round||0,result:!coopGuest()?coop.result:null,guideSeen:coopGuideSeen(),lesson:coopLessonWire(),busy:!!(coop.pending||coopTeam.pending),dropped:!coop.inLobby&&work.dropped?{...work.dropped,pose:scoredDropPose(work.dropped)}:null,root:root.slice(),outside:worldCameraActive&&!workEnabled,portalPlane:coopPortalPlane(),portalScale:coopPortalScale(),crown:coopCrownState(),insideBox:coop.inLobby&&!!lobby.insideBox,wearable:coop.inLobby?coopWearableState():null,airRewards:coopShift()?work.coins.filter(c=>c.kind==='air').map(c=>({p:coinPlace(c),id:c.id})):[],hubris:!coopGuest()?coopHubrisState():null,lobbyDrag:null,lobbyProps:coop.inLobby?coopWorldPropsState():null,lobbyShirts:coop.inLobby?coopLobbyShirtState():null,lobbyMachine:coop.inLobby&&!coopGuest()?coopLobbyMachineState():null,lobbyArt:coop.inLobby&&artHasInk?(dialogOpen==='shirt-art'?coopArt.latest:coopLocalArtKey(currentShirtTexture())):null,lobbyEditing:coop.inLobby&&dialogOpen==='shirt-art',designPreview:!coop.inLobby&&work.panel==='Design a shirt'?{color:work.selectedColor,print:work.selectedPrint}:null,passReady:!work.prepared&&!work.dropped&&!coop.pending&&!work.panel&&!dialogOpen&&!painting&&!grab&&!work.ended,hitPoints:['Head','Hips','Spine','LeftHand','RightHand','LeftLeg','RightLeg'].map(n=>current.v[n]).filter(coopVec),trampUsing:coopPlay.trampOwner===coop.role&&coopTrampIntent(),head:current.v.Head.slice(),friendDrag:coopDragState(),boxHold:coopBoxGuestHold(),r:Array.from(realBones,x=>+x.toFixed(4)),d:Array.from(dualBones,x=>+x.toFixed(4)),prepared:p?{...p}:null,carry:carry?{p:carry.p,q:carry.q,size:carry.size,color:p.color,print:p.print}:null,cash:work.cash,stock:work.stock,ended:work.ended,served:work.served,missed:work.missed,
+ return {stage:coop.inLobby?'lobby':'shift',round:coop.round||0,result:!coopGuest()?coop.result:null,guideSeen:coopGuideSeen(),lesson:coopLessonWire(),busy:!!(coop.pending||coopTeam.pending),dropped:!coop.inLobby&&work.dropped?{...work.dropped,pose:scoredDropPose(work.dropped)}:null,root:root.slice(),outside:worldCameraActive&&!workEnabled,portalPlane:coopPortalPlane(),portalScale:coopPortalScale(),crown:coopCrownState(),insideBox:coop.inLobby&&!!lobby.insideBox,wearable:coop.inLobby?coopWearableState():null,airRewards:coopShift()?work.coins.filter(c=>c.kind==='air').map(c=>({p:coinPlace(c),id:c.id})):[],hubris:!coopGuest()?coopHubrisState():null,lobbyDrag:null,lobbyProps:coop.inLobby?coopWorldPropsState():null,lobbyShirts:coop.inLobby?coopLobbyShirtState():null,lobbyMachine:coop.inLobby&&!coopGuest()?coopLobbyMachineState():null,lobbyArt:coop.inLobby&&artHasInk?(dialogOpen==='shirt-art'?coopArt.latest:coopLocalArtKey(currentShirtTexture())):null,lobbyEditing:coop.inLobby&&dialogOpen==='shirt-art',designPreview:!coop.inLobby&&work.panel==='Design a shirt'?{color:work.selectedColor,print:work.selectedPrint}:null,passReady:!work.prepared&&!work.dropped&&!coop.pending&&!work.panel&&!dialogOpen&&!painting&&!grab&&!work.ended,hitPoints:['Head','Hips','Spine','LeftHand','RightHand','LeftLeg','RightLeg'].map(n=>current.v[n]).filter(coopVec),trampUsing:coopPlay.trampOwner===coop.role&&coopTrampIntent(),head:current.v.Head.slice(),friendDrag:coopDragState(),coinHold:coopGuestCoinHold(),boxHold:coopBoxGuestHold(),r:Array.from(realBones,x=>+x.toFixed(4)),d:Array.from(dualBones,x=>+x.toFixed(4)),prepared:p?{...p}:null,carry:carry?{p:carry.p,q:carry.q,size:carry.size,color:p.color,print:p.print}:null,cash:work.cash,stock:work.stock,ended:work.ended,served:work.served,missed:work.missed,
   ...(coop.role==='host'?{orders:work.orders.map(o=>({...o,remaining:Math.max(0,o.deadline-clock),age:Math.max(0,clock-(o.begin??clock))})),machine:{team:coopTeamState(),box:work.box,boxView:coopBoxNetworkState(),cartElapsed:work.elapsed,trampOwner:coopPlay.trampOwner,beltItems:coopBeltCanMove()?work.beltItems.map(o=>({...o,fall:o.fall==null?null:Math.max(0,clock-o.fall)})):[],beltMoving:coopBeltCanMove(),beltPaused:!!(dialogOpen||painting||hidden),beltLevel:work.beltLevel,boxLevel:work.boxLevel,beltProduced:work.beltProduced,beltRest:work.beltRest,beltBoost:work.beltBoost,doubleShirts:work.doubleShirts}}:{})};
 }
 function coopBacklog(){const c=coopNet.conn;return Math.max(Number(c?.dataChannel?.bufferedAmount)||0,Number(c?._dc?.bufferedAmount)||0,(Number(c?.bufferSize)||0)*16000)}
@@ -2635,7 +2674,7 @@ function coopSync(data){
   if((s.round||0)===(coop.round||0)&&(s.stage===(coop.inLobby?'lobby':'shift')||(coopGuest()&&coop.inLobby&&s.stage==='shift'))&&(!coopShift()||!s.lesson||s.lesson.epoch===coopLesson.epoch)){const now=performance.now(),gap=now-(coop.poseAt||now-COOP_SYNC_MS),same=coop.peer?.stage===s.stage;coop.poseFrom=same?coopPoseFrom(coop.poseFrom||coop.prevPeer,coop.peer,clamp(gap/(coop.poseSpan||COOP_SYNC_MS),0,1)):s;coop.poseSpan=clamp(gap,COOP_SYNC_MS*.8,145);coop.peerAt=now;coop.prevPeer=coop.peer;coop.peer=s;coop.poseAt=now;}
 
   // Ignore an in-flight playground snapshot once the host has begun the shift.
-  if(coopShift()&&s.stage==='shift'&&(s.round||0)===(coop.round||0)&&(!s.lesson||s.lesson.epoch===coopLesson.epoch)){if(coopGuest())coopApplyShared(s);else coopBoxRemoteMove(s.boxHold)}
+  if(coopShift()&&s.stage==='shift'&&(s.round||0)===(coop.round||0)&&(!s.lesson||s.lesson.epoch===coopLesson.epoch)){if(coopGuest())coopApplyShared(s);else {coopBoxRemoteMove(s.boxHold);coopTeamCoinHold(s.coinHold)}}
   if(coop.inLobby&&s.stage==='lobby'&&(s.round||0)===(coop.round||0)){coopWorldPropsApply(s.lobbyProps);if(coopGuest()){coopLobbyMachineApply(s.lobbyMachine);}}
   if((s.round||0)===(coop.round||0)&&s.stage===(coop.inLobby?'lobby':'shift')&&(!coopShift()||!s.lesson||s.lesson.epoch===coopLesson.epoch)){coopRemoteHold(s.friendDrag);if(coopGuest())coopHubrisApply(s.hubris);}
  }
@@ -2677,7 +2716,11 @@ function coopReceive(e){
  if(e.type==='team-result'){if(coopShift()&&coopGuest())coopTeamResult(e);return}
  if(e.type==='team-bounce'){if(coopShift()&&!coopGuest()&&(coopPlay.trampOwner==='guest'||coop.peer?.trampUsing))workStock(1);return}
  if(e.type==='team-quest'){if(coopShift()&&!coopGuest()&&e.quest!=='friend-drag'&&e.offer===work.questOfferUntil)questEvent(e.quest);return}
- if(e.type==='team-coin'){if(coopShift()&&!coopGuest())coopTeamCoin(e.coin);return}
+ if(e.type==='team-coin'){if(coopShift()&&!coopGuest())coopTeamCoin(e);return}
+ if(e.type==='team-coin-notice'){if(coopGuest()&&['crown','clock'].includes(e.kind))announce(e.collected?(e.kind==='crown'?'Crown! One missed customer forgiven.':'Time out! Customers wait longer.'):(e.kind==='crown'?'A rare lucky crown dropped!':'A rare pocket watch dropped!'));return}
+ if(e.type==='team-coin-grab'){if(coopShift()&&!coopGuest())coopTeamCoinGrab(e);return}
+ if(e.type==='team-coin-release'){if(coopShift()&&!coopGuest())coopTeamCoinRelease(e);return}
+ if(e.type==='team-coin-denied'){if(coopGuest()&&work.coinDrag?.item.id===e.coin){const g=work.coinDrag;work.coinDrag=null;g.item.held=false;releasePointer(g.id);}return}
  if(e.type==='lobby-hubris-hit'){if(coop.inLobby&&!coopGuest())hitPlaygroundHubris();return}
  if(e.type==='lobby-scenery-hit'){if(coop.inLobby&&!coopGuest())coopSceneHitFromGuest(e);return}
  if(e.type==='lobby-curtain'){if(coop.inLobby&&!coopGuest()&&(e.to===0||e.to===1))setStudioCurtain(e.to);return}
@@ -6410,7 +6453,7 @@ function tickSlowTime(){
  const slowed=Math.min(DT,work.slowTime),extra=slowed*(1-SLOW_RATE);
  // Only customer countdowns and new-customer spacing change. The global
  // clock, LOWXXY, the conveyor, trampoline, cooldowns and difficulty do not.
- if(!practice){for(const o of work.orders)o.deadline+=extra;work.nextOrderAt+=extra}
+ if(!practice&&!coopGuest()){for(const o of work.orders)o.deadline+=extra;work.nextOrderAt+=extra}
  work.slowTime=Math.max(0,work.slowTime-slowed);syncSlowTimeVisual();
 }
 function freshRun(best=0){return {ended:false,finalCash:null,bestCash:best,cash:24,stock:3,box:0,served:0,missed:0,robbed:0,robCooldown:0,belt:true,beltTime:0,beltItems:[],beltProduced:0,beltRest:0,beltLevel:0,boxLevel:0,doubleShirts:false,beltBoost:0,elapsed:0,lastAutosave:clock,boxDrag:null,boxFlight:null,boxReturn:null,boxBurst:[],boxClickUntil:0,orders:[],order:null,prepared:null,dropped:null,dropSerial:0,dropReceived:null,nextOrderAt:clock,coins:[],coinDrag:null,pickupPose:null,nextCrownAt:clock+firstCrownDelay(),nextClockAt:clock+firstClockDelay(),slowTime:0,serial:0,questIndex:randomOther(quests.length),questActive:true,questDone:0,questMotion:null,questReadyAt:0,questOfferUntil:QUEST_TASK_DURATION,dealIndex:randomOther(FROG_DEALS.length),dealOfferUntil:dealOfferDuration(),shirtBuys:0,shirtCooldown:0,trampRest:0,jump:null,lastTramp:-99,panel:null,selectedColor:0,selectedPrint:0,toastUntil:0,pending:null,lastRoot:null,lastY:0,wobble:{},lastHUD:-99}}
@@ -6661,7 +6704,24 @@ function pickupSpawnIsSafe(p,zones,hud){
  }
  return true;
 }
+function coopPickupSpot(practiceDrop=false){
+ const zones=pickupSpawnZones(),players=[root,coop.peer?.root].filter(coopVec),safe=p=>{
+  if(Math.abs(p[0])<1.15&&p[2]<1.30)return false;
+  if(players.some(r=>Math.hypot(p[0]-r[0],p[2]-r[2])<.65))return false;
+  if(work.coins.some(c=>c.kind!=='air'&&Math.hypot(p[0]-c.pos[0],p[2]-c.pos[2])<.65))return false;
+  return zones.every(z=>{const q=rot(z.inv,sub(p,z.at));return Math.abs(q[0])>=z.d[0]*.5+.27||Math.abs(q[2])>=z.d[2]*.5+.27;});
+ };
+ const points=[];
+ for(let i=0;i<120;i++){const side=Math.random()<.5?-1:1,p=[side*(1.18+Math.random()*1.90),.12,-1.65+Math.random()*4.05];if(safe(p))points.push(p);}
+ for(const x of [-2.8,-2.15,-1.35,1.35,2.15,2.8])for(const z of [1.55,2.15,2.4,.15,-1.2]){const p=[x,.12,z];if(safe(p))points.push(p);}
+ if(!points.length)return null;
+ if(practiceDrop)points.sort((a,b)=>Math.hypot(a[0]-root[0],a[2]-root[2])-Math.hypot(b[0]-root[0],b[2]-root[2]));
+ const live=cam;if(workZoom>0&&workOverviewCam)cam=workOverviewCam;
+ try{if(cam&&canvas.clientWidth>80&&canvas.clientHeight>80){const hud=hudInsets();const visible=points.find(p=>pickupSpawnIsSafe(p,zones,hud));if(visible)return visible;}}finally{cam=live;}
+ return points[0];
+}
 function randomPickupSpot(){
+ if(coopShift())return coopPickupSpot();
  if(!cam||!workAssets||canvas.clientWidth<80||canvas.clientHeight<80)return null;
  const liveCam=cam;if(workZoom>0&&workOverviewCam)cam=workOverviewCam;
  try{
@@ -6681,11 +6741,15 @@ function collectCoin(c){
  if(!c||!work.coins.includes(c)||work.ended||(c.kind!=='crown'&&c.kind!=='air'&&c.kind!=='clock'))return false;
  if(c.kind==='air'){const j=work.jump;if(!j||mode!=='workJump'||j.got||clock-j.start<BOUNCE_TIME*.34||clock-j.start>BOUNCE_TIME*.72||len(sub(add(coinPlace(c),[0,.14,0]),add(root,[0,.52,0])))>.52)return false;j.got=true}
  if(c.kind==='crown'&&work.missed<=0)return false;
- if(coopShift()&&coopGuest()&&c.kind!=='air'){coopEmit('team-coin',{coin:c.id});work.coins=work.coins.filter(x=>x!==c);return true}
+ if(coopShift()&&coopGuest()&&c.kind!=='air'){
+  coopEmit('team-coin',{coin:c.id,p:c.pos.slice()});
+  if(work.coinDrag?.item===c){const g=work.coinDrag;work.coinDrag=null;releasePointer(g.id);}
+  work.coins=work.coins.filter(x=>x!==c);return true;
+ }
  if(work.coinDrag?.item===c){const g=work.coinDrag;work.coinDrag=null;c.held=false;releasePointer(g.id)}
  work.coins=work.coins.filter(x=>x!==c);if(work.pending?.coin===c.id)work.pending=null;
- if(c.kind==='crown'){work.missed=Math.max(0,work.missed-1);workSave();renderHUD(true);announce('Crown! One missed customer forgiven.');practiceAction('crowncoin')}
- else if(c.kind==='clock'){work.slowTime=SLOW_DURATION;syncSlowTimeVisual();workSave();announce('Time out! Customers wait longer.');practiceAction('clockcoin')}
+ if(c.kind==='crown'){if(coopLesson.active)coopLesson.marks.crowncoin=true;work.missed=Math.max(0,work.missed-1);workSave();renderHUD(true);announce('Crown! One missed customer forgiven.');if(coopShift())coopEmit('team-coin-notice',{kind:'crown',collected:true});practiceAction('crowncoin')}
+ else if(c.kind==='clock'){if(coopLesson.active)coopLesson.marks.clockcoin=true;work.slowTime=SLOW_DURATION;syncSlowTimeVisual();workSave();announce('Time out! Customers wait longer.');if(coopShift())coopEmit('team-coin-notice',{kind:'clock',collected:true});practiceAction('clockcoin')}
  else{workStock(1);announce('+1 blank shirt')}
  return true;
 }
@@ -6984,7 +7048,7 @@ function drawHubrisTomato(){
  else drawWorkModel('hubris-splat',a.p,0);
 }
 function workTick(){
- if(coop.active)coopInteractionTick();if(dialogOpen)return;if(lobbyActive()){updateLobby();return}
+ if(coop.active){coopInteractionTick();if(!coopGuest())coopTeamCoinTick();}if(dialogOpen)return;if(lobbyActive()){updateLobby();return}
  if(!workRunning()){if(workEnabled&&work.pending?.floor&&mode==='idle'&&!grab&&!dialogOpen){const target=work.pending.floor;work.pending=null;walkToFloor(target)}return}
  if(!practice){if(!coopLesson.active||coopLesson.step===10)work.elapsed+=DT;if(clock-work.lastAutosave>=15){work.lastAutosave=clock;workSave()}}work.robCooldown=Math.max(0,work.robCooldown-DT);work.shirtCooldown=Math.max(0,work.shirtCooldown-DT);work.trampRest=Math.max(0,work.trampRest-DT);updateRoyalOffers();
  if(mode!=='workJump'&&(work.jump||work.coins.some(c=>c.kind==='air'))){interruptWorkBounce();work.coins=work.coins.filter(c=>c.kind!=='air')}
@@ -6998,12 +7062,12 @@ function workTick(){
  work.coins=work.coins.filter(c=>(c.kind==='crown'||c.kind==='air'||c.kind==='clock')&&(c.held||c.until>clock));
  if(!practice&&!coopLesson.active&&!coopGuest()&&work.missed>0&&clock>=work.nextCrownAt&&!work.coins.some(c=>c.kind==='crown')){
   const spot=randomPickupSpot();
-  if(spot){spawnCoin(spot,'crown',24);work.nextCrownAt=clock+nextCrownDelay();announce('A rare lucky crown dropped!');workSave()}
+  if(spot){spawnCoin(spot,'crown',24);work.nextCrownAt=clock+(coopShift()?90+Math.random()*45:nextCrownDelay());announce('A rare lucky crown dropped!');if(coopShift())coopEmit('team-coin-notice',{kind:'crown'});workSave()}
   else work.nextCrownAt=clock+5;
  }
  if(!practice&&!coopLesson.active&&!coopGuest()&&clock>=work.nextClockAt&&!work.coins.some(c=>c.kind==='clock')&&work.slowTime<=0){
   const spot=randomPickupSpot();
-  if(spot){const watch=spawnCoin(add(spot,[0,.85,0]),'clock',20);watch.v=[0,-.15,0];work.nextClockAt=clock+nextClockDelay();announce('A rare pocket watch dropped!');workSave()}
+  if(spot){const watch=spawnCoin(add(spot,[0,.85,0]),'clock',20);watch.v=[0,-.15,0];work.nextClockAt=clock+(coopShift()?100+Math.random()*50:nextClockDelay());announce('A rare pocket watch dropped!');if(coopShift())coopEmit('team-coin-notice',{kind:'clock'});workSave()}
   else work.nextClockAt=clock+5;
  }
  scoredDropTick();updateCollectibles();
@@ -7550,6 +7614,10 @@ function updatePracticeCoach(){
  if(target!==practice.highlight){clearPracticeHighlight();if(target){target.classList.add('guide-target');practice.highlight=target;if(work.panel&&target.closest?.('.work-card'))target.scrollIntoView?.({block:'nearest',inline:'nearest'})}}
 }
 function drawPracticeRings(){
+ if(coopLesson.active&&[13,14].includes(coopLesson.step)){
+  const c=work.coins.find(c=>c.kind===(coopLesson.step===13?'crown':'clock')),el=W('#practice-ring-one');W('#practice-ring-two').hidden=true;
+  el.hidden=!(c&&cam&&!work.panel);if(!el.hidden){const p=project(coinCenter(c));el.style.left=p[0]+'px';el.style.top=p[1]+'px';}return;
+ }
  const step=practiceStep(),points=step==='quest'&&work.questActive?['Head']:step==='dual'||(coopLesson.active&&coopLesson.step===12&&coopLesson.marks.challengeOpened&&work.questActive)?['LeftFoot','RightFoot']:[];
  for(let i=0;i<2;i++){const el=W(i?'#practice-ring-two':'#practice-ring-one'),n=points[i];if(!el)continue;el.hidden=!(n&&current&&cam&&!work.panel);
  if(!el.hidden){const p=project(current.v[n]);el.style.left=p[0]+'px';el.style.top=p[1]+'px';}}
@@ -8071,7 +8139,7 @@ function beginPropGrab(e,hit,kind){
  const item=hit.item;if(kind==='shirt'&&item.remote){coopRequestShirt(item);return;}if(kind==='shirt'){if(carriedShirt?.shirt===item){carriedShirt=null;item.held=false;}cancelShirtInspection();}
  captureGrip(e);const center=kind==='coin'?coinCenter(item):item.p;
  const world=pointerWorld(e.clientX,e.clientY,hit.depth),g={id:e.pointerId,item,kind,depth:hit.depth,offset:sub(center,world),x:e.clientX,y:e.clientY,last:center.slice(),t:performance.now(),v:V(),moved:false};
- item.held=true;if(kind==='coin'){item.previous=center.slice();item.v=null;work.coinDrag=g}else{item.fade=null;floorShirtGrab=g}
+ item.held=true;if(kind==='coin'){item.previous=center.slice();item.v=null;work.coinDrag=g;if(coopShift()&&coopGuest())coopEmit('team-coin-grab',{coin:item.id})}else{item.fade=null;floorShirtGrab=g}
 }
 function propGrab(e){const g=work.coinDrag||floorShirtGrab;return g?.id===e.pointerId?g:null}
 function movePropGrab(e){
@@ -8091,8 +8159,8 @@ function endPropGrab(e,cancel=false){
  if(g.kind==='coin')work.coinDrag=null;else floorShirtGrab=null;item.held=false;releasePointer(g.id);
  let v=cancel||performance.now()-g.t>190?V():g.v;const speed=len(v);if(speed>10)v=mul(v,10/speed);
  if(g.kind==='coin'){
-  if(!g.moved&&!cancel){startCoinWalk(item);return true}
-  item.v=v;item.until=Math.max(item.until,clock+8);
+  if(!g.moved&&!cancel){if(coopShift()&&coopGuest())coopEmit('team-coin-release',{coin:item.id,p:item.pos.slice()});startCoinWalk(item);return true}
+  item.v=v;item.until=Math.max(item.until,clock+8);if(coopShift()&&coopGuest())coopEmit('team-coin-release',{coin:item.id,p:item.pos.slice(),v});
  }else{
   if(!cancel&&g.moved&&lobbyActive()&&lobbyStationHit(e.clientX,e.clientY)?.id==='booth'&&lobbyDeliver(item))return true;
   if(g.moved||!item.settled){item.v=v;item.settled=false;item.hit=false;item.bounces=0;item.at=clock;item.land=null;item.fade=null;item.spin=[2,1.6,.7];if(!cancel&&speed>.65)aimSceneryFlight(item,sceneryAim(e.clientX,e.clientY),SHIRT_GRAVITY,.067);}

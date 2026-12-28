@@ -1,21 +1,21 @@
-LOWXXY V250 — multiplayer phone camera update
+LOWXXY V251 — shared lucky crowns and pocket watches
 
-Replace playground.html in the existing LOWXXY AR GitHub repository.
-Wait for Pages to deploy, then reopen on both devices (V250).
+Replace playground.html in your existing GitHub repository. Reopen
+the game on both devices after Pages deploys; use V251 on both.
 
-The phone multiplayer gameplay camera now frames the wider room
-more tightly, using the visible conveyor height and the stations'
-core footprints. The symmetrical framing keeps the same distance
-and centering when orbiting left or right; the station centers
-are kept within the screen. Zoom still follows the local LOWXXY.
-The slightly raised minimum effective pitch and continuous dark
-studio floor prevent exposing the edge of the floor at low angles.
-Some peripheral station edges may be cropped in narrow portrait
-view to avoid zooming too far out; the station centers stay usable.
+Lucky crowns erase one missed customer for the entire team.
+Pocket watches slow customer countdowns for 30 seconds and enable
+the same vintage effect for both players. Both players see the
+same pickups and can tap to collect or drag them onto a character.
+Pickup ownership and rewards are host-authoritative.
+Co-op drops are scheduled earlier than single-player: first crown
+after 35–60 seconds if a customer has been missed; first watch
+after 55–80 seconds. Safe reachable floor positions are selected.
+Recurring drops remain rare, and only one of each is on the floor.
 
-Single-player camera math, original physics bounds, network
-transport, tutorial and gameplay behavior remain unchanged.
-180 simulated camera configurations (portrait, landscape, desktop,
-various orbit angles, heights and zooms) passed. The original
-assets and script syntax were verified. Real phone visual testing
-is still needed.
+The shared tutorial adds glowing interactive crown and watch
+lessons; practice effects do not carry over to the real shift.
+
+Simulated host/guest pickup, drag, reward and tutorial tests passed;
+original network transport, camera and assets are unchanged.
+Physical phone testing is still needed.
