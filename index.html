@@ -1040,11 +1040,11 @@ html,body{
 #startOverlay #lx-legal-entry a:focus-visible{outline:2px solid #e7c88c;outline-offset:2px}
 @media(orientation:landscape) and (max-height:530px){#startOverlay #lx-legal-entry{grid-column:2;grid-row:7;margin-top:4px}#startOverlay .projector-window{grid-row:2/8}}
 </style>
-<style id="lx-popout-v257-css">
-.lx-alpha-source{position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none}
+<style id="lx-popout-v259-css">
+
 .lx-popout-animation{position:fixed;inset:auto;z-index:1800;margin:0;display:block;object-fit:contain;mix-blend-mode:normal;pointer-events:none;transform:translate(-50%,-50%);will-change:width,height,left,top,opacity;opacity:0;background:transparent;filter:drop-shadow(0 3px 4px #0005)}
 .tv-screen .screen-brand-logo{opacity:1!important;transform:none!important;animation:none!important}
-#lx-popout-canvas[hidden]{display:none!important}
+#lx-popout-image[hidden]{display:none!important}
 #startOverlay:not(.hidden)::before,#startOverlay .retro-tv:not(.tap-flicker) .tv-static-layer,#startOverlay .retro-tv:not(.tap-flicker) .tv-screen{animation:none!important}
 #startOverlay .retro-tv:not(.tap-flicker){animation:none!important}
 #startOverlay .true-bubble-title .bubble-char{animation:none!important}
@@ -1610,7 +1610,7 @@ window.addEventListener('DOMContentLoaded', () => {
   }
   window.addEventListener('focus',checkScannerAfterFocus);
   window.addEventListener('pageshow',event=>{if(event.persisted){scannerLeaving=false;checkScannerAfterFocus()}});
-  if('serviceWorker'in navigator){navigator.serviceWorker.register('./service-worker.js?v=344',{updateViaCache:'none'}).catch(err=>console.warn('SW registration failed',err))}
+  if('serviceWorker'in navigator){navigator.serviceWorker.register('./service-worker.js?v=345',{updateViaCache:'none'}).catch(err=>console.warn('SW registration failed',err))}
   function rememberScannerReturn(){try{sessionStorage.setItem('lowxxy-return-url',location.href);sessionStorage.setItem('lowxxy-session-started','1');sessionStorage.setItem('lowxxy-resume-ar','1')}catch(e){}}
   function closeScannerForPage(){return Promise.race([suspendScanner(true),new Promise(r=>setTimeout(r,500))])}
   collectionButton.addEventListener('click',()=>{rememberScannerReturn();window.LXLoading.navigate('./collection.html?v=256','Opening your collection…','LOWXXY COLLECTION',closeScannerForPage)});
@@ -1840,108 +1840,71 @@ window.addEventListener('DOMContentLoaded', () => {
 })();
 </script>
 
-<video id="lx-tv-animation" class="lx-alpha-source" muted playsinline preload="none" aria-hidden="true"></video>
-<canvas id="lx-popout-canvas" class="lx-popout-animation" width="1" height="1" aria-hidden="true" hidden></canvas>
-<script id="lx-welcome-popout-v257">
+<img id="lx-popout-image" class="lx-popout-animation" alt="" aria-hidden="true" decoding="async" fetchpriority="low" hidden>
+<script id="lx-welcome-popout-v259">
 (function(){
-const vid=document.getElementById('lx-tv-animation'),tv=document.querySelector('.retro-tv');
-const glass=tv.querySelector('.tv-screen'),logo=glass.querySelector('.screen-brand-logo');
-const out=document.getElementById('lx-popout-canvas'),overlay=document.getElementById('startOverlay'),button=document.getElementById('startButton');
+const tv=document.querySelector('.retro-tv'),glass=tv.querySelector('.tv-screen'),logo=glass.querySelector('.screen-brand-logo');
+const out=document.getElementById('lx-popout-image'),overlay=document.getElementById('startOverlay'),button=document.getElementById('startButton');
 const smooth=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)};
-let finished=false,started=false,frameHandle=0,idleHandle=0,deadline=0,controller=null,blobURL='',work=null,ctx=null,source=null,image=null,pixels=null,rw=0,rh=0,lastFrame=-1;
-const canVideoFrame=typeof vid.requestVideoFrameCallback==='function';
+let finished=false,started=false,playing=false,frameHandle=0,controller=null,blobURL='',startTime=0;
+const path=window.innerWidth<650?'./assets/lowxxy-intro-mobile-v259.webp':'./assets/lowxxy-intro-v259.webp';
+const reduced=!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+function eligible(){return !finished&&!document.hidden&&!button.disabled&&!overlay.classList.contains('hidden')&&overlay.classList.contains('ready')}
 function stopWelcome(){
  if(finished)return;
- finished=true;
- if(frameHandle){if(canVideoFrame)vid.cancelVideoFrameCallback?.(frameHandle);else cancelAnimationFrame(frameHandle)}
- if(idleHandle){if(window.cancelIdleCallback)window.cancelIdleCallback(idleHandle);else clearTimeout(idleHandle)}
- clearTimeout(deadline);controller?.abort();controller=null;
- vid.pause();out.hidden=true;out.style.opacity='0';logo.style.setProperty('opacity','1','important');
- vid.removeAttribute('src');vid.load();
+ finished=true;cancelAnimationFrame(frameHandle);controller?.abort();controller=null;
+ out.hidden=true;out.style.opacity='0';out.removeAttribute('src');
  if(blobURL){URL.revokeObjectURL(blobURL);blobURL=''}
- // Release the canvas backing buffers before starting the camera or game.
- out.width=out.height=1;if(work){work.width=work.height=1}work=ctx=source=image=pixels=null;
+ logo.style.setProperty('opacity','1','important');
 }
 window.LXStopWelcomePopout=stopWelcome;
-function eligible(){return !finished&&!document.hidden&&!button.disabled&&!overlay.classList.contains('hidden')&&overlay.classList.contains('ready')}
-function initCanvas(){
- // Allocate only when a decoded frame is available. Phone compositing uses
- // fewer pixels while the animation asset and original appearance are unchanged.
- const small=window.innerWidth<600,weak=(navigator.deviceMemory>0&&navigator.deviceMemory<=4)||(navigator.hardwareConcurrency>0&&navigator.hardwareConcurrency<=4);
- rw=small?(weak?400:480):600;rh=Math.round(rw*392/600);
- out.width=rw;out.height=rh;ctx=out.getContext('2d');
- work=document.createElement('canvas');work.width=rw*2;work.height=rh;
- source=work.getContext('2d',{willReadFrequently:true});
- if(!ctx||!source)return false;
- image=ctx.createImageData(rw,rh);pixels=image.data;out.hidden=false;return true;
+function renderFrame(now){
+ if(!eligible()){stopWelcome();return}
+ const raw=Math.max(0,(now-startTime)/1000);
+ if(raw>=7.40){stopWelcome();return}
+ const t=raw<1?raw*2:raw+1,r=glass.getBoundingClientRect(),w=window.innerWidth,h=window.innerHeight;
+ const outward=smooth(1.00,2.03,t),inward=1-smooth(6.85,7.63,t),phase=reduced?0:outward*inward;
+ const startW=r.width*1.24,finalW=Math.max(startW,Math.min(w*1.16,h*1.36,760));
+ const zoom=reduced?1:1+.045*Math.sin(Math.PI*smooth(1.52,2.28,t))+.08*Math.sin(Math.PI*smooth(6.42,7.10,t));
+ const width=(startW+(finalW-startW)*phase)*zoom,ch=width*392/600;
+ const tvX=r.left+r.width/2,tvY=r.top+r.height/2,faceY=Math.min(h*.46,Math.max(h*.34,tvY+h*.12));
+ const x=tvX+(w*.5-tvX)*phase,y=tvY+(faceY-tvY)*phase;
+ out.style.width=width+'px';out.style.height=ch+'px';out.style.left=x+'px';out.style.top=y+'px';out.style.opacity='1';
+ const pad=6+phase*Math.max(w,h),left=x-width/2,top=y-ch/2;
+ out.style.clipPath='inset('+Math.max(0,r.top-top-pad)+'px '+Math.max(0,left+width-r.right-pad)+'px '+Math.max(0,top+ch-r.bottom-pad)+'px '+Math.max(0,r.left-left-pad)+'px)';
+ logo.style.setProperty('opacity',String(.46+.54*Math.max(phase,1-smooth(1.3,1.72,t),smooth(7.35,7.8,t))),'important');
+ frameHandle=requestAnimationFrame(renderFrame);
 }
-function scheduleFrame(){
- if(finished)return;
- frameHandle=canVideoFrame?vid.requestVideoFrameCallback((now,meta)=>renderFrame(meta.mediaTime)):requestAnimationFrame(()=>renderFrame(vid.currentTime));
-}
-function renderFrame(raw){
- if(!eligible()){stopWelcome();return;}
- if(vid.readyState<2||Math.floor(raw*24)===lastFrame){scheduleFrame();return;}
- try{
-  if(!ctx&&!initCanvas()){stopWelcome();return;}
-  lastFrame=Math.floor(raw*24);
-  const r=glass.getBoundingClientRect(),t=raw<1?raw*2:raw+1,w=window.innerWidth,h=window.innerHeight;
-  const outward=smooth(1.00,2.03,t),inward=1-smooth(6.85,7.63,t),phase=outward*inward;
-  const startW=r.width*1.24,finalW=Math.max(startW,Math.min(w*1.16,h*1.36,760));
-  const zoom=1+.045*Math.sin(Math.PI*smooth(1.52,2.28,t))+.08*Math.sin(Math.PI*smooth(6.42,7.10,t));
-  const width=(startW+(finalW-startW)*phase)*zoom,ch=width*392/600;
-  const tvX=r.left+r.width/2,tvY=r.top+r.height/2,faceY=Math.min(h*.46,Math.max(h*.34,tvY+h*.12));
-  const x=tvX+(w*.5-tvX)*phase,y=tvY+(faceY-tvY)*phase;
-  out.style.width=width+'px';out.style.height=ch+'px';out.style.left=x+'px';out.style.top=y+'px';out.style.opacity='1';
-  const pad=6+phase*Math.max(w,h),left=x-width/2,top=y-ch/2;
-  const clipTop=Math.max(0,r.top-top-pad),clipRight=Math.max(0,left+width-r.right-pad),clipBottom=Math.max(0,top+ch-r.bottom-pad),clipLeft=Math.max(0,r.left-left-pad);
-  out.style.clipPath='inset('+clipTop+'px '+clipRight+'px '+clipBottom+'px '+clipLeft+'px)';
-  source.drawImage(vid,0,0,2*rw,rh);
-  const rgba=source.getImageData(0,0,2*rw,rh).data,row=rw*4;
-  for(let j=0;j<rh;j++){
-   let a=j*row*2,b=j*row,m=a+row,end=b+row;
-   for(;b<end;a+=4,b+=4,m+=4){
-    const alpha=rgba[m];pixels[b+3]=alpha>247?255:alpha<8?0:alpha;
-    if(alpha>=8){pixels[b]=rgba[a];pixels[b+1]=rgba[a+1];pixels[b+2]=rgba[a+2]}
-   }
-  }
-  ctx.putImageData(image,0,0);
-  logo.style.setProperty('opacity',String(.46+.54*Math.max(phase,1-smooth(1.3,1.72,t),smooth(7.35,7.8,t))),'important');
- }catch(e){stopWelcome();return;}
- scheduleFrame();
+function showImage(src){
+ if(!eligible()){stopWelcome();return}
+ out.onload=()=>{
+  if(!eligible()||playing){if(!eligible())stopWelcome();return}
+  playing=true;startTime=performance.now();frameHandle=requestAnimationFrame(renderFrame);
+ };
+ out.onerror=()=>{
+  // Some privacy browsers restrict blob URLs. Try the ordinary hosted image.
+  if(blobURL&&src===blobURL){URL.revokeObjectURL(blobURL);blobURL='';showImage(path)}
+  else stopWelcome();
+ };
+ out.hidden=false;out.style.opacity='0';out.src=src;
 }
 async function startWelcome(){
  if(started||!eligible())return;
- if((window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)||navigator.connection?.saveData){stopWelcome();return;}
  started=true;
+ // The title and camera controls are already live. Never wait for this asset,
+ // and never skip it merely because a mobile connection takes a few seconds.
  try{
-  // Low-priority, abortable fetch AFTER the static title is visible. No file,
-  // video decoder or drawing work is required to show START THE SHOW.
   controller=new AbortController();
-  deadline=setTimeout(stopWelcome,2600);
-  const response=await fetch('./assets/lowxxy-intro-v257.mp4',{priority:'low',cache:'force-cache',signal:controller.signal});
-  if(!response.ok)throw new Error('Optional welcome animation unavailable');
+  const response=await fetch(path,{priority:'low',cache:'force-cache',signal:controller.signal});
+  if(!response.ok)throw new Error('Optional animation unavailable');
   const blob=await response.blob();
-  if(!eligible())return stopWelcome();
-  blobURL=URL.createObjectURL(blob);
-  vid.muted=true;vid.defaultMuted=true;vid.playsInline=true;
-  vid.src=blobURL;
-  vid.addEventListener('ended',stopWelcome,{once:true});
-  vid.addEventListener('error',stopWelcome,{once:true});
-  vid.addEventListener('playing',()=>clearTimeout(deadline),{once:true});
-  await vid.play();
-  if(!eligible())return stopWelcome();
-  clearTimeout(deadline);scheduleFrame();
- }catch(e){stopWelcome();}
+  if(!eligible()){stopWelcome();return}
+  blobURL=URL.createObjectURL(blob);showImage(blobURL);
+ }catch(e){if(eligible())showImage(path)}
 }
-function queueWelcome(){
- if(!eligible()||started||idleHandle)return;
- // Allow first paint and AR preload to begin before the optional animation.
- if(window.requestIdleCallback)idleHandle=window.requestIdleCallback(()=>{idleHandle=0;startWelcome()},{timeout:420});
- else idleHandle=setTimeout(()=>{idleHandle=0;startWelcome()},40);
-}
+function queueWelcome(){if(eligible()&&!started)startWelcome()}
 window.addEventListener('DOMContentLoaded',()=>requestAnimationFrame(()=>requestAnimationFrame(queueWelcome)),{once:true});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){if(started||idleHandle)stopWelcome()}else if(!started)queueWelcome()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(started)stopWelcome()}else if(!started)queueWelcome()});
 window.addEventListener('pagehide',stopWelcome,{once:true});
 document.getElementById('playgroundHome')?.addEventListener('click',stopWelcome,{once:true});
 })();

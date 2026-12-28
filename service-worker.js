@@ -1,6 +1,6 @@
-/* LOWXXY AR V257 priority-first welcome + Fast Start: small AR shell, immutable assets on demand,
+/* LOWXXY AR V259 native transparent image welcome + Fast Start: small AR shell, immutable assets on demand,
    latest workshop only when requested. */
-const CACHE_NAME='lowxxy-ar-v344-priority-intro';
+const CACHE_NAME='lowxxy-ar-v345-native-intro';
 const SCOPE=new URL(self.registration.scope);
 const local=path=>new URL(path,SCOPE).href;
 const CORE=[
