@@ -90,25 +90,36 @@
     button{width:100%;min-height:56px;border:3px solid var(--paper);border-radius:999px;padding:12px 20px;background:var(--paper);color:#080808;font:900 15px/1 "Arial Rounded MT Bold","Trebuchet MS",Arial,sans-serif;letter-spacing:.08em;cursor:pointer;box-shadow:0 5px 0 #5e5e5e,0 8px 0 #111;transition:transform .12s ease,box-shadow .12s ease}
     button:active{transform:translateY(5px) scale(.98,.94);box-shadow:0 1px 0 #5e5e5e,0 3px 0 #111}button.secondary{background:#111;color:var(--paper);box-shadow:0 5px 0 #555,0 8px 0 #000}button:disabled{opacity:.55;cursor:wait}
     #installHelp,#errorText{display:none;margin:15px 0 0;font:700 14px/1.45 Georgia,serif;color:#ddd}#errorText{color:#fff;text-decoration:underline}
-    #installGuide{position:fixed;inset:0;z-index:1600;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.88);backdrop-filter:blur(6px)}
-    #installGuide.show{display:flex}
-    .install-guide-card{position:relative;width:min(430px,94vw);max-height:min(78vh,650px);overflow:auto;padding:28px 22px 22px;border:3px solid var(--paper);background:#090909;color:var(--paper);text-align:center;box-shadow:0 0 0 6px #111,0 0 0 8px var(--paper),0 18px 45px #000}
-    .install-guide-logo{display:block;width:min(220px,72%);height:auto;margin:0 auto 14px;filter:grayscale(1) brightness(10)}
-    .install-guide-title{margin:0 0 10px;font-size:clamp(24px,7vw,34px);line-height:.95;text-transform:uppercase;letter-spacing:.03em}
-    .install-guide-copy{margin:0 auto 16px;max-width:340px;color:#ddd;font:700 15px/1.5 Georgia,serif}
-    .install-steps{margin:14px auto 18px;padding:0;max-width:350px;list-style:none;text-align:left;counter-reset:installstep}
-    .install-steps li{position:relative;margin:12px 0;padding:12px 12px 12px 46px;border:1px solid #555;background:#111;color:#f2f0e8;font:800 14px/1.35 "Arial Rounded MT Bold","Trebuchet MS",Arial,sans-serif;counter-increment:installstep}
-    .install-steps li::before{content:counter(installstep);position:absolute;left:12px;top:16px;width:24px;height:24px;border:2px solid #fff;border-radius:50%;display:grid;place-items:center;font:900 12px/1 Arial,sans-serif}
-    .install-step-text{display:block;padding-top:2px}
-    .install-visual{display:flex;align-items:center;gap:10px;margin-top:10px;padding:10px 12px;border:2px solid #f2f0e8;border-radius:12px;background:#f2f0e8;color:#090909;font:900 14px/1.15 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;box-shadow:0 3px 0 #777;letter-spacing:0;text-transform:none}
-    .install-visual-icon{width:28px;height:28px;min-width:28px;display:grid;place-items:center;border-radius:8px;background:#0b0b0b;color:#fff;font:900 22px/1 Arial,sans-serif}
-    .install-visual-icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+    /* Small, non-modal guide: the actual browser toolbar stays accessible. */
+    #installGuide{position:fixed;left:0;right:0;bottom:max(8px,env(safe-area-inset-bottom));z-index:1600;display:none;justify-content:center;padding:0 8px;pointer-events:none}
+    #installGuide.show{display:flex}#installGuide.dock-top{bottom:auto;top:max(8px,env(safe-area-inset-top))}
+    .install-guide-card{pointer-events:auto;position:relative;width:min(400px,100%);max-height:min(46vh,330px);max-height:min(46dvh,330px);overflow:auto;overscroll-behavior:contain;padding:12px 14px 13px;border:2px solid #d7b778;border-radius:14px;background:#11100e;color:#fff;text-align:left;box-shadow:0 6px 24px #000b}
+    .install-guide-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+    .install-guide-title{margin:0;color:#f1d89c;font:800 13px/1.2 system-ui,sans-serif;letter-spacing:.045em;text-transform:uppercase}
+    .install-guide-copy{display:none}
+    #installGuide button{width:auto;min-width:0;margin:0;padding:8px 12px;border-radius:7px;min-height:40px;font:800 13px/1.15 system-ui,sans-serif;letter-spacing:0;box-shadow:none;transform:none}
+    #installGuide button:active{transform:scale(.97)}
+    #installGuide button:focus-visible{outline:2px solid #ffdf98;outline-offset:2px}
+    #installGuide button.secondary{color:#fff;background:#27231e;border:1px solid #70624e}
+    #installGuide .install-mini{min-height:32px;padding:5px 9px;white-space:nowrap;font-size:12px}
+    #installGuideNative{display:block;width:100%!important;margin:8px 0!important;background:#eed294;color:#17120a;border:0}
+    #installGuideNative.hidden,#installGuide [hidden]{display:none!important}
+    #installGuideProgress{color:#e5c78d;font:800 12px/1.2 system-ui,sans-serif;margin:8px 0 4px}
+    .install-steps{list-style:none;padding:0;margin:0;text-align:left}
+    .install-steps li{padding:0;margin:0;color:#fff;font:750 16px/1.25 system-ui,sans-serif}
+    .install-step-text{display:block}
+    .install-visual{display:flex;align-items:center;gap:12px;margin:8px 0 6px;padding:7px 10px;border:2px solid #e6bb66;border-radius:10px;background:#f8f5ee;color:#13110d;font:800 15px/1.15 system-ui,sans-serif}
+    .install-visual-icon{position:relative;flex:0 0 35px;height:35px;display:grid;place-items:center;border:2px solid #ae791b;border-radius:50%;background:#fff;color:#17120a;font:900 24px/1 Arial,sans-serif;box-shadow:0 0 0 3px #edc77b66;animation:installPulse 1.4s ease-in-out infinite}
+    .install-visual-icon svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
     .install-visual-label{flex:1}
-    .install-visual.subtle{background:#171717;color:#f2f0e8;border-color:#777;box-shadow:none}
-    .install-visual.subtle .install-visual-icon{background:#f2f0e8;color:#090909}
-    #installGuideClose{margin-top:4px}
-    #installGuideNative{margin:0 0 12px}
-    #installGuideNative.hidden{display:none!important}
+    @keyframes installPulse{50%{box-shadow:0 0 0 6px #edc77b77}}
+    @media(prefers-reduced-motion:reduce){.install-visual-icon{animation:none}}
+    #installGuideNextHint{margin:5px 0 8px;color:#e1d7c5;font:600 12px/1.3 system-ui,sans-serif}
+    .install-guide-actions{display:flex;align-items:center;gap:6px}
+    #installGuidePrevious{flex:0 0 auto}#installGuideNext{flex:1;background:#efd395;color:#19140b;border:0}
+    #installGuideSpeak{flex:0 0 auto}
+    @media(orientation:landscape) and (max-height:530px){#installGuide{left:auto;right:8px;width:min(380px,49vw);padding:0}.install-guide-card{max-height:78dvh}}
+    @media(min-width:700px) and (min-height:531px){#installGuide{left:auto;right:18px;width:400px;padding:0}}
     #scanFrame{position:fixed;z-index:700;left:50%;top:50%;transform:translate(-50%,-57%);width:min(73vw,390px);aspect-ratio:3/4;pointer-events:none}
     #scanFrame::before{content:"";position:absolute;inset:0;background:linear-gradient(#fff,#fff) left top/58px 3px no-repeat,linear-gradient(#fff,#fff) left top/3px 58px no-repeat,linear-gradient(#fff,#fff) right top/58px 3px no-repeat,linear-gradient(#fff,#fff) right top/3px 58px no-repeat,linear-gradient(#fff,#fff) left bottom/58px 3px no-repeat,linear-gradient(#fff,#fff) left bottom/3px 58px no-repeat,linear-gradient(#fff,#fff) right bottom/58px 3px no-repeat,linear-gradient(#fff,#fff) right bottom/3px 58px no-repeat;filter:drop-shadow(0 2px 2px #000);animation:frameBreathe 2.4s ease-in-out infinite}
     #scanFrame::after{content:"";position:absolute;inset:13px;border:1px solid rgba(255,255,255,.48);border-radius:48% 52% 49% 51%/3% 4% 3% 4%}
@@ -1114,14 +1125,15 @@ html,body{
     <div class="button-stack"><button id="installButton" class="secondary">DOWNLOAD APP</button><button id="startButton">START THE SHOW</button><a id="playgroundHome" class="playground-entry" href="./playground.html?v=265&amp;entry=home"><span>LOWXXY PLAYGROUND</span></a></div>
     <p id="installHelp"></p><p id="errorText"></p><div id="lx-legal-entry"><p class="lx-accept">By selecting Download App, Start the Show, or LOWXXY Playground, you agree to our <a href="./legal.html">Privacy Policy &amp; Terms of Use</a>.</p></div>
   </div></div>
-  <div id="installGuide" role="dialog" aria-modal="true" aria-labelledby="installGuideTitle">
+  <div id="installGuide" role="region" aria-labelledby="installGuideTitle">
     <div class="install-guide-card">
-      <img class="install-guide-logo" src="./icons/lowxxy-logo-white.png" alt="Lowxxy">
-      <h2 id="installGuideTitle" class="install-guide-title">ADD LOWXXY AR</h2>
-      <p id="installGuideCopy" class="install-guide-copy">Follow the steps below to add Lowxxy AR to your phone.</p>
-      <button id="installGuideNative" class="secondary hidden">INSTALL NOW</button>
-      <ol id="installGuideSteps" class="install-steps"></ol>
-      <button id="installGuideClose">GOT IT</button>
+      <div class="install-guide-head"><h2 id="installGuideTitle" class="install-guide-title">ADD LOWXXY AR</h2><div><button type="button" id="installGuideMove" class="secondary install-mini" aria-label="Move guide to top">↑ Top</button> <button type="button" id="installGuideClose" class="secondary install-mini" aria-label="Close install guide">✕</button></div></div>
+      <p id="installGuideCopy" class="install-guide-copy"></p>
+      <button type="button" id="installGuideNative" class="hidden">INSTALL NOW</button>
+      <p id="installGuideProgress" aria-live="polite"></p>
+      <ol id="installGuideSteps" class="install-steps" aria-live="polite"></ol>
+      <p id="installGuideNextHint"></p>
+      <div class="install-guide-actions"><button type="button" id="installGuidePrevious" class="secondary" aria-label="Previous step">← Back</button><button type="button" id="installGuideNext">NEXT →</button><button type="button" id="installGuideSpeak" class="secondary" aria-label="Hear all steps">🔊 Listen</button></div>
     </div>
   </div>
   <div id="statusBar" class="hidden">Looking for a Lowxxy design...</div>
@@ -1267,23 +1279,48 @@ window.addEventListener('DOMContentLoaded', () => {
   const isStandalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
   const isIOS=/iphone|ipad|ipod/i.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   const isAndroid=/android/i.test(ua);
-  const isSamsung=/SamsungBrowser/i.test(ua);
+  const isSamsung=/SamsungBrowser/i.test(ua),isDuck=/DuckDuckGo/i.test(ua);
   const isEdge=/EdgA|EdgiOS|Edg\//i.test(ua);
   const isFirefox=/FxiOS|Firefox/i.test(ua);
   const isOpera=/OPR\/|OPT\//i.test(ua);
   const isChromeIOS=/CriOS/i.test(ua);
-  const isChromeAndroid=isAndroid&&/Chrome\//i.test(ua)&&!isSamsung&&!isEdge&&!isOpera;
-  const isSafari=isIOS&&/Safari/i.test(ua)&&!isChromeIOS&&!isEdge&&!isFirefox&&!/OPiOS/i.test(ua);
+  const isChromeAndroid=isAndroid&&/Chrome\//i.test(ua)&&!isSamsung&&!isEdge&&!isOpera&&!isDuck;
+  const isSafari=isIOS&&/Safari/i.test(ua)&&!isChromeIOS&&!isEdge&&!isFirefox&&!isDuck&&!/OPiOS/i.test(ua);
   const isInstagram=/Instagram/i.test(ua),isFacebook=/FBAN|FBAV/i.test(ua),isTikTok=/TikTok|musical_ly/i.test(ua),isSnapchat=/Snapchat/i.test(ua),isThreads=/Threads/i.test(ua),isPinterest=/Pinterest/i.test(ua);
   const isInAppBrowser=isInstagram||isFacebook||isTikTok||isSnapchat||isThreads||isPinterest;
   const socialBrowserName=isInstagram?'Instagram':isFacebook?'Facebook':isTikTok?'TikTok':isSnapchat?'Snapchat':isThreads?'Threads':isPinterest?'Pinterest':'this app';
-  const browserName=isSamsung?'Samsung Internet':isChromeIOS||isChromeAndroid?'Chrome':isEdge?'Edge':isFirefox?'Firefox':isOpera?'Opera':isSafari?'Safari':(/Chrome\//i.test(ua)?'Chrome':/Safari/i.test(ua)?'Safari':'your browser');
+  const browserName=isDuck?'DuckDuckGo':isSamsung?'Samsung Internet':isChromeIOS||isChromeAndroid?'Chrome':isEdge?'Edge':isFirefox?'Firefox':isOpera?'Opera':isSafari?'Safari':(/Chrome\//i.test(ua)?'Chrome':/Safari/i.test(ua)?'Safari':'your browser');
   const deviceName=isIOS?(/ipad/i.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)?'iPad':'iPhone'):isAndroid?'Android phone':'device';
   const installGuide=document.querySelector('#installGuide'),installGuideTitle=document.querySelector('#installGuideTitle'),installGuideCopy=document.querySelector('#installGuideCopy'),installGuideSteps=document.querySelector('#installGuideSteps'),installGuideClose=document.querySelector('#installGuideClose'),installGuideNative=document.querySelector('#installGuideNative');
   const installVisualIcon=(kind)=>{if(kind==='share')return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3"></path><path d="M7 8l5-5 5 5"></path><path d="M5 13v7h14v-7"></path></svg>';if(kind==='menu')return '<span aria-hidden="true">⋮</span>';if(kind==='hamburger')return '<span aria-hidden="true">☰</span>';if(kind==='safari')return '<span aria-hidden="true">◉</span>';if(kind==='chrome')return '<span aria-hidden="true">◎</span>';if(kind==='home')return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5L12 4l9 7.5"></path><path d="M5.5 10.5V20h13v-9.5"></path></svg>';if(kind==='install')return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11"></path><path d="M8 10l4 4 4-4"></path><path d="M5 20h14"></path></svg>';return '<span aria-hidden="true">✓</span>'};
-  const setInstallSteps=steps=>{installGuideSteps.innerHTML='';steps.forEach(step=>{const data=typeof step==='string'?{text:step}:step;const li=document.createElement('li');const text=document.createElement('span');text.className='install-step-text';text.textContent=data.text;li.appendChild(text);if(data.visual){const visual=document.createElement('div');visual.className='install-visual'+(data.subtle?' subtle':'');visual.innerHTML=`<span class="install-visual-icon">${installVisualIcon(data.icon||'check')}</span><span class="install-visual-label"></span>`;visual.querySelector('.install-visual-label').textContent=data.visual;li.appendChild(visual)}installGuideSteps.appendChild(li)})};
-  const closeInstallGuide=()=>{installGuide.classList.remove('show')};
+  const guideNext=document.querySelector('#installGuideNext'),guidePrevious=document.querySelector('#installGuidePrevious'),guideProgress=document.querySelector('#installGuideProgress'),guideHint=document.querySelector('#installGuideNextHint'),guideMove=document.querySelector('#installGuideMove'),guideSpeak=document.querySelector('#installGuideSpeak');
+  let guideSteps=[],guideIndex=0,guideTop=false,guideSpeaking=false;
+  const canSpeak='speechSynthesis' in window&&'SpeechSynthesisUtterance' in window;
+  guideSpeak.hidden=!canSpeak;
+  const stopGuideSpeech=()=>{if(canSpeak){try{window.speechSynthesis.cancel()}catch(_){} }guideSpeaking=false;guideSpeak.textContent='🔊 Listen';guideSpeak.setAttribute('aria-label','Hear all steps')};
+  const renderInstallStep=()=>{
+    installGuideSteps.replaceChildren();const data=guideSteps[guideIndex];if(!data)return;
+    guideProgress.textContent='STEP '+(guideIndex+1)+' OF '+guideSteps.length;
+    const li=document.createElement('li');const text=document.createElement('span');text.className='install-step-text';text.textContent=data.text;li.appendChild(text);
+    if(data.visual){const visual=document.createElement('div');visual.className='install-visual';visual.innerHTML=`<span class="install-visual-icon">${installVisualIcon(data.icon||'check')}</span><span class="install-visual-label"></span>`;visual.querySelector('.install-visual-label').textContent=data.visual;li.appendChild(visual)}
+    installGuideSteps.appendChild(li);
+    const next=guideSteps[guideIndex+1];
+    // The next action remains readable BEFORE the browser menu opens.
+    guideHint.textContent=next?'Then: '+next.text:'Find LOWXXY AR on your Home Screen.';
+    guidePrevious.hidden=guideIndex===0;guideNext.textContent=next?'NEXT →':'DONE ✓';
+  };
+  const setInstallSteps=steps=>{guideSteps=steps.map(step=>typeof step==='string'?{text:step}:step);guideIndex=0;renderInstallStep()};
+  const setGuideDock=top=>{guideTop=top;installGuide.classList.toggle('dock-top',top);guideMove.textContent=top?'↓ Bottom':'↑ Top';guideMove.setAttribute('aria-label',top?'Move guide to bottom':'Move guide to top')};
+  const closeInstallGuide=()=>{installGuide.classList.remove('show');stopGuideSpeech()};
+  guideNext.addEventListener('click',()=>{if(guideIndex+1<guideSteps.length){guideIndex++;renderInstallStep()}else closeInstallGuide()});
+  guidePrevious.addEventListener('click',()=>{if(guideIndex>0){guideIndex--;renderInstallStep()}});
+  guideMove.addEventListener('click',()=>setGuideDock(!guideTop));
+  guideSpeak.addEventListener('click',()=>{
+    if(!canSpeak)return;if(guideSpeaking){stopGuideSpeech();return}
+    try{const u=new SpeechSynthesisUtterance(guideSteps.slice(guideIndex).map((step,i)=>'Step '+(guideIndex+i+1)+'. '+step.text).join(' '));u.rate=.86;u.onend=u.onerror=()=>{guideSpeaking=false;guideSpeak.textContent='🔊 Listen';guideSpeak.setAttribute('aria-label','Hear all steps')};guideSpeaking=true;guideSpeak.textContent='■ Stop';guideSpeak.setAttribute('aria-label','Stop spoken guide');window.speechSynthesis.speak(u)}catch(_){stopGuideSpeech()}
+  });
   const showInstallGuide=()=>{
+    stopGuideSpeech();setGuideDock(isIOS||isSamsung||isEdge&&isAndroid||isOpera&&isAndroid);
     installGuideNative.classList.add('hidden');
     installGuideTitle.textContent='ADD LOWXXY AR';
     if(isStandalone){installGuideCopy.textContent='Lowxxy AR is already installed on this device.';setInstallSteps([{text:'Close this message and launch Lowxxy AR from your Home Screen.',visual:'LOWXXY AR',icon:'home'}]);installGuide.classList.add('show');return}
@@ -1311,9 +1348,9 @@ window.addEventListener('DOMContentLoaded', () => {
       if(isSafari){
         installGuideCopy.textContent='Your iPhone is using Safari. Match the pictures below to what you see on your phone.';
         setInstallSteps([
-          {text:'Tap the Share button in Safari. It looks like a square with an arrow pointing up.',visual:'Share',icon:'share'},
-          {text:'Scroll the menu if needed, then tap Add to Home Screen.',visual:'Add to Home Screen',icon:'home'},
-          {text:'Tap Add in the top-right corner.',visual:'Add',icon:'check'},
+          {text:'Tap Share (square with up arrow). If hidden, tap the page menu first.',visual:'Share',icon:'share'},
+          {text:'Scroll down in the Share menu. Tap Add to Home Screen. If missing, tap Edit Actions to find it.',visual:'Add to Home Screen',icon:'home'},
+          {text:'Turn on Open as Web App if shown, then tap Add at the top.',visual:'Add',icon:'check'},
           {text:'Look for the Lowxxy AR icon on your Home Screen and open it.',visual:'LOWXXY AR',icon:'home'}
         ]);
       }else if(isChromeIOS){
@@ -1372,7 +1409,7 @@ window.addEventListener('DOMContentLoaded', () => {
       installGuideCopy.textContent='Chrome detected. Match these examples to what you see on your phone.';
       setInstallSteps([
         {text:'Tap the three-dot menu in the top-right corner.',visual:'⋮',icon:'menu'},
-        {text:'Tap Install app or Add to Home screen.',visual:'Install app / Add to Home screen',icon:'install'},
+        {text:'Scroll the menu to Install and create shortcut, Install app, or Add to Home screen.',visual:'Install app / Add to Home screen',icon:'install'},
         {text:'Tap Install or Add to confirm.',visual:'Install',icon:'check'},
         {text:'Open Lowxxy AR from your Home Screen.',visual:'LOWXXY AR',icon:'home'}
       ]);
@@ -1403,12 +1440,19 @@ window.addEventListener('DOMContentLoaded', () => {
         {text:'Confirm the installation.',visual:'Install',icon:'check'},
         {text:'Open Lowxxy AR from your Home Screen.',visual:'LOWXXY AR',icon:'home'}
       ]);
+    }else if(isDuck&&isAndroid){
+      installGuideTitle.textContent='ANDROID + DUCKDUCKGO';
+      setInstallSteps([
+        {text:'Tap the browser menu (three dots).',visual:'Menu',icon:'menu'},
+        {text:'Look for Add to Home Screen or Install. If neither appears, open LOWXXY in Chrome.',visual:'Add to Home Screen / Install',icon:'home'},
+        {text:'Tap Add or Install to confirm. In Chrome, tap Download App again.',visual:'Add / Install',icon:'check'}
+      ]);
     }else if(isAndroid){
       installGuideTitle.textContent=`ANDROID + ${browserName.toUpperCase()}`;
       installGuideCopy.textContent=`${browserName} detected. Look for buttons that match these examples.`;
       setInstallSteps([
         {text:'Open your browser menu.',visual:'Menu',icon:'menu'},
-        {text:'Tap Install app or Add to Home screen.',visual:'Install app / Add to Home screen',icon:'install'},
+        {text:'Scroll the menu to Install and create shortcut, Install app, or Add to Home screen.',visual:'Install app / Add to Home screen',icon:'install'},
         {text:'Confirm Install or Add.',visual:'Install / Add',icon:'check'},
         {text:'Open Lowxxy AR from your Home Screen.',visual:'LOWXXY AR',icon:'home'}
       ]);
@@ -1424,24 +1468,26 @@ window.addEventListener('DOMContentLoaded', () => {
     installGuide.classList.add('show');
   };
   if(isStandalone)installButton.classList.add('hidden');
-  window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();deferredInstallPrompt=event;if(!isStandalone)installButton.classList.remove('hidden')});
+  window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();deferredInstallPrompt=event;if(!isStandalone){installButton.classList.remove('hidden');if(installGuide.classList.contains('show'))installGuideNative.classList.remove('hidden')}});
   window.addEventListener('appinstalled',()=>{deferredInstallPrompt=null;installButton.classList.add('hidden');closeInstallGuide()});
   installButton.addEventListener('click',async()=>{
     installHelp.style.display='none';
-    if(deferredInstallPrompt&&!isInAppBrowser&&!isIOS){
+    if(deferredInstallPrompt&&!isInAppBrowser){
       try{
-        deferredInstallPrompt.prompt();
-        const choice=await deferredInstallPrompt.userChoice;
-        if(choice?.outcome==='accepted'){deferredInstallPrompt=null;return}
+        const prompt=deferredInstallPrompt;deferredInstallPrompt=null;prompt.prompt();
+        const choice=await prompt.userChoice;
+        if(choice?.outcome==='accepted'){closeInstallGuide();return}
       }catch(error){console.warn('Native install prompt failed',error)}
     }
     showInstallGuide();
   });
   installGuideNative.addEventListener('click',async()=>{
     if(!deferredInstallPrompt){showInstallGuide();return}
-    try{deferredInstallPrompt.prompt();const choice=await deferredInstallPrompt.userChoice;if(choice?.outcome==='accepted'){deferredInstallPrompt=null;closeInstallGuide()}}catch(error){console.warn('Native install prompt failed',error)}
+    try{const prompt=deferredInstallPrompt;deferredInstallPrompt=null;prompt.prompt();const choice=await prompt.userChoice;if(choice?.outcome==='accepted')closeInstallGuide();else installGuideNative.classList.add('hidden')}catch(error){console.warn('Native install prompt failed',error);showInstallGuide()}
   });
   installGuideClose.addEventListener('click',closeInstallGuide);
+  startButton.addEventListener('click',closeInstallGuide);
+  document.querySelector('#playgroundHome').addEventListener('click',closeInstallGuide);
   installGuide.addEventListener('click',event=>{if(event.target===installGuide)closeInstallGuide()});
   document.addEventListener('keydown',event=>{if(event.key==='Escape'&&installGuide.classList.contains('show'))closeInstallGuide()});
   shopButton.addEventListener('click',()=>{navigateTo('https://lowxxy.myshopify.com')});scene.addEventListener('loaded',()=>{arSystem=scene.systems['mindar-image-system']});
@@ -1598,7 +1644,7 @@ window.addEventListener('DOMContentLoaded', () => {
   }
   window.addEventListener('focus',checkScannerAfterFocus);
   window.addEventListener('pageshow',event=>{if(event.persisted){scannerLeaving=false;checkScannerAfterFocus()}});
-  if('serviceWorker'in navigator){navigator.serviceWorker.register('./service-worker.js?v=351',{updateViaCache:'none'}).catch(err=>console.warn('SW registration failed',err))}
+  if('serviceWorker'in navigator){navigator.serviceWorker.register('./service-worker.js?v=352',{updateViaCache:'none'}).catch(err=>console.warn('SW registration failed',err))}
   function rememberScannerReturn(){try{sessionStorage.setItem('lowxxy-return-url',location.href);sessionStorage.setItem('lowxxy-session-started','1');sessionStorage.setItem('lowxxy-resume-ar','1')}catch(e){}}
   function closeScannerForPage(){return Promise.race([suspendScanner(true),new Promise(r=>setTimeout(r,500))])}
   collectionButton.addEventListener('click',()=>{rememberScannerReturn();window.LXLoading.navigate('./collection.html?v=311','Opening your collection…','LOWXXY COLLECTION',closeScannerForPage)});
