@@ -1,6 +1,6 @@
-/* LOWXXY AR V263 conveyor pickup recovery + printer stability + original animated TV welcome + Fast Start: small AR shell, immutable assets on demand,
+/* LOWXXY AR V265 single-shirt four-press cycle + conveyor pickup recovery + printer stability + original animated TV welcome + Fast Start: small AR shell, immutable assets on demand,
    latest workshop only when requested. */
-const CACHE_NAME='lowxxy-ar-v349-conveyor-pickup';
+const CACHE_NAME='lowxxy-ar-v351-single-shirt';
 const SCOPE=new URL(self.registration.scope);
 const local=path=>new URL(path,SCOPE).href;
 const CORE=[

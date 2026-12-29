@@ -2285,7 +2285,7 @@ function coopLobbyShirtState(){
 }
 function coopLobbyMachineState(){
  const w=lobby.wobble.belt;
- return {items:lobby.items.map(o=>({serial:o.serial,u:o.u,speed:o.speed,fall:o.fall===null?null:Math.max(0,clock-o.fall),over:o.over,art:o.artKey||coopLocalArtKey(o.art)})),stack:lobby.stack.map(coopLocalArtKey),heat:lobby.heat,printing:Math.max(0,(lobby.printUntil||0)-clock),cooling:Math.max(0,lobby.coolUntil-clock),paused:!!(dialogOpen||painting||hidden),wobble:w?{dir:w.dir,amount:w.amount,age:Math.max(0,clock-w.start)}:null};
+ return {items:lobby.items.map(o=>({serial:o.serial,u:o.u,speed:o.speed,fall:o.fall===null?null:Math.max(0,clock-o.fall),over:o.over,art:o.artKey||coopLocalArtKey(o.art)})),stack:lobby.stack.map(coopLocalArtKey),heat:lobby.heat,printCount:lobby.printCount||0,waiting:!!lobby.printWaiting,printing:Math.max(0,(lobby.printUntil||0)-clock),cooling:Math.max(0,lobby.coolUntil-clock),paused:!!(dialogOpen||painting||hidden),wobble:w?{dir:w.dir,amount:w.amount,age:Math.max(0,clock-w.start)}:null};
 }
 function coopLobbyMachineApply(m){
  if(!m||!Array.isArray(m.items)||!Array.isArray(m.stack))return;
@@ -2297,7 +2297,7 @@ function coopLobbyMachineApply(m){
   return Object.assign(old,{serial:o.serial,u:visual,speed:clamp(o.speed,0,3),fall,over:!!o.over,artKey:o.art,art:coopArtTexture(o.art)});
  });
  if(!coop.queue.some(e=>e.type==='lobby-spill'))lobby.stack=m.stack.slice(0,LOBBY_CAP).map(coopArtTexture);
- lobby.heat=clamp(Number(m.heat)||0,0,6.4);lobby.printUntil=clock+clamp(Number(m.printing)||0,0,2);lobby.coolUntil=m.cooling>0?clock+clamp(m.cooling,0,10):0;
+ lobby.heat=clamp(Number(m.heat)||0,0,6.4);lobby.printCount=clamp(Math.floor(Number(m.printCount)||0),0,LOBBY_BATCH);lobby.hostPrintWaiting=!!m.waiting;lobby.printUntil=clock+clamp(Number(m.printing)||0,0,2);lobby.coolUntil=m.cooling>0?clock+clamp(m.cooling,0,10):0;
  const w=m.wobble;if(w&&coopVec(w.dir)&&Number.isFinite(w.amount))lobby.wobble.belt={dir:w.dir,amount:w.amount,start:clock-clamp(Number(w.age)||0,0,10000)};
 }
 function coopTakeMovingShirt(serial){
@@ -6232,7 +6232,7 @@ function draw(){
  gl.useProgram(groundProgram);bindRenderMesh(groundVAO);gl.enable(gl.BLEND);if(worldCameraActive&&!workshopActive())gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);else gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.uniformMatrix4fv(groundProgram.camera,false,camMatrix);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,groundProgram.logoTexture);gl.uniform1i(groundProgram.floorLogo,0);const bx=workshopActive()?boxPosition():[0,0,0];gl.uniform2f(groundProgram.boxXZ,bx[0],bx[2]);gl.uniform1f(groundProgram.boxGlow,fullBoxGlowRadius());gl.uniform1f(groundProgram.workshop,workshopActive()?1:0);gl.uniform1f(groundProgram.theatre,theatreActive()?1:0);gl.uniform1f(groundProgram.coopStage,coopShift()?1:0);gl.uniform1f(groundProgram.stageTick,clock);gl.uniform3fv(groundProgram.stageEye,cam.eye);gl.uniform1f(groundProgram.liveWorld,worldCameraActive&&!workshopActive()?1:0);let shadowVisibility=lobbyActive()&&lobby.insideBox?0:1;if(worldPortal){const a=performance.now()-worldPortal.at;if(worldPortal.phase==='dive')shadowVisibility=1-smooth(clamp(a/220,0,1));else if(worldPortal.phase==='leave')shadowVisibility=1-smooth(clamp(a/250,0,1));else if(worldPortal.phase==='loading')shadowVisibility=0;else if(worldPortal.phase==='drop')shadowVisibility=smooth(clamp((a-400)/250,0,1));}else if(playgroundIntro)shadowVisibility=smooth(clamp((introPhase(performance.now()-playgroundIntro.at)-.32)/.32,0,1));gl.uniform1f(groundProgram.shadowVisibility,shadowVisibility);gl.uniform3f(groundProgram.shadow,root[0],Math.max(0,root[1]-baseY),root[2]);
  const shadowData=[];for(const id of ['booth','design','belt','tramp','box']){const st=stations[id],p=workshopActive()?(lobbyActive()?lobbyPos(id):id==='box'?boxPosition():st.pos):[99,0,99],d=workshopActive()?stationDims(id):[.01,.01,.01],a=st.angle,c=Math.abs(Math.cos(a)),sn=Math.abs(Math.sin(a)),h=Math.max(0,p[1])*.16;shadowData.push(p[0],p[2],Math.max(.12,(d[0]*c+d[2]*sn)*.63+h),Math.max(.12,(d[2]*c+d[0]*sn)*.63+h));}gl.uniform4fv(groundProgram.propShadows,new Float32Array(shadowData));const fp=coop.active&&coop.peer&&!coop.peer.outside&&!coop.peer.insideBox&&!worldCameraActive?coop.peer.root:null;gl.uniform1f(groundProgram.friendVisibility,fp?1:0);gl.uniform3f(groundProgram.friendShadow,fp?fp[0]:99,fp?Math.max(0,fp[1]-baseY):0,fp?fp[2]:99);
  gl.drawArrays(gl.TRIANGLES,0,6);gl.disable(gl.BLEND);
- if(!painting){drawWorkshop();drawFreeShirts();}else{const ring=W('#bounce-ring');if(ring)ring.hidden=true;}
+ if(!painting){drawWorkshop();drawFreeShirts();if(lobbyActive())drawLobbySmoke();}else{const ring=W('#bounce-ring');if(ring)ring.hidden=true;}
  if(worldPortal?.phase==='loading'||(playgroundIntro&&introPhase(performance.now()-playgroundIntro.at)<.075)||(lobbyActive()&&lobby.insideBox&&!painting)){if(coop.active){coopDrawRemote();coopRing()}updateWorkshopFX();return}
  gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);gl.useProgram(program);bindRenderMesh(bodyMesh);bindBodyPaint();
  if(!theatrePoseUploaded){deformBody();gl.bindBuffer(gl.ARRAY_BUFFER,bodyMesh.vb);gl.bufferSubData(gl.ARRAY_BUFFER,0,skinnedVertices);}gl.uniformMatrix4fv(program.camera,false,camMatrix);const portal=playgroundIntro||worldPortal;const clipOn=portal&&(playgroundIntro?introPhase(performance.now()-portal.at)<.635:(portal.phase==='dive'||portal.phase==='leave'));gl.uniform1f(gl.getUniformLocation(program,'portalActive'),clipOn?1:0);if(clipOn){if(portal.phase==='leave')gl.uniform4f(gl.getUniformLocation(program,'portalPlane'),0,1,0,portal.cut);else gl.uniform4f(gl.getUniformLocation(program,'portalPlane'),...portal.dir,dot(portal.from,portal.dir));}drawInkMesh(program,rig.indexCount,vintageActive());gl.uniform1f(gl.getUniformLocation(program,'portalActive'),0);if(coop.active){coopDrawRemote();coopRing()}updateWorkshopFX();
@@ -9187,18 +9187,18 @@ function workClickAt(x,y){
 
 // Workshop sandbox. None of this state is serialized to the scored shift.
 // Original station assets, original shirt meshes and the same character rig.
-const LOBBY_CAP=5,LOBBY_BELT_MAX=3,LOBBY_COOL=7.5;
-const LOBBY_PRINT_GAP=.32,LOBBY_PRINT_INTERVAL=.45,LOBBY_FLOOR_LIMIT=8,LOBBY_SHIRT_BUDGET=13,LOBBY_FREE_MAX=10;
+const LOBBY_CAP=4,LOBBY_BELT_MAX=1,LOBBY_COOL=5,LOBBY_BATCH=4;
+const LOBBY_PRINT_GAP=.32,LOBBY_FLOOR_LIMIT=8,LOBBY_SHIRT_BUDGET=13,LOBBY_FREE_MAX=10;
 function lobbyLooseCount(){
  const remote=coop.active&&coop.inLobby&&Array.isArray(coop.peer?.lobbyShirts)?Math.min(LOBBY_FREE_MAX+1,coop.peer.lobbyShirts.length):0;
  return freeShirts.length+(shirtDrag?1:0)+remote;
 }
 function lobbyPrintCapacity(){
  const loose=lobbyLooseCount();
- return loose<LOBBY_FLOOR_LIMIT&&lobby.items.length<LOBBY_BELT_MAX&&loose+lobby.items.length+lobby.stack.length<LOBBY_SHIRT_BUDGET;
+ return loose<LOBBY_FLOOR_LIMIT&&lobby.items.length<LOBBY_BELT_MAX&&lobby.stack.length<LOBBY_CAP&&loose+lobby.items.length+lobby.stack.length<LOBBY_SHIRT_BUDGET;
 }
 function playgroundFreeLimit(){return lobbyActive()?LOBBY_FREE_MAX:SHIRT_MAX}
-function freshLobby(){return {items:[],stack:[],heat:0,coolUntil:0,nextPrint:clock+2.5,lastTap:-99,serial:0,props:{box:{p:stations.box.pos.slice(),v:V(),q:qaxis(Y,stations.box.angle),spin:V(),air:false},tramp:{p:stations.tramp.pos.slice(),v:V(),q:qaxis(Y,stations.tramp.angle),spin:V(),air:false}},drag:null,jump:null,pending:null,returnBox:null,wobble:{},fx:[],lastRoot:null,hitAt:{},lastCustomer:-99,customerMood:'normal',customerAt:-99,customerLove:true}}
+function freshLobby(){return {items:[],stack:[],heat:0,coolUntil:0,printCount:0,printUntil:0,lastTap:-99,serial:0,props:{box:{p:stations.box.pos.slice(),v:V(),q:qaxis(Y,stations.box.angle),spin:V(),air:false},tramp:{p:stations.tramp.pos.slice(),v:V(),q:qaxis(Y,stations.tramp.angle),spin:V(),air:false}},drag:null,jump:null,pending:null,returnBox:null,wobble:{},fx:[],lastRoot:null,hitAt:{},lastCustomer:-99,customerMood:'normal',customerAt:-99,customerLove:true}}
 let lobby=freshLobby(),carriedShirt=null;
 function lobbyActive(){return workEnabled&&!shiftActive&&!practice&&!work.ended}
 function shirtPlayActive(){return !workEnabled||lobbyActive()}
@@ -9296,37 +9296,33 @@ function spawnPlayShirt(p,v,art=null,forceInspect=false,size=SHIRT_SCALE){
 function lobbyPrint(manual=false,remoteArt=undefined){
  if(!lobbyActive()||!manual)return false;
  const shared=coop.active&&coop.inLobby;
+ if(clock<lobby.coolUntil){lobbyMessage('Printer cooling down…');return false}
+ // Both devices observe the same host batch; busy taps never create jobs.
+ if(lobby.items.length||lobby.printWaiting||lobby.hostPrintWaiting||(lobby.printCount||0)>=LOBBY_BATCH)return false;
+ if(!lobbyPrintCapacity()){lobbyMessage('Printer full! Clear the box or a few shirts.');return false}
  if(shared&&coopGuest()){
   const now=performance.now();
-  // At most one unacknowledged printer command, even on a slow connection.
-  if(now-(lobby.netPrintTap??-Infinity)<LOBBY_PRINT_GAP*1000||coop.queue.some(e=>e.type==='lobby-print'))return false;
-  if(clock<lobby.coolUntil){lobbyMessage('Printer cooling down…');return false}
-  lobby.netPrintTap=now;
-  if(!lobbyPrintCapacity()){lobbyMessage('Printer full! Clear some shirts.');return false}
-  if(coopBacklog()>12000)return false;
-  const art=coopLocalArtKey(currentShirtTexture());coopEmit('lobby-print',{art});lobbyMessage('Printing your design…');return true
+  if(now-(lobby.netPrintTap??-Infinity)<LOBBY_PRINT_GAP*1000||coop.queue.some(e=>e.type==='lobby-print')||coopBacklog()>12000)return false;
+  lobby.netPrintTap=now;const art=coopLocalArtKey(currentShirtTexture());coopEmit('lobby-print',{art});return true;
  }
- if(clock<lobby.coolUntil){lobbyMessage('Printer cooling down…');return false}
  if(clock-lobby.lastTap<LOBBY_PRINT_GAP)return false;
- if(lobby.printWaiting){lobbyMessage('Waiting for the shirt design…');return false}
  lobby.lastTap=clock;
- lobby.heat=Math.min(6.4,lobby.heat+1.4);
- if(lobby.heat>=6.4){lobby.coolUntil=clock+5;lobby.printUntil=clock;lobby.nextPrint=lobby.coolUntil;lobbyWobble('belt',[.25,.35,.14],.8);lobbyMessage('Printer overheated! Let it cool down.');return true;}
- if(!lobbyPrintCapacity()){lobbyMessage('Printer full! Clear some shirts.');return false}
- // Repeated taps can heat the machine, but may not extend or queue a print burst.
- if(clock<(lobby.printUntil||0))return false;
  const tex=remoteArt!==undefined?coopArtTexture(remoteArt):currentShirtTexture();
  lobby.printKey=shared?(remoteArt!==undefined?remoteArt:coopLocalArtKey(tex)):null;lobby.printTexture=tex;
- if(shared&&remoteArt!==undefined&&remoteArt&&!tex){lobby.printWaiting=remoteArt;lobby.printWaitingAt=clock;lobby.printUntil=clock;lobbyMessage('Waiting for your friend’s design…');return true;}
- lobby.printUntil=clock+.9;lobby.nextPrint=Math.max(clock,lobby.nextPrint>clock&&lobby.nextPrint-clock<=LOBBY_PRINT_INTERVAL?lobby.nextPrint:clock);
- lobbyWobble('belt',[.25,.35,.14],.36);lobbyMessage(lobby.heat>4?'Whoa! Print party!':'Printing your design…');return true;
+ // A remote design can take a moment to arrive; reserve this single press
+ // and create exactly one shirt once its texture arrives.
+ if(shared&&remoteArt!==undefined&&remoteArt&&!tex){lobby.printWaiting=remoteArt;lobby.printWaitingAt=clock;lobbyMessage('Waiting for your friend’s design…');return true;}
+ return lobbyPrintOne();
 }
-function lobbyPrintSpeed(){return .52+.20*Math.min(6.4,lobby.heat)}
+function lobbyPrintSpeed(){return 1.0}
 function lobbyPrintOne(){
- if(!lobbyPrintCapacity()){lobby.printUntil=clock;return;}
- const back=lobby.items.reduce((m,o)=>o.fall===null?Math.min(m,o.u):m,1);
- if(back<.16)return;
- lobby.items.push({u:0,speed:lobbyPrintSpeed(),art:coop.active&&coop.inLobby?coopArtTexture(lobby.printKey):lobby.printTexture,artKey:coop.active&&coop.inLobby?lobby.printKey:null,over:lobby.heat>3||lobby.stack.length>=LOBBY_CAP,serial:++lobby.serial,fall:null});
+ if(!lobbyPrintCapacity()||(lobby.printCount||0)>=LOBBY_BATCH)return false;
+ lobby.printCount=(lobby.printCount||0)+1;
+ lobby.printUntil=clock+.35;
+ lobby.items.push({u:0,speed:lobbyPrintSpeed(),art:coop.active&&coop.inLobby?coopArtTexture(lobby.printKey):lobby.printTexture,artKey:coop.active&&coop.inLobby?lobby.printKey:null,over:false,serial:++lobby.serial,fall:null});
+ lobbyWobble('belt',[.25,.35,.14],.25);
+ lobbyMessage('Printing shirt '+lobby.printCount+' of '+LOBBY_BATCH+'…');
+ return true;
 }
 function lobbyBeltCenter(o){const p=beltCoordinates(clamp(o.u,0,1));p[1]+=.012+workAssets.models.shirt.size[1]*.52;return p}
 function pickLobbyBeltShirt(x,y){const r=gameRect(canvas);let best=null;for(const o of lobby.items){if(o.u<0||o.fall!==null)continue;const p=project(lobbyBeltCenter(o)),d=workAssets.models.shirt.size,pts=[];for(const a of [-1,1])for(const b of [-1,1])pts.push(project(add(lobbyBeltCenter(o),rot(beltShirtQ,[a*d[0]*.525,b*d[1]*.525,0]))));const xx=pts.map(v=>v[0]),yy=pts.map(v=>v[1]);if(x-r.left>=Math.min(...xx)-7&&x-r.left<=Math.max(...xx)+7&&y-r.top>=Math.min(...yy)-7&&y-r.top<=Math.max(...yy)+7&&(!best||p[2]<best.depth)){const center=lobbyBeltCenter(o),origin=sub(center,rot(beltShirtQ,[0,d[1]*1.05*.5,0])),hit=meshTapDepth('shirt',origin,beltShirtQ,[1.05,1.05,1.05],x,y);if(Number.isFinite(hit)){const depth=project(add(cam.eye,mul(screenRay(x,y),hit)))[2];if(!best||depth<best.depth)best={item:o,depth}}}}return best}
@@ -9338,12 +9334,12 @@ function spillLobbyBox(velocity=[0,.7,1],aim=false){
 }
 function lobbyBeltTick(){
  if(coop.active&&coop.inLobby&&coopGuest()){coopLobbyBeltGuestTick();return;}
- if(lobby.printWaiting){const tex=coopArtTexture(lobby.printWaiting);if(tex){lobby.printTexture=tex;lobby.printWaiting=null;lobby.printUntil=clock+.9;lobby.nextPrint=clock;lobbyWobble('belt',[.25,.35,.14],.36);}else if(clock-(lobby.printWaitingAt??clock)>12){lobby.printWaiting=null;lobbyMessage('Design transfer incomplete. Tap the printer to retry.');}}
- if(!lobby.printWaiting&&clock<(lobby.printUntil||0)&&clock>=lobby.nextPrint&&clock>=lobby.coolUntil){
-  lobby.nextPrint=clock+LOBBY_PRINT_INTERVAL;lobbyPrintOne();
+ if(lobby.coolUntil>0&&clock>=lobby.coolUntil){lobby.coolUntil=0;lobby.printCount=0;lobby.heat=0;lobbyMessage('The printer is ready again.');}
+ if(lobby.printWaiting){
+  const tex=coopArtTexture(lobby.printWaiting);
+  if(tex){lobby.printTexture=tex;lobby.printWaiting=null;if(!lobbyPrintOne())lobbyMessage('Printer full! Clear the box or a few shirts.');}
+  else if(clock-(lobby.printWaitingAt??clock)>12){lobby.printWaiting=null;lobbyMessage('Design transfer incomplete. Tap the printer to retry.');}
  }
-
- if(clock>=lobby.coolUntil){lobby.heat=Math.max(0,lobby.heat-DT*.64);if(lobby.coolUntil&&clock-lobby.coolUntil<DT*2){lobby.heat=0;lobbyMessage('The printer is ready again.')}}
  for(const o of lobby.items){
   if(o.fall!==null){if(clock-o.fall>=.56){if(!o.over&&lobby.stack.length<LOBBY_CAP&&lobby.drag?.key!=='box'&&!lobby.props.box.air&&!lobby.props.box.worn&&!lobby.returnBox){lobby.stack.push(o.artKey?coopArtTexture(o.artKey):o.art);lobbyWobble('box',[.02,.2,.12],.19)}
     else if(lobbyLooseCount()<LOBBY_FLOOR_LIMIT)spawnPlayShirt(add(beltCoordinates(1),[-.55,.15,.46]),[-1.4+(Math.random()-.5)*.9,.55,.85+Math.random()*.9],o.art,false,1.52+Math.random()*.35);
@@ -9352,6 +9348,12 @@ function lobbyBeltTick(){
   o.speed=lobbyPrintSpeed();o.u+=DT*o.speed;if(o.u>=1){o.u=1;o.fall=clock}
  }
  lobby.items=lobby.items.filter(o=>!o.done);
+ // Cool only after the fourth accepted shirt finishes its journey (or is
+ // intentionally lifted off the belt). No new jobs are buffered.
+ if((lobby.printCount||0)>=LOBBY_BATCH&&!lobby.items.length&&!lobby.printWaiting&&!lobby.coolUntil){
+  lobby.coolUntil=clock+LOBBY_COOL;lobby.printUntil=clock;
+  lobbyWobble('belt',[.25,.35,.14],.5);lobbyMessage('Printer cooling down…');
+ }
 }
 function beginLobbyJump(streak=0){
  if(!lobbyActive()||lobby.props.tramp.air){lobbyMessage('Let the trampoline land first.');return}
@@ -9707,7 +9709,7 @@ function drawLobbyWorkshop(){
   if(id==='tramp'&&lobby.jump){const t=(clock-lobby.jump.at)/lobby.jump.duration,c=Math.max(0,1-Math.min(t,1-t)*9);stretch[1]*=1-.23*c}
   const q=qmul(qaxis(Z,tilt[2]),qmul(qaxis(X,tilt[0]),coop.active&&coop.inLobby&&!coopWorldOwns(id)&&lobby.props[id]?coopPropRender(lobby.props[id]).q:lobbyQ(id)));
   const renderPos=coop.active&&coop.inLobby&&!coopWorldOwns(id)&&lobby.props[id]?coopPropRender(lobby.props[id]).p:lobbyPos(id);
-  if(id!=='design'&&!lobby.props[id]?.hidden){const hatScale=id==='box'?boxVisualScale(lobby.props.box):null,scale=id==='box'?stretch.map((v,k)=>v*boxGagScale()[k]):stretch;drawWorkModelQ(id==='booth'?'booth-base':id,renderPos,q,hatScale||mul(scale,s.size));if(id==='belt')drawBeltAttachments(lobbyPos(id),q,mul(scale,s.size),(clock<(lobby.printUntil||0)||lobby.items.length)?clamp(Math.floor(lobby.heat/1.6),0,3):-1);}
+  if(id!=='design'&&!lobby.props[id]?.hidden){const hatScale=id==='box'?boxVisualScale(lobby.props.box):null,scale=id==='box'?stretch.map((v,k)=>v*boxGagScale()[k]):stretch;drawWorkModelQ(id==='booth'?'booth-base':id,renderPos,q,hatScale||mul(scale,s.size));if(id==='belt')drawBeltAttachments(lobbyPos(id),q,mul(scale,s.size),clamp((lobby.printCount||0)-1,-1,3));}
  }
  for(let j=0;j<2;j++){const b=coop.active&&coop.inLobby&&!coopWorldOwns('booth')?coopPropRender(lobby.props.booth):{p:lobbyPos('booth'),q:lobbyQ('booth')},q=b.q,p=b.p,sc=stations.booth.size,c=[-.302,.184,j===0?-.3855:.1665],wq=qaxis(Z,lobby.props.booth.wheelRoll||0),origin=add(p,rot(q,mul(sub(c,rot(wq,c)),sc)));drawWorkModelQ('booth-wheel-'+j,origin,qmul(q,wq),[sc,sc,sc])}
  for(const [id,f] of Object.entries(lobby.props))if(f.extra){if(f.spill){const spread=.65+.35*smooth((clock-f.spill.at)/.35);drawWorkModelQ('spill-'+f.key,f.spill.p,qaxis(Y,f.spill.heading),[spread,1,spread])}drawLooseProp(id,f)}
@@ -9725,8 +9727,19 @@ function drawLobbyWorkshop(){
  const p=project(add(customer,[0,.52,0])),el=W('#lobby-bubble'),[top,bottom]=hudInsets();
  el.hidden=p[0]<12||p[0]>canvas.clientWidth-12||p[1]<top||p[1]>bottom;
  if(!el.hidden){el.style.left=clamp(p[0],28,canvas.clientWidth-28)+'px';el.style.top=clamp(p[1]-16,top+25,bottom-12)+'px';el.classList.toggle('love',m==='happy');el.classList.toggle('hate',m==='mad');W('#lobby-heart').textContent=m==='happy'?'♥':m==='mad'?'💔':'';W('#lobby-shirt-icon').hidden=m!=='normal'}
- const smoke=W('#belt-smoke'),remaining=lobby.coolUntil-clock;smoke.hidden=remaining<=0;
- if(!smoke.hidden)for(let i=0;i<smoke.children.length;i++){const f=((clock*.57+i*.137)%1),world=stationTransform(b,[.43+Math.sin(i*2.4+f*3)*.19*f,.82+f*.78,-.37-f*.12]),p=project(world),size=(.14+.32*f)*canvas.clientHeight/(p[2]*cam.tan),el=smoke.children[i];el.style.left=p[0]+'px';el.style.top=p[1]+'px';el.style.width=size+'px';el.style.height=size+'px';el.style.opacity=(Math.min(1,remaining/1.3)*Math.sin(Math.PI*f)*.58).toFixed(3)}
+
+}
+
+// Smoke is a screen-space effect. Draw it once using the real camera, never
+// during the mirrored pass, and use the actual conveyor station transform.
+function drawLobbySmoke(){
+ const smoke=W('#belt-smoke'),remaining=lobby.coolUntil-clock;
+ if(!smoke)return;smoke.hidden=remaining<=0;if(smoke.hidden)return;
+ const life=LOBBY_COOL-remaining,fade=Math.min(1,Math.max(0,life)/.55,remaining/1.3);
+ for(let i=0;i<smoke.children.length;i++){
+  const f=((Math.max(0,life)*.57+i*.137)%1),world=stationTransform(stations.belt,[.43+Math.sin(i*2.4+f*3)*.19*f,.82+f*.78,-.37-f*.12]),p=project(world);
+  const size=Math.min(160,(.14+.32*f)*canvas.clientHeight/(Math.max(.2,p[2])*cam.tan)),el=smoke.children[i];el.style.left=p[0]+'px';el.style.top=p[1]+'px';el.style.width=size+'px';el.style.height=size+'px';el.style.opacity=(fade*Math.sin(Math.PI*f)*.58).toFixed(3);
+ }
 }
 
 // Shirt inspection becomes an actual carry state. The original skeleton
