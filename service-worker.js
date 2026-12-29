@@ -1,6 +1,6 @@
-/* LOWXXY AR V261 printer stability + terms notice + original animated TV welcome + Fast Start: small AR shell, immutable assets on demand,
+/* LOWXXY AR V263 conveyor pickup recovery + printer stability + original animated TV welcome + Fast Start: small AR shell, immutable assets on demand,
    latest workshop only when requested. */
-const CACHE_NAME='lowxxy-ar-v347-printer-stability';
+const CACHE_NAME='lowxxy-ar-v349-conveyor-pickup';
 const SCOPE=new URL(self.registration.scope);
 const local=path=>new URL(path,SCOPE).href;
 const CORE=[
