@@ -1,0 +1,2 @@
+LOWXXY V295 — MATCHING GOLD JETPACK
+Replace index.html, playground.html, reel-run.html and service-worker.js. Same smaller twin gold canisters on pickup and worn on Lowxxy; animated exhaust particles; jetpack appears only after slogan impact and is more common (first or second eligible bonus, then every 2–3). Rib ends blend into walls, no balls. Shirt loops contain only shirts, with the single crown unchanged. AR and all other gameplay preserved.
