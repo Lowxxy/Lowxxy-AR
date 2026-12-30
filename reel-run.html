@@ -3509,7 +3509,7 @@ function makeInk(){const fp=gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER,gl.HI
  };
 }
 
-let ink=null,prog;function initProgram(){return program('attribute vec3 p,n,c;uniform mat4 vp,m;varying mediump vec3 N,C,W;void main(){vec4 w=m*vec4(p,1.);W=w.xyz;N=normalize(mat3(m)*n);C=c;gl_Position=vp*w;}','precision mediump float;varying mediump vec3 N,C,W;uniform float uFlat,uToon;uniform sampler2D boothImage,crownImage;void main(){vec3 n=normalize(N);float light=max(0.,dot(n,normalize(vec3(-.45,1.,.70))));float shade=uToon>.5?(light<.33?.62:light<.68?.82:1.):.57+.43*light;vec3 v=clamp(C*mix(shade,1.,uFlat)+.035,0.,1.);float spot=1.-smoothstep(6.5,15.5,length(vec2(W.x,(W.z+27.8)*.82)));float lane=(1.-smoothstep(1.2,4.5,abs(W.x)))*(1.-smoothstep(1.,24.,-W.z))*.83*smoothstep(-6.,-2.4,W.y);float illum=.30+.70*max(spot,lane);float e=min(C.x-.35,min(C.y-(.52-.24*(C.x-.35)),(.52+.64*(C.x-.35))-C.y));vec2 cuv=vec2((C.x-.5)*3.+.5,(.4285-C.y*.65)/.167);float cm=0.;if(cuv.x>=0.&&cuv.x<=1.&&cuv.y>=0.&&cuv.y<=1.)cm=texture2D(crownImage,cuv).r;v=uFlat>3.5?vec3(mix(.98,.025,cm)*shade):uFlat>2.5?texture2D(boothImage,clamp(C.xy,0.,1.)).rgb*(.82+.18*light):uFlat>1.5?vec3(mix(.008,1.,smoothstep(-.025,.025,e))):v;if(uToon>.5){float gray=dot(v,vec3(.299,.587,.114));v=mix(v,vec3(gray),.10)*.94;}else v*=illum;gl_FragColor=vec4(v,uToon>.5?uToon:.25);}');}
+let ink=null,prog;function initProgram(){return program('attribute vec3 p,n,c;uniform mat4 vp,m;varying mediump vec3 N,C,W;void main(){vec4 w=m*vec4(p,1.);W=w.xyz;N=normalize(mat3(m)*n);C=c;gl_Position=vp*w;}','precision mediump float;varying mediump vec3 N,C,W;uniform float uFlat,uToon;uniform sampler2D boothImage,crownImage;void main(){vec3 n=normalize(N);float light=max(0.,dot(n,normalize(vec3(-.45,1.,.70))));float shade=uToon>.5?(light<.33?.62:light<.68?.82:1.):.57+.43*light;vec3 v=clamp(C*mix(shade,1.,uFlat)+.035,0.,1.);float spot=1.-smoothstep(6.5,15.5,length(vec2(W.x,(W.z+27.8)*.82)));float lane=(1.-smoothstep(1.2,4.5,abs(W.x)))*(1.-smoothstep(1.,24.,-W.z))*.83*smoothstep(-6.,-2.4,W.y);float illum=.30+.70*max(spot,lane);float e=min(C.x-.35,min(C.y-(.52-.24*(C.x-.35)),(.52+.64*(C.x-.35))-C.y));vec2 cuv=vec2((C.x-.5)*3.+.5,(.4285-C.y*.65)/.167);float cm=0.;if(uFlat>3.5&&cuv.x>=0.&&cuv.x<=1.&&cuv.y>=0.&&cuv.y<=1.)cm=texture2D(crownImage,cuv).r;v=uFlat>3.5?vec3(mix(.98,.025,cm)*shade):uFlat>2.5?texture2D(boothImage,clamp(C.xy,0.,1.)).rgb*(.82+.18*light):uFlat>1.5?vec3(mix(.008,1.,smoothstep(-.025,.025,e))):v;if(uToon>.5){float gray=dot(v,vec3(.299,.587,.114));v=mix(v,vec3(gray),.10)*.94;}else v*=illum;gl_FragColor=vec4(v,uToon>.5?uToon:.25);}');}
 try{prog=initProgram();ink=gl.software?null:makeInk();if(ink){ink.begin(4,4);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.disable(gl.DITHER)}}catch(e){console.warn('WebGL ink renderer unavailable, using Canvas renderer',e);gl=fallback();ink=null;prog=initProgram()}
 const vpU=gl.getUniformLocation(prog,'vp'),mU=gl.getUniformLocation(prog,'m'),flatU=gl.getUniformLocation(prog,'uFlat'),toonU=gl.getUniformLocation(prog,'uToon');gl.useProgram(prog);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.clearColor(0,0,0,0);
 const bytes=s=>Uint8Array.from(atob(s),v=>v.charCodeAt(0)),packed=id=>{const A='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/',B='n6dAWPV/bBorzjJ2pkL7NKySXq0U38xuTCFsafc1ZGtOHR+i4vhM9eEIgwQ5YlmD',l=Object.fromEntries([...B].map((v,i)=>[v,A[i]]));return $(id).textContent.replace(/[A-Za-z0-9+/]/g,v=>l[v]||v)};
@@ -3556,7 +3556,11 @@ const frogHeadWeights=frog.map((p,num)=>{
  for(let i=0;i<p.count;i++)w[i]=originalHeadMask[i]/255;
  return w;
 });
-function animateFrog(t){
+function frogExpression(t){let shaking=whipPhase(t),spinning=spinPhase(t),slamming=slamPhase(t);
+ return wheelRun&&wheelAge(t)>WHEEL_RELEASE+.42?'happyOpen':wheelRun&&wheelAge(t)>WHEEL_EXIT-.30?'angryOpen':bonus&&launchAge(t)>.35?'happyOpen':(shaking>.13&&shaking<.87||spinning>.13&&spinning<.87||slamming>.36&&slamming<.86)?'angryOpen':'angryClosed'}
+function frogVisible(m,mouth){return !m.face||m.face===(mouth==='happyOpen'?'normalEyes':'angryEyes')||m.face===mouth}
+let lastFrogMouth='';
+function animateFrog(t,mouth=frogExpression(t)){
  let phase=shakeFrame(t),aim=hubrisGazeTarget(t),eye=add(GIANT,scale([0,1.20,.34],GIANT_SCALE)),delta=sub(aim,eye);
  // Directional attention is modest at a distance, much more pronounced on
  // the close-up reel. Limit neck rotation to avoid interfering with his collar.
@@ -3564,11 +3568,12 @@ function animateFrog(t){
  let pitch=C(Math.atan2(-delta[1],Math.max(.8,Math.hypot(delta[0],delta[2])))*.13,-.025,.065);
  let dt=lastGazeTime<0||t<lastGazeTime?1:C(t-lastGazeTime,0,.12),blend=1-Math.exp(-dt*13);
  gazeYaw+=(yaw-gazeYaw)*blend;gazePitch+=(pitch-gazePitch)*blend;lastGazeTime=t;
- if(gl.software&&Math.abs(phase-lastFrogPhase)<.45&&Math.abs(gazeYaw-lastGazeYaw)<.007&&Math.abs(gazePitch-lastGazePitch)<.007)return;
+ if(mouth===lastFrogMouth&&Math.abs(phase-lastFrogPhase)<(gl.software?.45:.055)&&Math.abs(gazeYaw-lastGazeYaw)<.003&&Math.abs(gazePitch-lastGazePitch)<.003)return;
+ lastFrogMouth=mouth;
  lastFrogPhase=phase;lastGazeYaw=gazeYaw;lastGazePitch=gazePitch;
  let lo=Math.floor(phase),hi=Math.min(lo+1,frogData.frames-1),k=phase-lo;
  let q=qm(Q(0,1,0,gazeYaw),Q(1,0,0,gazePitch)),bx=rot(q,[1,0,0]),by=rot(q,[0,1,0]),bz=rot(q,[0,0,1]),pivot=[0,1.10,.20];
- for(let n=0;n<frog.length;n++){let p=frog[n],weights=frogHeadWeights[n],a=lo*p.count*6,b=hi*p.count*6;
+ for(let n=0;n<frog.length;n++){let p=frog[n];if(!frogVisible(p,mouth))continue;let weights=frogHeadWeights[n],a=lo*p.count*6,b=hi*p.count*6;
   for(let i=0;i<p.count;i++,a+=6,b+=6){let o=i*9;
    for(let j=0;j<6;j++)p.v[o+j]=(p.frames[a+j]*(1-k)+p.frames[b+j]*k)/(j<3?2048:1024);
    let w=weights[i];if(w>.001){
@@ -3755,7 +3760,11 @@ function wheelShot(t,eye,target){
   return {eye:lerp3(eye,add(at,[0,1.65*sc,4.5*sc]),smooth01(age/.75)),target:lerp3(target,focus,smooth01(age/.75)),zoom:1};
  }
  let anchor=lerp3(wheelCenter(gripAt(-999)),center,.18);
- anchor[0]=GIANT[0];let overEye=add(anchor,[0,6.15,11.4]),look=add(anchor,[0,4.7,-1.45]);
+ anchor[0]=GIANT[0];
+ // Portrait has less horizontal room. Pull back and tilt down slightly
+ // so the crown, hands, wheel and tiny runner fit between HUD and controls.
+ let portrait=C((.68-canvas.width/Math.max(1,canvas.height))/.23,0,1);
+ let overEye=add(anchor,[0,6.15+.60*portrait,11.4+2.0*portrait]),look=add(anchor,[0,4.7-.70*portrait,-1.45]);
  if(age<WHEEL_RELEASE)return {eye:overEye,target:look,zoom:.91};
  let u=C((age-WHEEL_RELEASE)/(WHEEL_END-WHEEL_RELEASE),0,1),v=smooth01(u),p=wheelThrowPosition(g,t,u);
  let chase=add(p,[-4.6*(1-u),4.0+1.2*(1-u),6.4]),blend=smooth01(u/.34),settle=smooth01((u-.70)/.30);
@@ -3886,37 +3895,56 @@ function crateModel(x,z,t){let a=cratePlacement(x,z,t);return model(a.p,a.q,a.s)
 
 function ribbon(x,z,w,d,y,c){const steps=Math.max(1,Math.ceil(d/.48));for(let j=0;j<steps;j++){let za=z-d/2+d*j/steps,zb=z-d/2+d*(j+1)/steps;quad([x-w/2,y,za],[x-w/2,y,zb],[x+w/2,y,zb],[x+w/2,y,za],c,[0,1,0])}}
 function ribbonSide(x,z,d,top,bottom,col){const steps=Math.max(1,Math.ceil(d/.48));for(let j=0;j<steps;j++){let a=z-d/2+d*j/steps,b=z-d/2+d*(j+1)/steps;quad([x,bottom,a],[x,bottom,b],[x,top,b],[x,top,a],col,[1,0,0])}}
+const filmColors={ink:rgb('191613'),gray:rgb('948570'),dark:rgb('31291f'),even:rgb('dfd7c5'),odd:rgb('c6bda9'),shadow:rgb('353535')};
+const filmSegments=(()=>{
+ let cuts=[-1.8,-1.53,1.53,1.8];
+ for(let k=0;k<=12;k++)cuts.push(-1.8+k*.30);
+ for(let k=0;k<6;k++){let p=-1.5+k*.60;cuts.push(p-.105,p+.105)}
+ for(let k=0;k<5;k++){let p=-1.27+k*.63;cuts.push(p-.14,p+.14)}
+ cuts=[...new Set(cuts.map(v=>+v.toFixed(5)))].sort((a,b)=>a-b);
+ return cuts.slice(0,-1).map((a,k)=>{let b=cuts[k+1],m=(a+b)/2;return {a,b,inside:Math.abs(m)<1.53,mark:Array.from({length:5},(_,i)=>-1.27+i*.63).some(v=>Math.abs(m-v)<.14),bar:Array.from({length:6},(_,i)=>-1.5+i*.60).some(v=>Math.abs(m-v)<.105)}})
+})();
+const filmBuffer=new Float32Array(16*filmSegments.length*15*6*9+24*3*9);
+let filmAllocated=false;
 function drawWorld(t){
- geo=[];let off=distance%3.6,ink=rgb('191613'),stock=rgb('302922'),paper=rgb('d8d0be'),silver=rgb('e7ddc7'),gray=rgb('948570'),dark=rgb('31291f'),white=rgb('f2ebdd');
- // Single continuous tessellated film surface. All panel/edge borders share
- // precisely the same longitudinal vertices, preventing overlap shimmer when whipping.
- function tile(x0,x1,z0,z1,col,y=.008){quad([x0,y,z0],[x0,y,z1],[x1,y,z1],[x1,y,z0],col,[0,1,0])}
+ let n=0,off=distance%3.6,origin=gripAt(t).z,colors=filmColors,cache=new Map();
+ function basis(z){
+  // Adjacent rectangles use the same exact cross section.
+  let key=Math.round(z*100000),v=cache.get(key);if(v)return v;
+  let b=tapeBasis(z,t),r=rot(b.q,[1,0,0]),u=rot(b.q,[0,1,0]);
+  v={x:b.x,y:b.y,z,r,u,wx:r[0]*b.w,wy:r[1]*b.w,wz:r[2]*b.w};cache.set(key,v);return v;
+ }
+ function vertex(x,y,B,c,side=0){
+  let r=side?B.r:B.u,k=side||1;
+  filmBuffer[n++]=B.x+B.wx*x+B.u[0]*y;
+  filmBuffer[n++]=B.y+B.wy*x+B.u[1]*y;
+  filmBuffer[n++]=B.z+B.wz*x+B.u[2]*y;
+  filmBuffer[n++]=r[0]*k;filmBuffer[n++]=r[1]*k;filmBuffer[n++]=r[2]*k;
+  filmBuffer[n++]=c[0];filmBuffer[n++]=c[1];filmBuffer[n++]=c[2];
+ }
+ function tile(x0,x1,A,B,c){vertex(x0,.008,A,c);vertex(x0,.008,B,c);vertex(x1,.008,B,c);vertex(x0,.008,A,c);vertex(x1,.008,B,c);vertex(x1,.008,A,c)}
+ function edge(x,A,B,side){let c=colors.dark;vertex(x,-.032,A,c,side);vertex(x,-.032,B,c,side);vertex(x,.008,B,c,side);vertex(x,-.032,A,c,side);vertex(x,.008,B,c,side);vertex(x,.008,A,c,side)}
  for(let j=-2;j<14;j++){
-  let z=3.6*(1-j)+off,frame=j%2===0?rgb('dfd7c5'):rgb('c6bda9');
-  let cuts=[-1.8,-1.53,1.53,1.8];
-  for(let k=0;k<=12;k++)cuts.push(-1.8+k*.30);
-  for(let k=0;k<6;k++){let p=-1.5+k*.60;cuts.push(p-.105,p+.105)}
-  for(let k=0;k<5;k++){let p=-1.27+k*.63;cuts.push(p-.14,p+.14)}
-  cuts=[...new Set(cuts.map(v=>+v.toFixed(5)))].sort((a,b)=>a-b);
-  for(let k=0;k<cuts.length-1;k++){let a=cuts[k],b=cuts[k+1],m=(a+b)/2,z0=z+a,z1=z+b;if(z1<gripAt(t).z)continue;z0=Math.max(z0,gripAt(t).z);
-   let inside=Math.abs(m)<1.53,mark=Array.from({length:5},(_,i)=>-1.27+i*.63).some(v=>Math.abs(m-v)<.14),bar=Array.from({length:6},(_,i)=>-1.5+i*.60).some(v=>Math.abs(m-v)<.105);
-   tile(-1.83,-1.64,z0,z1,ink);tile(1.64,1.83,z0,z1,ink);
-   if(inside){tile(-1.64,-.572,z0,z1,frame);tile(-.572,-.558,z0,z1,mark?gray:frame);tile(-.558,.558,z0,z1,frame);tile(.558,.572,z0,z1,mark?gray:frame);tile(.572,1.64,z0,z1,frame)}
-   else tile(-1.64,1.64,z0,z1,ink);
-   for(let side of [-1,1]){
-    const span=(a,b,c)=>tile(Math.min(side*a,side*b),Math.max(side*a,side*b),z0,z1,c);
-    span(1.83,1.94,ink);span(2.17,2.32,ink);if(bar)span(1.94,2.17,ink);
-    // A genuine thin edge, never a support or backing plane beneath the perforations.
-    let x=side*2.32;quad([x,-.032,z0],[x,-.032,z1],[x,.008,z1],[x,.008,z0],dark,[side,0,0]);
-   }
+  let z=3.6*(1-j)+off,frame=j%2===0?colors.even:colors.odd;
+  for(let part of filmSegments){
+   let z0=z+part.a,z1=z+part.b;if(z1<origin)continue;z0=Math.max(z0,origin);
+   let A=basis(z0),B=basis(z1),ink=colors.ink,mark=part.mark?colors.gray:frame;
+   tile(-1.83,-1.64,A,B,ink);tile(1.64,1.83,A,B,ink);
+   if(part.inside){tile(-1.64,-.572,A,B,frame);tile(-.572,-.558,A,B,mark);tile(-.558,.558,A,B,frame);tile(.558,.572,A,B,mark);tile(.572,1.64,A,B,frame)}
+   else tile(-1.64,1.64,A,B,ink);
+   tile(-1.94,-1.83,A,B,ink);tile(-2.32,-2.17,A,B,ink);
+   tile(1.83,1.94,A,B,ink);tile(2.17,2.32,A,B,ink);
+   if(part.bar){tile(-2.17,-1.94,A,B,ink);tile(1.94,2.17,A,B,ink)}
+   edge(-2.32,A,B,-1);edge(2.32,A,B,1);
   }
  }
- for(let [px,pz,r] of (bonus||wheelRun?[]:fallAge>=0?[[fallStartX,.72*smooth01(fallAge/.60),.32]]:[[x,0,.36]]))for(let i=0;i<24;i++){let a=i*Math.PI/12,b=(i+1)*Math.PI/12;tri([px,.026,pz],[px+r*Math.cos(a),.026,pz+.41*Math.sin(a)],[px+r*Math.cos(b),.026,pz+.41*Math.sin(b)],rgb('353535'),[0,1,0])}
- // Deform all geometry after construction; both the normals and the vertices
- // rotate with the same local tape frame, preserving surface lighting.
- const cache=new Map();
- for(let i=0;i<geo.length;i+=9){let z=geo[i+2],key=z.toFixed(4),b=cache.get(key);if(!b){b=tapeBasis(z,t);cache.set(key,b)}let p=rot(b.q,[geo[i]*b.w,geo[i+1],0]),n=rot(b.q,[geo[i+3],geo[i+4],geo[i+5]]);geo[i]=p[0]+b.x;geo[i+1]=p[1]+b.y;geo[i+2]=p[2]+z;geo[i+3]=n[0];geo[i+4]=n[1];geo[i+5]=n[2]}
- gl.bindBuffer(gl.ARRAY_BUFFER,scene.vb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(geo),gl.DYNAMIC_DRAW);scene.count=geo.length/9;
+ if(!bonus&&!wheelRun){
+  let px=fallAge>=0?fallStartX:x,pz=fallAge>=0?.72*smooth01(fallAge/.60):0,r=fallAge>=0?.32:.36,c=colors.shadow;
+  for(let i=0;i<24;i++){let a=i*Math.PI/12,b=(i+1)*Math.PI/12;vertex(px,.026,basis(pz),c);vertex(px+r*Math.cos(a),.026,basis(pz+.41*Math.sin(a)),c);vertex(px+r*Math.cos(b),.026,basis(pz+.41*Math.sin(b)),c)}
+ }
+ gl.bindBuffer(gl.ARRAY_BUFFER,scene.vb);
+ if(!filmAllocated){if(!gl.software)gl.bufferData(gl.ARRAY_BUFFER,filmBuffer.byteLength,gl.DYNAMIC_DRAW);filmAllocated=true}
+ gl.bufferSubData(gl.ARRAY_BUFFER,0,filmBuffer.subarray(0,n));scene.count=n/9;
 }
 
 // Twin-magazine 35mm movie camera: silhouette based on the supplied side-view reference.
@@ -4177,9 +4205,13 @@ function obstacleX(o){return laneX(o.l+(o.kind==='booth'?.5:0))}
 function obstacleContact(o,dz){return o.kind==='reel'?dz<.25&&dz>-.65&&Math.abs(x-laneX(o.l))<.56:o.kind==='crate'?dz<.13&&dz>-.65&&Math.abs(x-laneX(o.l))<.56:o.kind==='booth'?dz<.93&&dz>-.94&&Math.abs(x-obstacleX(o))<1.29:dz<.55&&dz>-.65&&Math.abs(x-laneX(o.l))<.58}
 
 function reset(){wheelRun=null;wheelCycle=-1;fallAge=-1;fallStartX=0;$('portal-flash').style.opacity=0;hurtRemaining=0;streak=streakBest=shirtPoints=0;streakUntil=rewardUntil=0;rewardText='';patternIndex=0;nextCrown=95;clearActionChain();flipFlow=0;recoverUntil=0;bonus=null;bonusDebris=[];lastBonusCycle=-1;distance=score=coins=hits=runTime=0;lane=x=tilt=0;frogX=-1.02;jumpT=rollT=-1;objects=[];row(11,'reel',0,true);row(22,'gate',0,true);row(17,'booth',-1);row(32,'crate',1,true);row(39,'mannequin',-1);nextRow=49;invuln=0;mode='run';$('panel').classList.add('hidden');$('pause').textContent='Ⅱ';$('notice').textContent='';updateHUD()}
-function updateHUD(){const cue=$('streak-cue'),multi=streakMultiplier(),reward=runTime<rewardUntil;
- cue.hidden=!reward&&multi===1;cue.textContent=reward?rewardText:multi+'× SHIRT STREAK · '+streak;
- $('score').textContent=score.toLocaleString();$('crowns').textContent=coins;for(let i=0;i<3;i++)$('life'+i).classList.toggle('lost',i>=3-hits);$('lives').setAttribute('aria-label',Math.max(0,3-hits)+' lives remaining')}
+let hudScore=-1,hudCoins=-1,hudHits=-1,hudCue='';
+function updateHUD(){const cue=$('streak-cue'),multi=streakMultiplier(),reward=runTime<rewardUntil,hidden=!reward&&multi===1,txt=reward?rewardText:multi+'× SHIRT STREAK · '+streak;
+ if(cue.hidden!==hidden)cue.hidden=hidden;if(txt!==hudCue){cue.textContent=txt;hudCue=txt}
+ if(hudScore!==score){$('score').textContent=score.toLocaleString();hudScore=score}
+ if(hudCoins!==coins){$('crowns').textContent=coins;hudCoins=coins}
+ if(hudHits!==hits){for(let i=0;i<3;i++)$('life'+i).classList.toggle('lost',i>=3-hits);$('lives').setAttribute('aria-label',Math.max(0,3-hits)+' lives remaining');hudHits=hits}
+}
 const JUMP_TIME=1.06,ROLL_TIME=.68;
 function actionSpin(p){return spinStart+(-2*Math.PI-spinStart)*smooth01((p-.035)/.89)}
 function currentActionSpin(){return rollT>=0?actionSpin(C(rollT/ROLL_TIME,0,1)):jumpT>=0?actionSpin(C(jumpT/JUMP_TIME,0,1)):0}
@@ -4247,11 +4279,21 @@ const a=fxClock(runTime)-LAUNCH_AT,slow=a>=-WAVE_LEAD&&a<0?1-.59*smooth01((a+WAV
  if(waveActive(runTime)&&fxClock(runTime)<LAUNCH_AT)sweepWave(runTime);bonusDebris=bonusDebris.filter(d=>runTime-d.born<3);
  for(let o of objects){if(o.done||o.passed)continue;let dz=o.d-distance;if(obstacleContact(o,dz)){if(o.kind==='shirt'){if(shirtCanCollect(o)){collectShirt();o.done=true}}else if(o.kind==='crown'){collectCrown();o.done=true}else if(invuln<=0){let safe=o.kind==='reel'&&jumpHeight()>.65||o.kind==='crate'&&jumpHeight()>.78||o.kind==='gate'&&rollT>=0&&jumpHeight()<.42;if(!safe){hits++;hurtRemaining=1;streak=0;streakUntil=0;invuln=1.15;$('flash').classList.add('hit');setTimeout(()=>$('flash').classList.remove('hit'),160);$('notice').textContent='FILM DAMAGED!';setTimeout(()=>$('notice').textContent='',800);if(hits>=3){score=scoreNow();updateHUD();objects=objects.filter(p=>p!==o);startFall();return}}if(o.kind==='crate'&&safe)o.passed=true;else o.done=true}}}
  objects=objects.filter(o=>o.d>distance-5&&!o.done);score=scoreNow();let whip=whipPhase(runTime),turn=flipAngle(localRollT);if(slamPhase(runTime)>=0&&fxClock(runTime)<LAUNCH_AT-WAVE_LEAD)$('notice').textContent='HOLD ON!';else if(fxClock(runTime)>LAUNCH_AT-WAVE_LEAD&&fxClock(runTime)<LAUNCH_AT)$('notice').textContent='HOLD ON!';else if(invuln<=0&&whip>=0)$('notice').textContent='HUBRIS WHIPS THE FILM!';else if(flipTransition(localRollT))$('notice').textContent='HUBRIS FLIPS THE FILM!';else if(turn>Math.PI-.04&&invuln<=0)$('notice').textContent='UPSIDE DOWN!';else if(['HUBRIS WHIPS THE FILM!','HUBRIS FLIPS THE FILM!','UPSIDE DOWN!'].includes($('notice').textContent))$('notice').textContent='';updateHUD()}
-let lastVisibleHeight=0;
+let lastVisibleHeight=0,lastVisibleWidth=0,layoutDirty=true,renderScale=1,frameMean=16.7,qualityClock=0,qualityGood=0;
+ const touchDevice=typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches;
+ window.addEventListener('resize',()=>layoutDirty=true);
+ window.visualViewport?.addEventListener('resize',()=>layoutDirty=true);
+ function adaptiveQuality(ms){
+  if(!touchDevice||gl.software||mode!=='run'||ms>100||ms<=0)return;
+  frameMean=frameMean*.95+ms*.05;qualityClock+=ms;qualityGood=frameMean<18.5?qualityGood+ms:0;
+  if(qualityClock>1500&&frameMean>25&&renderScale>.67){renderScale=Math.max(.67,renderScale-.11);layoutDirty=true;qualityClock=0;qualityGood=0}
+  else if(qualityGood>4000&&renderScale<1){renderScale=Math.min(1,renderScale+.08);layoutDirty=true;qualityClock=0;qualityGood=0}
+ }
 function resize(){let vh=Math.floor(Math.min(window.innerHeight||Infinity,window.visualViewport?.height||Infinity));
- if(Number.isFinite(vh)&&vh>0&&vh!==lastVisibleHeight){lastVisibleHeight=vh;document.documentElement?.style.setProperty('--lx-visible-height',vh+'px')}
- let r=canvas.getBoundingClientRect(),d=gl.software?Math.min(1,700/Math.max(r.width,r.height)):Math.min(devicePixelRatio||1,1.5,1500/Math.max(r.width,r.height));let w=Math.max(1,Math.round(r.width*d)),h=Math.max(1,Math.round(r.height*d));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}gl.viewport(0,0,w,h)}
-function frame(now){if(gl.software&&last&&now-last<32){requestAnimationFrame(frame);return}let dt=last?Math.min(.25,(now-last)/1000):0;last=now;hurtRemaining=Math.max(0,hurtRemaining-dt);while(dt>0){let step=Math.min(.04,dt);update(step);dt-=step}resize();let a=canvas.width/canvas.height,t=mode==='run'?runTime:mode==='ready'?now/1000*.72:runTime;
+ if(Number.isFinite(vh)&&vh>0&&vh!==lastVisibleHeight){lastVisibleHeight=vh;layoutDirty=true;document.documentElement?.style.setProperty('--lx-visible-height',vh+'px')}
+ if(!layoutDirty&&lastVisibleWidth>0)return;
+ let r=canvas.getBoundingClientRect(),d=gl.software?Math.min(1,700/Math.max(r.width,r.height)):touchDevice?Math.min(devicePixelRatio||1,1.30,1120/Math.max(r.width,r.height))*renderScale:Math.min(devicePixelRatio||1,1.5,1500/Math.max(r.width,r.height));let w=Math.max(1,Math.round(r.width*d)),h=Math.max(1,Math.round(r.height*d));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}gl.viewport(0,0,w,h);lastVisibleWidth=r.width;layoutDirty=false}
+function frame(now){if(gl.software&&last&&now-last<32){requestAnimationFrame(frame);return}let dt=last?Math.min(.25,(now-last)/1000):0;adaptiveQuality(dt*1000);last=now;hurtRemaining=Math.max(0,hurtRemaining-dt);while(dt>0){let step=Math.min(.04,dt);update(step);dt-=step}resize();let a=canvas.width/canvas.height,t=mode==='run'?runTime:mode==='ready'?now/1000*.72:runTime;
  let rollView=flipAngle(t-Math.max(0,-gripAt(t).z)*.033),eye=[2.70*Math.sin(rollView),2.70*Math.cos(rollView),5.9],target=[1.60*Math.sin(rollView),1.60*Math.cos(rollView),-9.0];let h=bonus?Math.max(0,flightHeight(t)):0;if(!bonus&&waveActive(t)){let lift=Math.max(0,launchPulse(0,t,gripAt(t).z));eye[1]+=lift*.88;target[1]+=lift*.98;eye[2]+=lift*.065;target[2]-=lift*.15}if(h&&bonus){let age=t-bonus.start,u=C(age/BONUS_DURATION,0,1),z=flightDepth(age);eye[1]+=h*.88;target[1]+=h*.98;eye[2]+=h*.065+z;target[2]-=h*.15-z;target[1]+=.85*Math.sin(2*Math.PI*u)}let zoom=1;
  if(wheelRun){let shot=wheelShot(t,eye,target);eye=shot.eye;target=shot.target;zoom=shot.zoom}
  if(fallAge>=0){let u=smooth01(fallAge/.65),ground=tapeAt(fallStartX,0,.72*smooth01(fallAge/.60),t);
@@ -4263,7 +4305,7 @@ function frame(now){if(gl.software&&last&&now-last<32){requestAnimationFrame(fra
  for(let o of objects){let z=distance-o.d;if(o.kind!=='shirt'||z>4.8||z<gripAt(t).z+.6)continue;draw(shirtMesh,tapeModel(laneX(o.l),shirtHeight(o,t),z,t,qm(Q(0,1,0,.50*Math.sin(t*2.6+o.d*.47)),Q(0,0,1,.11*Math.sin(t*3+o.d))), .98),4)}
  for(let o of objects){let z=distance-o.d;if(o.kind!=='booth'||z>5||z<gripAt(t).z+.6)continue;let m=tapeModel(obstacleX(o),0,z,t,Q(0,1,0,.04),1.65);let boothInkID=cartoonDrawID;for(let p of boothMeshes){cartoonDrawID=boothInkID;if(p.tex&&!gl.software){gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,boothGPU);gl.uniform1i(boothTexU,1)}draw(p,m,p.tex?3:.10)}}
  for(let o of objects){let z=distance-o.d;if(z>5||z<gripAt(t).z+.6)continue;if(o.kind==='crown')draw(royalPickup,tapeModel(laneX(o.l),.33+.09*Math.sin(t*5+o.d),z,t,Q(0,1,0,t*2.0),1.03),.1,.96);if(o.kind==='reel')draw(obstacleReelMesh,tapeModel(laneX(o.l),0,z,t,I,1),.12);if(o.kind==='gate')draw(obstacleGateMesh,tapeModel(laneX(o.l),0,z,t,I,1),.12);if(o.kind==='mannequin')draw(mannequinMesh,tapeModel(laneX(o.l),0,z,t,I,1.16),.12);if(o.kind==='crate')draw(crateMesh,crateModel(laneX(o.l),z,t),.12)}
- filmCartoon=false;animateFrog(t);let shaking=whipPhase(t),spinning=spinPhase(t),slamming=slamPhase(t),mouth=wheelRun&&wheelAge(t)>WHEEL_RELEASE+.42?'happyOpen':wheelRun&&wheelAge(t)>WHEEL_EXIT-.30?'angryOpen':bonus&&launchAge(t)>.35?'happyOpen':(shaking>.13&&shaking<.87||spinning>.13&&spinning<.87||slamming>.36&&slamming<.86)?'angryOpen':'angryClosed';for(let m of frog)if(!m.face||m.face===(mouth==='happyOpen'?'normalEyes':'angryEyes')||m.face===mouth)draw(m.mesh,model(GIANT,I,GIANT_SCALE),m.face==='angryEyes'?2:m.face==='normalEyes'?.88:0);if(gl.software)gl.present();else if(ink)ink.end(t);requestAnimationFrame(frame)}
+ filmCartoon=false;let mouth=frogExpression(t);animateFrog(t,mouth);for(let m of frog)if(frogVisible(m,mouth))draw(m.mesh,model(GIANT,I,GIANT_SCALE),m.face==='angryEyes'?2:m.face==='normalEyes'?.88:0);if(gl.software)gl.present();else if(ink)ink.end(t);requestAnimationFrame(frame)}
 function pause(){if(mode==='run'){mode='pause';$('panelTitle').textContent='INTERMISSION';$('panelCopy').textContent='Take a breath. The reel can wait.';$('result').classList.add('hidden');$('play').textContent='RESUME';$('panel').classList.remove('hidden');$('pause').textContent='▶'}else if(mode==='pause'){mode='run';$('panel').classList.add('hidden');$('pause').textContent='Ⅱ'}}
 $('reel-back').addEventListener('click',e=>{
  if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();
