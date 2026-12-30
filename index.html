@@ -1598,7 +1598,7 @@ window.addEventListener('DOMContentLoaded', () => {
   }
   window.addEventListener('focus',checkScannerAfterFocus);
   window.addEventListener('pageshow',event=>{if(event.persisted){scannerLeaving=false;checkScannerAfterFocus()}});
-  if('serviceWorker'in navigator){navigator.serviceWorker.register('./service-worker.js?v=365',{updateViaCache:'none'}).catch(err=>console.warn('SW registration failed',err))}
+  if('serviceWorker'in navigator){navigator.serviceWorker.register('./service-worker.js?v=366',{updateViaCache:'none'}).catch(err=>console.warn('SW registration failed',err))}
   function rememberScannerReturn(){try{sessionStorage.setItem('lowxxy-return-url',location.href);sessionStorage.setItem('lowxxy-session-started','1');sessionStorage.setItem('lowxxy-resume-ar','1')}catch(e){}}
   function closeScannerForPage(){return Promise.race([suspendScanner(true),new Promise(r=>setTimeout(r,500))])}
   collectionButton.addEventListener('click',()=>{rememberScannerReturn();window.LXLoading.navigate('./collection.html?v=311','Opening your collection…','LOWXXY COLLECTION',closeScannerForPage)});

@@ -1,6 +1,6 @@
 /* LOWXXY AR V268 shortened terms notice + original install guide + single-shirt four-press cycle + conveyor pickup recovery + printer stability + original animated TV welcome + Fast Start: small AR shell, immutable assets on demand,
    latest workshop only when requested. */
-const CACHE_NAME='lowxxy-ar-v365-reel-centered';
+const CACHE_NAME='lowxxy-ar-v366-mobile-reel';
 const SCOPE=new URL(self.registration.scope);
 const local=path=>new URL(path,SCOPE).href;
 const CORE=[
