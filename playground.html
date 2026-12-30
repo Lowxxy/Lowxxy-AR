@@ -7746,7 +7746,7 @@ function openReelRun(){
  reelOpening=true;workSave();stopWorldCamera(false);
  if(dialogOpen==='work-menu')closeDialog();
  const scanner=/(?:^|[?&])entry=scanner(?:&|$)/.test(location.search||'');
- const url='./reel-run.html?v=283&entry='+(scanner?'scanner':'home');
+ const url='./reel-run.html?v=284&entry='+(scanner?'scanner':'home');
  const go=()=>location.assign(url);
  if(window.LXLoading){window.LXLoading.show('Opening Reel Run…',go,'LOWXXY REEL RUN');window.LXLoading.paint().then(go).catch(go)}else go();
  return true;

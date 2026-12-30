@@ -1,6 +1,6 @@
 /* LOWXXY AR V268 shortened terms notice + original install guide + single-shirt four-press cycle + conveyor pickup recovery + printer stability + original animated TV welcome + Fast Start: small AR shell, immutable assets on demand,
    latest workshop only when requested. */
-const CACHE_NAME='lowxxy-ar-v369-reel-fast';
+const CACHE_NAME='lowxxy-ar-v370-reel-restored';
 const SCOPE=new URL(self.registration.scope);
 const local=path=>new URL(path,SCOPE).href;
 const CORE=[
@@ -59,25 +59,13 @@ self.addEventListener('activate',event=>{
   await self.clients.claim()
  })())
 });
-const REEL_PAGE=local('reel-run.html?v=283'),REEL_ASSET=local('assets/reel-run-v283.bin');
-const reelRequests=new Map();
-async function reelResource(key){
- let cache=await caches.open(CACHE_NAME),hit=await cache.match(key);if(hit)return hit;
- let flight=reelRequests.get(key);
- if(!flight){flight=(async()=>{
-   const r=await fetch(key,{cache:'default',credentials:'same-origin'});
-   if(r.ok){try{await cache.put(key,r.clone())}catch(e){}}
-   return r;
- })().finally(()=>reelRequests.delete(key));reelRequests.set(key,flight)}
- return (await flight).clone();
-}
+const REEL_PAGE=local('reel-run.html?v=284');
 let reelWarming=null;
 let warming=null;
 self.addEventListener('message',event=>{
  if(event.data?.type==='LOWXXY_WARM_REEL'){
-  // only playground clients request this, after their hub is visible and idle.
   if(!event.source?.url||pageName(new URL(event.source.url))!=='playground.html')return;
-  if(!reelWarming)reelWarming=(async()=>{try{await reelResource(REEL_PAGE);await reelResource(REEL_ASSET)}catch(e){}})().finally(()=>reelWarming=null);
+  if(!reelWarming)reelWarming=(async()=>{try{const cache=await caches.open(CACHE_NAME);if(!await cache.match(REEL_PAGE)){const r=await fetch(REEL_PAGE,{cache:'default',priority:'low'});if(r.ok)await cache.put(REEL_PAGE,r)}}catch(e){}})().finally(()=>reelWarming=null);
   event.waitUntil(reelWarming);return;
  }
  if(event.data?.type!=='LOWXXY_WARM_AR')return;
@@ -94,8 +82,12 @@ self.addEventListener('fetch',event=>{
  const request=event.request;
  if(request.method!=='GET'||request.headers.has('range'))return;
  const url=new URL(request.url),name=pageName(url),page=name&&request.mode==='navigate',manifest=url.origin===SCOPE.origin&&url.pathname===new URL('manifest.webmanifest',SCOPE).pathname,staticAsset=manifest||isStatic(url)||pinnedDependency(url);
- if(url.href===REEL_ASSET||page&&name==='reel-run.html'&&url.searchParams.get('v')==='283'){
-  event.respondWith(reelResource(url.href===REEL_ASSET?REEL_ASSET:REEL_PAGE).catch(()=>new Response('Reel Run is not available offline yet. Reconnect and try again.',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}})));return
+ if(page&&name==='reel-run.html'&&url.searchParams.get('v')==='284'){
+  // A cached current version opens immediately. On first launch return the
+  // network response directly (stream the visual shell, don't await cache.put).
+  event.respondWith((async()=>{const cache=await caches.open(CACHE_NAME),hit=await cache.match(REEL_PAGE);if(hit)return hit;
+   try{const r=await fetch(request,{cache:'default'});if(r.ok)event.waitUntil(store(cache,REEL_PAGE,r));return r}catch(e){return await cache.match(REEL_PAGE)||new Response('Reel Run is not available offline yet. Reconnect and try again.',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}})}
+  })());return;
  }
  if(!page&&!staticAsset)return; // no shop/Instagram/PeerJS interception
  const key=page?local(name):manifest?local('manifest.webmanifest'):request;
