@@ -1,0 +1,2 @@
+LOWXXY V292 — GOLD SLOGAN AND HUBRIS EXPRESSIONS
+Replace index.html, playground.html, reel-run.html and service-worker.js. No new assets. Inhale mouth expands and contracts for the blow; the head tracks all three wheel lanes symmetrically. The gold 3D STAND OUT. STAY HUMBLE. slogan shatters into individual tumbling letters at the airborne bonus apex. All other gameplay and AR startup remain intact.
