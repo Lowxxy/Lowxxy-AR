@@ -1,6 +1,6 @@
 /* LOWXXY AR V268 shortened terms notice + original install guide + single-shirt four-press cycle + conveyor pickup recovery + printer stability + original animated TV welcome + Fast Start: small AR shell, immutable assets on demand,
    latest workshop only when requested. */
-const CACHE_NAME='lowxxy-ar-v367-mobile-performance';
+const CACHE_NAME='lowxxy-ar-v368-reel-progression';
 const SCOPE=new URL(self.registration.scope);
 const local=path=>new URL(path,SCOPE).href;
 const CORE=[
@@ -53,7 +53,9 @@ self.addEventListener('install',event=>{
 self.addEventListener('activate',event=>{
  event.waitUntil((async()=>{
   const keys=await caches.keys();
-  await Promise.all(keys.filter(key=>key.startsWith('lowxxy-ar-')&&key!==CACHE_NAME).map(key=>caches.delete(key)));
+  const old=keys.filter(key=>key.startsWith('lowxxy-ar-')&&key!==CACHE_NAME),fresh=await caches.open(CACHE_NAME);
+  for(const name of old){try{const prev=await caches.open(name);for(const url of WARM){if(await fresh.match(url))continue;const hit=await prev.match(url);if(hit)await fresh.put(url,hit)}}catch(e){/* cache quota: AR can fetch normally */}}
+  await Promise.all(old.map(key=>caches.delete(key)));
   await self.clients.claim()
  })())
 });
