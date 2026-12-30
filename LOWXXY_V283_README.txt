@@ -1,0 +1,2 @@
+LOWXXY V283 — QUICK REEL RUN
+Replace index.html, playground.html, reel-run.html and service-worker.js in your existing GitHub Pages repository. IMPORTANT: add assets/reel-run-v283.bin to the existing assets folder. Do not delete your other assets. The runner page is smaller and caches the lossless game bundle; it may also warm the game after the Workshop hub is idle. AR continues to load separately.
