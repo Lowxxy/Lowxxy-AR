@@ -1,6 +1,6 @@
 /* LOWXXY AR V268 shortened terms notice + original install guide + single-shirt four-press cycle + conveyor pickup recovery + printer stability + original animated TV welcome + Fast Start: small AR shell, immutable assets on demand,
    latest workshop only when requested. */
-const CACHE_NAME='lowxxy-ar-v372-reel-record';
+const CACHE_NAME='lowxxy-ar-v374-reel-puff';
 const SCOPE=new URL(self.registration.scope);
 const local=path=>new URL(path,SCOPE).href;
 const CORE=[
@@ -59,7 +59,7 @@ self.addEventListener('activate',event=>{
   await self.clients.claim()
  })())
 });
-const REEL_PAGE=local('reel-run.html?v=286');
+const REEL_PAGE=local('reel-run.html?v=288');
 let reelWarming=null;
 let warming=null;
 self.addEventListener('message',event=>{
@@ -82,7 +82,7 @@ self.addEventListener('fetch',event=>{
  const request=event.request;
  if(request.method!=='GET'||request.headers.has('range'))return;
  const url=new URL(request.url),name=pageName(url),page=name&&request.mode==='navigate',manifest=url.origin===SCOPE.origin&&url.pathname===new URL('manifest.webmanifest',SCOPE).pathname,staticAsset=manifest||isStatic(url)||pinnedDependency(url);
- if(page&&name==='reel-run.html'&&url.searchParams.get('v')==='286'){
+ if(page&&name==='reel-run.html'&&url.searchParams.get('v')==='288'){
   // A cached current version opens immediately. On first launch return the
   // network response directly (stream the visual shell, don't await cache.put).
   event.respondWith((async()=>{const cache=await caches.open(CACHE_NAME),hit=await cache.match(REEL_PAGE);if(hit)return hit;
